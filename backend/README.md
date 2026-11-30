@@ -29,11 +29,13 @@ Then open http://localhost:8000/api/health (should say `{"status":"ok"}`) or htt
   - `PUT` / `DELETE /api/events/{id}/attendance` ("I went", once the event has started) with an optional mood and note; `GET /api/me/attendances`; `GET /api/people/{handle}/attended` follows the person's `attended_visibility` (set it with `PATCH /api/me`: public, followers or private).
   - `GET /api/events/{id}/recap` (anyone, for listed events); `PUT` / `DELETE` by the event's host only, once it has started; photos must be the host's own uploads in `images/<id>/events/`.
   - Only events the person may see count: listed and not hidden by staff, or their own.
-- Tickets (free RSVPs) for the events hosts make in the dashboard. Guests can ask only while an event is `published` and its last day hasn't passed (Mumbai time), and only for its free tickets (their quantities are the spots). A Sponty event (`guestlist`) makes a request the host accepts or declines; other events give the ticket at once.
-  - `GET /api/events/{id}/rsvp`: spots left, whether it takes asks now, and (signed in) my ticket and chat.
-  - `PUT /api/events/{id}/ticket` (optional `{"note": "…"}`) and `DELETE /api/events/{id}/ticket`: ask for or give back a ticket.
-  - For the host only: `GET /api/events/{id}/guests`, then `POST /api/events/{id}/guests/{ticket_id}/accept`, `/decline` or `/remove`. Accepting needs a listed (`published`, `coming` or `soldout`) event that hasn't happened.
-  - `GET /api/me/tickets`: my tickets and requests (cancelled events stay, with their status).
+- Tickets (free RSVPs) for the events hosts make in the dashboard. Guests can ask only while an event is `published` and its last day hasn't passed (Mumbai time), and only for its free tickets (their quantities are the spots). A Sponty plan (`guestlist`) makes a request the planner accepts or declines (never let in by itself), unless the planner switched on auto-approve (first come, first served). A full Sponty plan takes asks onto a waiting list, in order; when a spot frees, the next in line is let in (auto-approve) or becomes a request. Other events give the ticket at once, and say "full" when there are no spots.
+  - `GET /api/events/{id}/rsvp`: spots left, how many are waiting, whether it takes asks now, and (signed in) my ticket, chat and place in the waiting list.
+  - `PUT /api/events/{id}/ticket` (optional `{"note": "…"}`) and `DELETE /api/events/{id}/ticket`: ask for or give back a ticket (or leave the waiting list).
+  - For the host only: `GET /api/events/{id}/guests`, then `POST /api/events/{id}/guests/{ticket_id}/accept`, `/decline` or `/remove`. Accepting needs a listed (`published`, `coming` or `soldout`) event that hasn't happened. `PUT /api/events/{id}/auto-approve` with `{"on": true}` switches first come, first served on (Sponty plans only; people already waiting are let in, oldest first).
+  - At the door, for the host only: `POST` / `DELETE /api/events/{id}/guests/{ticket_id}/check-in` ticks a guest in or out, and `POST /api/events/{id}/check-in` with `{"code": "AB12CD34"}` checks in by the code on their ticket.
+  - `GET /api/me/tickets`: my tickets, requests and waiting-list spots (cancelled events stay, with their status), with the door code once I'm going.
+  - `GET /api/me/notifications` (newest first, with the unread count) and `POST /api/me/notifications/read` (optional `{"ids": [...]}`, else all): what happened to my asks and my plans. Only ever your own.
 - Group chats (one per event, opened when the first guest gets in; only the host posts): `GET /api/me/chats`, `GET /api/chats/{id}` (`?after=<message id>` for newer ones), `POST /api/chats/{id}/read`, and for the host `POST /api/chats/{id}/updates` with `{"body": "…"}`. People are shown by name, handle and photo, never by account id.
 - The events themselves are made, edited, published and cancelled in the dashboard, straight through Supabase (not through these routes).
 
@@ -72,7 +74,7 @@ backend/
         people.py    # GET /api/people/{handle}
         events.py    # tickets and the host's guest list
         chats.py     # group chats
-        mine.py      # GET /api/me/tickets, /api/me/chats
+        mine.py      # GET /api/me/tickets, /api/me/chats, /api/me/notifications
   tests/             # pytest tests
   railway.json           # Railway settings (region, health check)
   railpack.json          # how Railway starts the server

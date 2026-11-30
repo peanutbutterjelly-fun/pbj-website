@@ -1,0 +1,175 @@
+"""Sponty plans follow the owner's rules: "I'm in" is a request the planner decides (never let in by itself), unless the
+planner switches on auto-approve ("first come, first served"); a full plan has a waiting list; people are told what
+happens (notifications); the host checks guests in at the door. Real (throwaway) Postgres with every migration."""
+
+import pytest
+
+psycopg = pytest.importorskip("psycopg")
+
+from tests.test_events_chats import api, as_person, event, guests, person, token  # noqa: E402,F401  (api is a fixture)
+
+
+def ask(c, eid, who):
+    return c.put(f"/api/events/{eid}/ticket", headers=token(who))
+
+
+def kinds(c, who):
+    return [n["kind"] for n in c.get("/api/me/notifications", headers=token(who)).json()["notifications"]]
+
+
+def by_handle(c, host, eid):
+    return {g["handle"]: g for g in guests(c, host, eid)}
+
+
+def test_im_in_is_a_request_and_a_full_plan_has_a_waiting_list(api):
+    c, pg = api
+    host, a, b, w1, w2 = (person(pg, n) for n in ("planner1", "pr1a", "pr1b", "pr1w", "pr1x"))
+    eid = event(pg, host, kind="guestlist", qty=1)
+    assert ask(c, eid, a).json()["status"] == "requested"  # never let in by itself
+    assert kinds(c, host) == ["requested"]  # the planner hears about it
+    ta = by_handle(c, host, eid)["pr1a"]["ticket_id"]
+    c.post(f"/api/events/{eid}/guests/{ta}/accept", headers=token(host))
+    assert kinds(c, a) == ["accepted"]
+    # full: later asks join the waiting list, in order
+    assert ask(c, eid, w1).json() == {"status": "waitlist", "chat_id": None}
+    assert ask(c, eid, w2).json()["status"] == "waitlist"
+    assert ask(c, eid, w1).json()["status"] == "waitlist"  # safe to repeat, keeps the place
+    assert c.get(f"/api/events/{eid}/rsvp", headers=token(w2)).json()["me"]["waitlist_position"] == 2
+    seen = c.get(f"/api/events/{eid}/guests", headers=token(host)).json()
+    assert seen["waiting"] == 2 and [g["status"] for g in seen["guests"]] == ["waitlist", "waitlist", "going"]
+    assert [t["status"] for t in c.get("/api/me/tickets", headers=token(w1)).json()] == ["waitlist"]
+    # a spot frees: the front of the line becomes a request (the planner still decides), and is told
+    c.delete(f"/api/events/{eid}/ticket", headers=token(a))
+    g = by_handle(c, host, eid)
+    assert g["pr1w"]["status"] == "requested" and g["pr1x"]["status"] == "waitlist"
+    assert kinds(c, w1) == ["spot_open"]
+    # a non-Sponty event stays "full" (no waiting list)
+    open_eid = event(pg, host, qty=1)
+    ask(c, open_eid, a)
+    assert ask(c, open_eid, b).status_code == 409
+
+
+def test_auto_approve_is_first_come_first_served(api):
+    c, pg = api
+    host, a, b, w = (person(pg, n) for n in ("planner2", "pr2a", "pr2b", "pr2w"))
+    eid = event(pg, host, kind="guestlist", qty=2)
+    ask(c, eid, a), ask(c, eid, b), ask(c, eid, w)  # all requests while it's off
+    assert c.put(f"/api/events/{eid}/auto-approve", json={"on": True}, headers=token(host)).json() == {"auto_approve": True}
+    g = by_handle(c, host, eid)  # oldest first fill the spots; the rest wait in line
+    assert (g["pr2a"]["status"], g["pr2b"]["status"], g["pr2w"]["status"]) == ("going", "going", "waitlist")
+    assert kinds(c, a) == ["accepted"] and kinds(c, w) == ["waitlisted"]
+    state = c.get(f"/api/events/{eid}/rsvp").json()
+    assert state["auto_approve"] is True and state["approval"] is False and state["waiting"] == 1
+    # a spot frees: the next in line is let straight in and joins the chat
+    c.delete(f"/api/events/{eid}/ticket", headers=token(a))
+    assert by_handle(c, host, eid)["pr2w"]["status"] == "going" and kinds(c, w)[0] == "accepted"
+    chat = c.get("/api/me/tickets", headers=token(w)).json()[0]["chat_id"]
+    assert chat and c.get(f"/api/chats/{chat}", headers=token(w)).status_code == 200
+    # a new ask with a spot open is let in at once; the planner hears "joined"
+    c.delete(f"/api/events/{eid}/ticket", headers=token(b))
+    late = person(pg, "pr2late")
+    assert ask(c, eid, late).json()["status"] == "going" and "joined" in kinds(c, host)
+    # switching it off goes back to requests
+    c.delete(f"/api/events/{eid}/ticket", headers=token(late))
+    c.put(f"/api/events/{eid}/auto-approve", json={"on": False}, headers=token(host))
+    assert ask(c, eid, a).json()["status"] == "requested"
+
+
+def test_only_the_host_switches_auto_approve_decides_or_checks_in(api):
+    c, pg = api
+    host, fan, other = person(pg, "planner3"), person(pg, "pr3fan"), person(pg, "pr3other")
+    eid = event(pg, host, kind="guestlist", qty=1)
+    ask(c, eid, fan)
+    ticket = guests(c, host, eid)[0]["ticket_id"]
+    for who in (fan, other):
+        assert c.put(f"/api/events/{eid}/auto-approve", json={"on": True}, headers=token(who)).status_code == 404
+        for action in ("accept", "decline", "remove", "check-in"):
+            assert c.post(f"/api/events/{eid}/guests/{ticket}/{action}", headers=token(who)).status_code == 404
+        assert c.delete(f"/api/events/{eid}/guests/{ticket}/check-in", headers=token(who)).status_code == 404
+        assert c.post(f"/api/events/{eid}/check-in", json={"code": "ABCDEF12"}, headers=token(who)).status_code == 404
+    assert c.put(f"/api/events/{eid}/auto-approve", json={"on": True}).status_code == 401
+    assert guests(c, host, eid)[0]["status"] == "requested" and c.get(f"/api/events/{eid}/rsvp").json()["auto_approve"] is False
+    # auto-approve only makes sense for a Sponty plan
+    assert c.put(f"/api/events/{event(pg, host)}/auto-approve", json={"on": True}, headers=token(host)).status_code == 409
+
+
+def test_the_host_checks_people_in_by_tick_or_code(api):
+    c, pg = api
+    host, a, b, waiting = (person(pg, n) for n in ("planner4", "pr4a", "pr4b", "pr4w"))
+    eid = event(pg, host, qty=2)
+    ask(c, eid, a), ask(c, eid, b)
+    code_a = c.get("/api/me/tickets", headers=token(a)).json()[0]["code"]
+    g = by_handle(c, host, eid)
+    assert g["pr4a"]["code"] == code_a and len(code_a) == 8
+    # by tick, and untick
+    tb = g["pr4b"]["ticket_id"]
+    first = c.post(f"/api/events/{eid}/guests/{tb}/check-in", headers=token(host)).json()["checked_in_at"]
+    assert first and c.post(f"/api/events/{eid}/guests/{tb}/check-in", headers=token(host)).json()["checked_in_at"] == first
+    assert c.delete(f"/api/events/{eid}/guests/{tb}/check-in", headers=token(host)).json()["checked_in_at"] is None
+    # by code (dashes, spaces and lower case are fine), and it says when someone is already in
+    typed = f"{code_a[:4].lower()}-{code_a[4:]} "
+    r = c.post(f"/api/events/{eid}/check-in", json={"code": typed}, headers=token(host)).json()
+    assert r["handle"] == "pr4a" and r["already"] is False and r["checked_in_at"]
+    assert c.post(f"/api/events/{eid}/check-in", json={"code": code_a}, headers=token(host)).json()["already"] is True
+    assert c.get(f"/api/events/{eid}/guests", headers=token(host)).json()["checked_in"] == 1
+    assert c.post(f"/api/events/{eid}/check-in", json={"code": "00000000"}, headers=token(host)).status_code == 404
+    assert c.post(f"/api/events/{eid}/check-in", json={"code": "NOT-A-CODE"}, headers=token(host)).status_code == 422
+    # a code from another event doesn't work here; people not going can't be checked in
+    plan = event(pg, host, kind="guestlist", qty=1)
+    ask(c, plan, waiting)
+    assert c.post(f"/api/events/{plan}/check-in", json={"code": code_a}, headers=token(host)).status_code == 404
+    req = guests(c, host, plan)[0]["ticket_id"]
+    assert c.post(f"/api/events/{plan}/guests/{req}/check-in", headers=token(host)).status_code == 404
+
+
+def test_declines_and_removals_are_told_and_a_removal_frees_the_spot(api):
+    c, pg = api
+    host, a, w, no = (person(pg, n) for n in ("planner5", "pr5a", "pr5w", "pr5no"))
+    eid = event(pg, host, kind="guestlist", qty=1)
+    c.put(f"/api/events/{eid}/auto-approve", json={"on": True}, headers=token(host))
+    ask(c, eid, a), ask(c, eid, w), ask(c, eid, no)
+    g = by_handle(c, host, eid)
+    assert c.post(f"/api/events/{eid}/guests/{g['pr5no']['ticket_id']}/decline", headers=token(host)).status_code == 200  # off the waiting list
+    assert kinds(c, no) == ["declined"] and ask(c, eid, no).status_code == 403
+    assert c.post(f"/api/events/{eid}/guests/{g['pr5a']['ticket_id']}/remove", headers=token(host)).status_code == 200
+    assert kinds(c, a) == ["removed"]  # (let straight in when asking: the answer was on screen, no notification)
+    assert by_handle(c, host, eid)["pr5w"]["status"] == "going"  # the freed spot went to the waiting list
+    # the host can also let someone in straight from the waiting list
+    plan = event(pg, host, kind="guestlist", qty=1)
+    ask(c, plan, a), c.post(f"/api/events/{plan}/guests/{guests(c, host, plan)[0]['ticket_id']}/accept", headers=token(host))
+    ask(c, plan, w)
+    tw = by_handle(c, host, plan)["pr5w"]
+    assert tw["status"] == "waitlist"
+    c.delete(f"/api/events/{plan}/ticket", headers=token(a))  # without auto-approve: w becomes a request
+    assert c.post(f"/api/events/{plan}/guests/{tw['ticket_id']}/accept", headers=token(host)).status_code == 200
+
+
+def test_nobody_reads_another_persons_notifications(api):
+    c, pg = api
+    host, fan, other = person(pg, "planner6"), person(pg, "pr6fan"), person(pg, "pr6other")
+    eid = event(pg, host, kind="guestlist", qty=3)
+    ask(c, eid, fan)
+    c.post(f"/api/events/{eid}/guests/{guests(c, host, eid)[0]['ticket_id']}/accept", headers=token(host))
+    mine = c.get("/api/me/notifications", headers=token(fan)).json()
+    assert mine["unread"] == 1 and mine["notifications"][0]["event_title"] == "Clay and Chai Night"
+    their_id = mine["notifications"][0]["id"]
+    assert c.get("/api/me/notifications", headers=token(other)).json() == {"unread": 0, "notifications": []}
+    assert c.get("/api/me/notifications").status_code == 401
+    # marking someone else's as read does nothing to theirs
+    assert c.post("/api/me/notifications/read", json={"ids": [their_id]}, headers=token(other)).json() == {"unread": 0}
+    assert c.get("/api/me/notifications", headers=token(fan)).json()["unread"] == 1
+    assert c.post("/api/me/notifications/read", headers=token(fan)).json() == {"unread": 0}
+    # the website (straight to Supabase) can read only its own, and can't write at all
+    with psycopg.connect(pg, autocommit=True) as conn:
+        as_person(conn, other)
+        assert conn.execute("select count(*) from public.notifications").fetchone()[0] == 0
+        as_person(conn, fan)
+        assert conn.execute("select count(*) from public.notifications").fetchone()[0] == 1
+        for sql in ("update public.notifications set read_at = null",
+                    "delete from public.notifications",
+                    f"insert into public.notifications (user_id, kind, body) values ('{fan}', 'accepted', 'fake')"):
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute(sql)
+        # nor can a host switch on auto-approve for someone else's plan straight through Supabase
+        as_person(conn, other)
+        assert conn.execute("update public.events set auto_approve = true where id = %s", (eid,)).rowcount == 0
