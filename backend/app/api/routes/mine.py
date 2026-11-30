@@ -1,9 +1,10 @@
-"""What the logged-in person has: their tickets and their group chats."""
+"""What the logged-in person has: their tickets, their group chats and their notifications."""
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 from psycopg import Connection
+from pydantic import BaseModel, Field
 
 from app.auth import LoggedIn
 from app.db import get_db
@@ -14,15 +15,17 @@ Db = Annotated[Connection, Depends(get_db)]
 
 @router.get("/tickets")
 def my_tickets(user: LoggedIn, db: Db) -> list[dict]:
-    """My tickets and requests, soonest first, with the group chat for each. Cancelled events stay here (with their
-    status) so people find out; tickets the person gave back or the host declined don't."""
+    """My tickets, requests and waiting-list spots, soonest first, with the group chat for each and, once I'm going, the
+    code to show at the door. Cancelled events stay here (with their status) so people find out; tickets the person gave
+    back or the host declined don't."""
     return db.execute(
         """select e.id as event_id, e.status as event_status, e.starts_on, e.ends_on, e.data->>'title' as title,
-                  e.data->>'city' as city, t.status, c.id as chat_id
+                  e.data->>'city' as city, t.status, c.id as chat_id, t.checked_in_at,
+                  case when t.status = 'going' then upper(left(replace(t.id::text, '-', ''), 8)) end as code
            from public.tickets t join public.events e on e.id = t.event_id
            left join public.chats c on c.event_id = e.id
              and exists (select 1 from public.chat_members m where m.chat_id = c.id and m.user_id = t.user_id)
-           where t.user_id = %s and t.status in ('going', 'requested') order by e.starts_on nulls last""",
+           where t.user_id = %s and t.status in ('going', 'requested', 'waitlist') order by e.starts_on nulls last""",
         (user.id,),
     ).fetchall()
 
@@ -41,3 +44,32 @@ def my_chats(user: LoggedIn, db: Db) -> list[dict]:
            where m.user_id = %s order by coalesce(lm.created_at, c.created_at) desc""",
         (user.id,),
     ).fetchall()
+
+
+class ReadIn(BaseModel):
+    ids: list[int] | None = Field(default=None, max_length=200)  # leave out to mark everything read
+
+
+@router.get("/notifications")
+def my_notifications(user: LoggedIn, db: Db, limit: Annotated[int, Query(ge=1, le=100)] = 50) -> dict:
+    """What happened to my asks and my plans, newest first, and how many I haven't read. Only ever my own."""
+    rows = db.execute(
+        """select n.id, n.kind, n.body, n.event_id, e.data->>'title' as event_title, n.read_at, n.created_at
+           from public.notifications n left join public.events e on e.id = n.event_id
+           where n.user_id = %s order by n.id desc limit %s""",
+        (user.id, limit),
+    ).fetchall()
+    unread = db.execute("select count(*) as n from public.notifications where user_id = %s and read_at is null", (user.id,)).fetchone()["n"]
+    return {"unread": unread, "notifications": rows}
+
+
+@router.post("/notifications/read")
+def read_notifications(user: LoggedIn, db: Db, body: ReadIn | None = None) -> dict:
+    """Mark my notifications read (some, by id, or all). Other people's ids are ignored."""
+    ids = body.ids if body else None
+    if ids is None:
+        db.execute("update public.notifications set read_at = now() where user_id = %s and read_at is null", (user.id,))
+    elif ids:
+        db.execute("update public.notifications set read_at = now() where user_id = %s and read_at is null and id = any(%s)", (user.id, ids))
+    unread = db.execute("select count(*) as n from public.notifications where user_id = %s and read_at is null", (user.id,)).fetchone()["n"]
+    return {"unread": unread}
