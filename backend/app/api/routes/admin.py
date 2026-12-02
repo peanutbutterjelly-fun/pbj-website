@@ -201,7 +201,8 @@ def list_reports(db: Db, show: Literal["open", "resolved", "dismissed", "all"] =
                      when 'event' then (select e.data->>'title' from public.events e where e.id = r.target_id)
                      when 'person' then (select coalesce(t.full_name, t.handle) from public.profiles t where t.id::text = r.target_id)
                      when 'chat' then (select c.title from public.chats c where c.id::text = r.target_id)
-                     when 'message' then (select left(m.body, 120) from public.messages m where m.id::text = r.target_id)
+                     when 'message' then (select left(coalesce(w.body, m.body), 120) from public.messages m
+                                          left join public.withdrawn_messages w on w.message_id = m.id where m.id::text = r.target_id)
                    end as target_label
             from public.reports r left join public.profiles p on p.id = r.reporter_id
             where {where} order by r.created_at desc limit %(limit)s""",
@@ -285,8 +286,10 @@ def add_broadcast(body: BroadcastIn, db: Db) -> dict:
 def event_messages(event_id: EventId, db: Db, limit: Limit = 100) -> list[dict]:
     """An event's group chat, newest first."""
     return db.execute(
-        """select m.id, m.kind, m.body, m.created_at, p.full_name as sender_name, p.handle as sender_handle
+        """select m.id, m.kind, coalesce(w.body, m.body) as body, m.created_at, m.retracted_at,
+                  p.full_name as sender_name, p.handle as sender_handle
            from public.messages m join public.chats c on c.id = m.chat_id left join public.profiles p on p.id = m.sender_id
+           left join public.withdrawn_messages w on w.message_id = m.id
            where c.event_id = %s order by m.id desc limit %s""",
         (event_id, limit),
     ).fetchall()

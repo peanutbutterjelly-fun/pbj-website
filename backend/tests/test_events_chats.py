@@ -320,6 +320,33 @@ def test_unread_updates_are_counted_until_read(api):
     assert c.get("/api/me/chats", headers=token(host)).json()[0]["unread"] == 0  # my own posts never count
 
 
+def test_the_host_withdraws_an_update_and_members_cant_read_it(api):
+    c, pg = api
+    host, fan, stranger = person(pg, "host16"), person(pg, "fan16"), person(pg, "stranger16")
+    eid = event(pg, host)
+    chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(fan)).json()["chat_id"]
+    mid = c.post(f"/api/chats/{chat_id}/updates", json={"body": "Wrong time: 4am"}, headers=token(host)).json()["id"]
+    drop = lambda who, m=mid: c.delete(f"/api/chats/{chat_id}/updates/{m}", headers=token(who))  # noqa: E731
+    assert drop(fan).status_code == 403 and drop(stranger).status_code == 404
+    welcome = c.get(f"/api/chats/{chat_id}", headers=token(fan)).json()["messages"][0]
+    assert drop(host, welcome["id"]).status_code == 404 and drop(host, 999999).status_code == 404  # only updates
+    other_chat = c.put(f"/api/events/{event(pg, host)}/ticket", headers=token(fan)).json()["chat_id"]
+    assert c.delete(f"/api/chats/{other_chat}/updates/{mid}", headers=token(host)).status_code == 404
+    assert drop(host).json() == {"withdrawn": True} and drop(host).status_code == 200  # safe to repeat
+    seen = c.get(f"/api/chats/{chat_id}", headers=token(fan)).json()["messages"][-1]
+    assert seen["retracted_at"] and "4am" not in seen["body"]
+    assert next(m for m in c.get("/api/me/chats", headers=token(fan)).json() if m["id"] == chat_id)["unread"] == 0
+    with psycopg.connect(pg, autocommit=True) as conn:
+        assert conn.execute("select body from public.withdrawn_messages where message_id = %s", (mid,)).fetchone()[0] == "Wrong time: 4am"
+        try:
+            as_person(conn, fan)  # the website's own connection can't reach the original either
+            assert "4am" not in conn.execute("select body from public.messages where id = %s", (mid,)).fetchone()[0]
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute("select body from public.withdrawn_messages")
+        finally:
+            conn.execute("reset role")
+
+
 # ---- the database itself (what the website's own Supabase connection can do) ----
 
 def test_the_database_keeps_tickets_and_chats_private_and_read_only(api):
