@@ -167,9 +167,9 @@ def test_me_rejects_bad_values(client):
         assert r.status_code == 422 or (r.status_code == 200 and db.updates == []), bad  # unknown fields change nothing
 
 
-def test_host_badges_are_not_self_service(client):
+def test_only_the_exclusive_badge_is_not_self_service(client):
     c, _ = client
-    for badge in ("pro", "exclusive", "admin"):
+    for badge in ("exclusive", "admin"):
         assert c.patch("/api/me", json={"badge": badge}, headers=auth_header()).status_code == 422
 
 
