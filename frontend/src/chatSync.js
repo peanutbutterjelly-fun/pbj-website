@@ -22,7 +22,7 @@ export function toLocalChat(c, ticket = {}) {
     audience: [{ type: "member" }], questions: [], doubts: [],
     messages: (c.messages || []).map((m) => ({
       id: "s" + m.id, serverId: m.id, at: ms(m.created_at),
-      from: at(m.sender_handle), role: m.kind === "system" ? "system" : "update", text: m.body,
+      from: at(m.sender_handle), role: m.kind === "system" ? "system" : "update", text: m.body, retracted: Boolean(m.retracted_at),
     })),
   };
 }
@@ -97,6 +97,7 @@ async function listenLive() {
     const again = () => { clearTimeout(wait); wait = setTimeout(syncServerChats, 400); }; // several rows at once are read together
     live = sb.channel("pbj-live-" + asked)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, again)
+      .on("postgres_changes", { event: "UPDATE", schema: "public", table: "messages" }, again) // a withdrawn update
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, again)
       .subscribe();
   } catch { live = null; } finally { connecting = false; }
@@ -170,7 +171,7 @@ export async function loadGuests(eventId) {
     const g = await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/guests`);
     mergeServerRequests(eventId, g.guests, g.auto_approve);
     mergeServerGuests("h:" + eventId, g.guests);
-    if (g.chat_id) await apiCall(s, `/api/chats/${g.chat_id}`).then((c) => mergeServerHistory("h:" + eventId, c.messages)).catch(() => {});
+    if (g.chat_id) await apiCall(s, `/api/chats/${g.chat_id}`).then((c) => mergeServerHistory("h:" + eventId, c.messages, g.chat_id)).catch(() => {});
     return { spotsLeft: g.spots_left, capacity: g.capacity, auto: g.auto_approve };
   } catch { return null; }
 }
@@ -215,6 +216,17 @@ hooks.onCheckIn = async (c, a, on) => {
     if (s) await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(a.ticketId)}/check-in`, { method: on ? "POST" : "DELETE" });
   } catch { /* the list is read back below, so a failure shows as the tick undoing itself */ }
   loadGuests(eventId);
+};
+
+/* ---------- Withdrawing an update ---------- */
+hooks.onRetract = async (c, messageId) => {
+  try {
+    const s = await currentSession();
+    if (!s) return false;
+    await apiCall(s, `/api/chats/${c.serverChatId}/updates/${messageId.slice(1)}`, { method: "DELETE" });
+    await loadGuests(String(c.id).slice(2));
+    return true;
+  } catch { return false; }
 };
 
 /* ---------- Reports ---------- */

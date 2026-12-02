@@ -96,7 +96,7 @@ export const markRead = (id) => { const s = seen(); s[readKey(id)] = Date.now();
 /* ---------- Chats that live on the server (real tickets) ---------- */
 // chatSync.js fills these in: it reads the person's chats from the server and puts them here as "s:<server id>", so every screen
 // draws them like any other chat. Quick questions and private doubts have no server storage yet, so server chats never show them.
-export const hooks = { onRead: null, onLeave: null, onCheckIn: null, onReport: null };
+export const hooks = { onRead: null, onLeave: null, onCheckIn: null, onReport: null, onRetract: null };
 export const isServerChat = (c) => String(typeof c === "string" ? c : c?.id || "").startsWith("s:");
 /** Replaces every server chat kept here with `list` (already in this file's chat shape). An empty list clears them (signed out). */
 export function mergeServerChats(list) {
@@ -337,8 +337,12 @@ export const canEdit = (m) => m?.role === "update" && !m.retracted && Date.now()
 export function pinUpdate(chatId, msgId) { const s = store(), c = s[chatId]; if (!c?.messages.some((m) => m.id === msgId && m.role === "update" && !m.retracted)) return false; c.pinned = c.pinned === msgId ? "" : msgId; save(s); return true; }
 /** Fix a typo within a few minutes. Email and text already sent can't be recalled; members see "edited". */
 export function editUpdate(chatId, msgId, text) { const s = store(), m = s[chatId]?.messages.find((x) => x.id === msgId), t = String(text).trim().slice(0, 600); if (!m || !t || !canEdit(m) || isClosed(s[chatId])) return false; m.text = t; m.edited = true; save(s); return true; }
+/** An update that was sent to a real chat (it came from the server). */
+export const isSentUpdate = (c, m) => Boolean(c?.serverChatId) && /^s\d+$/.test(m?.id || "");
 /** Withdraw a mistaken update: members see "withdrawn" instead of the text. */
-export function retractUpdate(chatId, msgId) { const s = store(), c = s[chatId], m = c?.messages.find((x) => x.id === msgId); if (!m || m.role !== "update" || isClosed(c)) return false; m.retracted = true; if (c.pinned === msgId) c.pinned = ""; save(s); return true; }
+export function retractUpdate(chatId, msgId) { const s = store(), c = s[chatId], m = c?.messages.find((x) => x.id === msgId); if (!m || m.role !== "update") return false;
+  if (isSentUpdate(c, m)) return hooks.onRetract?.(c, msgId) || false; // a real one is withdrawn on the server (resolves true or false)
+  if (isClosed(c)) return false; m.retracted = true; if (c.pinned === msgId) c.pinned = ""; save(s); return true; }
 
 /* ---------- Sponty plans: requests to join (planner's list) ---------- */
 const REQS = "pbj-plan-requests";
@@ -348,11 +352,12 @@ export const planAuto = (eventId) => Boolean(reqStore()[eventId]?.auto);
 export function setPlanAuto(eventId, on) { const r = reqStore(); (r[eventId] ||= { list: [] }).auto = Boolean(on); write(REQS, r); ping(); }
 export const spotsLeft = (eventId, capacity) => Math.max(0, capacity - planRequests(eventId).filter((q) => q.status === "accepted").length);
 /** The host's view of a real chat: the updates and notices the server holds replace this browser's copies, so they show on every device. */
-export function mergeServerHistory(chatId, messages) {
+export function mergeServerHistory(chatId, messages, serverChatId = "") {
   const s = store(), c = s[chatId]; if (!c) return;
-  const real = (messages || []).map((m) => ({ id: "s" + m.id, at: ms(m.created_at), from: c.host.handle, role: m.kind === "system" ? "system" : "update", text: m.body }));
+  const moved = serverChatId && c.serverChatId !== serverChatId; if (moved) c.serverChatId = serverChatId;
+  const real = (messages || []).map((m) => ({ id: "s" + m.id, at: ms(m.created_at), from: c.host.handle, role: m.kind === "system" ? "system" : "update", text: m.body, ...(m.retracted_at ? { retracted: true } : {}) }));
   const next = [...c.messages.filter((m) => m.role !== "update" && m.role !== "system"), ...real].sort((a, b) => a.at - b.at);
-  if (JSON.stringify(next) === JSON.stringify(c.messages)) return;
+  if (!moved && JSON.stringify(next) === JSON.stringify(c.messages)) return;
   c.messages = next; save(s);
 }
 /** Puts the people going (from the server's guest list) into the host's chat, so the guest list and door check-in draw real tickets with real codes. */
