@@ -19,6 +19,7 @@
 import { EVENTS } from "./eventsData.js";
 import { PEOPLE, POSTS, personBy, hostOfEvent } from "./people.js";
 import { PREFIX, read, write } from "./spontysStore.js";
+import { savedUserId } from "./auth.js";
 
 export const DEMO_AUTO_ACCEPT = false; // stand-in for the planner pressing Accept: the request is accepted a few seconds later. Turn off when planners have a real Accept button.
 const ACCEPT_AFTER_MS = 6000;
@@ -80,15 +81,17 @@ export function toggleMute(id) { const m = read(MUTED, {}); if (m[id]) delete m[
 /** Report a chat to the PB&J team. A real chat goes to the server (the back office list); a sample one is only kept in this browser. */
 export function reportChat(id, reason, note = "") { if (isServerChat(id)) { const c = chatById(id); hooks.onReport?.(c, reason, note); return true; } const r = read(REPORTS, []); r.push({ id: mid(), at: Date.now(), chat: id, reason, note: String(note).trim().slice(0, 300) }); write(REPORTS, r.slice(-100)); return true; }
 export const REPORT_REASONS = ["Spam or a scam", "Unsafe or threatening", "Rude or hateful", "Fake event or host", "Something else"];
-const readUpTo = (c) => Math.max(seen()[c.id] || 0, c.readAt || 0); // read here, or (a real chat) on any device
-export const unreadIn = (c) => c.messages.filter((m) => m.from !== "me" && m.role !== "system" && m.at > readUpTo(c)).length;
+// A real chat is shared by everyone in it, so what was read here is remembered per account
+const readKey = (id) => (String(id).startsWith("s:") ? id + "@" + savedUserId() : id);
+const readUpTo = (c) => Math.max(seen()[readKey(c.id)] || 0, c.readAt || 0); // read here, or (a real chat) on any device
+export const unreadIn = (c) => c.messages.filter((m) => m.from !== "me" && m.role !== "system" && !m.retracted && m.at > readUpTo(c)).length;
 export const unreadCount = () => memberChats().reduce((n, c) => n + (isMuted(c.id) ? 0 : unreadIn(c)), 0) + notif.unread;
 /* What the app tells the person (new requests for a planner, "you're in" for a member): kept in memory, read from the server by chatSync.js */
 let notif = { items: [], unread: 0 };
 export const notifications = () => notif;
 export function setNotifications(n) { const next = { items: n?.items || [], unread: Number(n?.unread) || 0 }; if (JSON.stringify(next) !== JSON.stringify(notif)) { notif = next; ping(); } }
-export const seenAt = (id) => Math.max(seen()[id] || 0, chatById(id)?.readAt || 0);
-export const markRead = (id) => { const s = seen(); s[id] = Date.now(); write(READ, s); ping(); if (isServerChat(id)) hooks.onRead?.(id); };
+export const seenAt = (id) => Math.max(seen()[readKey(id)] || 0, chatById(id)?.readAt || 0);
+export const markRead = (id) => { const s = seen(); s[readKey(id)] = Date.now(); write(READ, s); ping(); if (isServerChat(id)) hooks.onRead?.(id); };
 
 /* ---------- Chats that live on the server (real tickets) ---------- */
 // chatSync.js fills these in: it reads the person's chats from the server and puts them here as "s:<server id>", so every screen

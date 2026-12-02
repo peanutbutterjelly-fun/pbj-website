@@ -3,6 +3,7 @@
 import { EVENTS } from "./eventsData.js";
 import { personBy } from "./people.js";
 import { markNotificationsRead } from "./chatSync.js";
+import { savedUserId } from "./auth.js";
 import { notifications, seenAt, waitingDoubts, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d"; };
@@ -33,8 +34,9 @@ export function initChats(k) {
       <div class="fd-upds">${list.map(({ chat: c, msg: m }) => `<a class="fd-upd" href="#/chat/${esc(c.id)}"><span class="ch-tag">${tagFor(c, m)}</span><b>${esc(c.title)}</b><p>${esc(m.text)}</p><small>${esc(who(c, m.from))} · ${ago(m.at)} · open the group chat</small></a>`).join("")}</div>`; };
 
   /** What the app has told you (a planner's new requests, "you're in", "not this time"). Opening Messages marks them seen. */
-  const NOTES_SHOWN = 8; let allNotes = false;
-  const shownNotes = () => (allNotes ? notifications().items : notifications().items.slice(0, NOTES_SHOWN));
+  const NOTES_SHOWN = 8; let allNotesFor = ""; // "Show older" was pressed by this account (the next one starts short again)
+  window.addEventListener("pbj-signout", () => { allNotesFor = ""; });
+  const shownNotes = () => (allNotesFor && allNotesFor === savedUserId() ? notifications().items : notifications().items.slice(0, NOTES_SHOWN));
   const notifBlock = () => { const n = notifications(); if (!n.items.length) return ""; const older = n.items.length - shownNotes().length;
     return `<h2 class="fd-h cut">Notifications</h2><div class="ch-list ch-notes">${shownNotes().map((x) => `<a class="ch-row ${x.read_at ? "" : "unread"}" href="${esc(x.link || "#/messages")}"><span class="ch-mid"><b>${esc(x.title)}</b>${x.body ? `<small class="ch-last">${esc(x.body)}</small>` : ""}</span><span class="ch-end"><small>${ago(Date.parse(x.created_at) || 0)}</small>${x.read_at ? "" : `<i class="bl-dot">!</i>`}</span></a>`).join("")}</div>${older ? `<button type="button" class="btn small ghost" data-older>Show ${older} older</button>` : ""}`; };
 
@@ -43,7 +45,6 @@ export function initChats(k) {
     document.title = "Messages — PeanutButterJelly.fun";
     const fresh = shownNotes().filter((x) => !x.read_at).map((x) => x.id);
     if (fresh.length) markNotificationsRead(fresh);
-    else if (allNotes && notifications().unread) markNotificationsRead(); // unread ones too old to be listed
     const name = (k.profile().name || "you").toLowerCase(), list = memberChats();
     app.innerHTML = `<header class="fd-top msg"><span></span><h1 class="cut">${esc(name)}</h1><button type="button" class="sp-ico" data-people aria-label="Find people">${ic("userplus", "1.3em")}</button></header>
       <div class="mg-cols"><div class="mg-side"><section class="ch-how"><b>Updates from your hosts</b><p>Buy a ticket and the event's chat opens here. Only the host posts updates. Joined a Sponty plan? You're added once the planner accepts you.</p></section>
@@ -55,7 +56,7 @@ export function initChats(k) {
         return `<a class="ch-row ${n ? "unread" : ""}" href="#/chat/${esc(c.id)}">${tile(c)}<span class="ch-mid"><b>${esc(c.title)}</b><small class="ch-last">${m?.role === "update" ? `<span class="ch-tag">Update</span> ` : m?.role === "question" ? `<span class="ch-tag">Question</span> ` : ""}${esc(m ? (m.from === "me" ? "You: " : m.role === "member" ? who(c, m.from) + ": " : "") + m.text : "")}</small><small class="ch-kind">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${c.count ?? c.members.length} going${isClosed(c) ? " · Closed" : ""}${isMuted(c.id) ? " · Muted" : ""}</small></span><span class="ch-end"><small>${m ? ago(m.at) : ""}</small>${n ? `<i class="bl-dot ${isMuted(c.id) ? "muted" : ""}">${n}</i>` : ""}</span></a>`; }).join("")}</div>`
       : `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket for an event, or get accepted into a sponty plan, and its group chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`}</div></div>`;
     app.querySelectorAll("[data-people]").forEach((b) => b.addEventListener("click", () => k.openPeople()));
-    app.querySelector("[data-older]")?.addEventListener("click", () => { allNotes = true; renderMessages(); });
+    app.querySelector("[data-older]")?.addEventListener("click", () => { allNotesFor = savedUserId(); renderMessages(); });
   }
 
   /** One question card in the chat: tap an option to answer; counts show once you have answered or it has closed. */
@@ -73,7 +74,8 @@ export function initChats(k) {
   let demoN = 0, demoQ = 0;
   function renderChat(id) {
     const c = chatById(id), mine = isMine(c) ? c : null; // a host's chat opens here only once you have joined it as a member
-    if (!mine) { document.title = "Messages — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/messages">← Messages</a><section class="sp-card msg-empty"><h2>We couldn't find that chat</h2><p class="sp-sub">It opens when you get a ticket or are accepted into a plan.</p><a class="btn" href="#/messages">Back to messages</a></section>`; return; }
+    window.__chatMissing = !mine;
+    if (!mine) { window.__chatId = id; window.__chatPaint = null; document.title = "Messages — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/messages">← Messages</a><section class="sp-card msg-empty"><h2>We couldn't find that chat</h2><p class="sp-sub">It opens when you get a ticket or are accepted into a plan.</p><a class="btn" href="#/messages">Back to messages</a></section>`; return; }
     document.title = `${c.title} — PeanutButterJelly.fun`;
     const lastSeen = seenAt(id); // what you had read before opening, so the "New" line can show
     window.__chatId = id; window.__chatPaint = null; // first let go of the last chat's painter, so marking this one read can't repaint (or mark read) the old one
@@ -216,7 +218,11 @@ export function initChats(k) {
   /** Re-draws what needs it when a message arrives (here or in another tab of this browser). */
   onChats(() => {
     const h = location.hash;
-    if (h.startsWith("#/chat/") && window.__chatId && window.__chatPaint) { if (chatById(window.__chatId)) window.__chatPaint(); else { window.__chatPaint = null; renderChat(window.__chatId); } }
+    if (h.startsWith("#/chat/") && window.__chatId) {
+      const there = isMine(chatById(window.__chatId));
+      if (window.__chatPaint && there) window.__chatPaint();
+      else if (window.__chatPaint ? !there : window.__chatMissing && there) { window.__chatPaint = null; window.__chatMissing = false; renderChat(window.__chatId); }
+    }
     else if (h.startsWith("#/messages")) renderMessages();
     document.querySelectorAll("[data-bell]").forEach((b) => { const n = unreadCount(); b.querySelector(".bl-dot")?.remove(); if (n) b.insertAdjacentHTML("beforeend", `<i class="bl-dot">${n > 9 ? "9+" : n}</i>`); b.setAttribute("aria-label", bellLabel(n)); });
     document.querySelectorAll(".sp-dock [data-r='messages']").forEach((a) => a.classList.toggle("has", unreadCount() > 0));

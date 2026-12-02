@@ -18,7 +18,8 @@ export function toLocalChat(c, ticket = {}) {
     id: "s:" + c.id, server: true, serverId: c.id, eventId: c.event_id, kind: "event",
     ref: c.title, title: c.title, area: ticket.city || "", when: ticket.starts_on || "", endsOn: end ? String(end).slice(0, 10) : "",
     cancelled: c.event_status === "cancelled", readAt: ms(c.last_read_at),
-    host, members: [{ handle: "me", name: "You" }], count: Math.max(1, (Number(c.members) || 0) - 1), // the server counts the host too audience: [{ type: "member" }], questions: [], doubts: [],
+    host, members: [{ handle: "me", name: "You" }], count: Math.max(1, (Number(c.members) || 0) - 1), // the server counts the host too
+    audience: [{ type: "member" }], questions: [], doubts: [],
     messages: (c.messages || []).map((m) => ({
       id: "s" + m.id, serverId: m.id, at: ms(m.created_at),
       from: at(m.sender_handle), role: m.kind === "system" ? "system" : "update", text: m.body,
@@ -28,9 +29,10 @@ export function toLocalChat(c, ticket = {}) {
 
 /** GET /api/me/notifications -> what the bell and Messages draw. A planner's notes open the dashboard, a guest's open the event. */
 export function toLocalNotifications(n) {
+  const list = n?.notifications || [];
   return {
-    unread: Number(n?.unread) || 0,
-    items: (n?.notifications || []).map((x) => ({
+    unread: list.filter((x) => !x.read_at).length, // only what can be shown, so the badge never waits on something out of reach
+    items: list.map((x) => ({
       id: x.id, kind: x.kind, title: x.body, body: x.event_title || "", read_at: x.read_at, created_at: x.created_at,
       link: x.kind === "requested" || x.kind === "joined" ? "/dashboard.html" : x.event_id ? `#/e/db-${x.event_id}` : "#/messages",
     })),
@@ -58,7 +60,8 @@ export async function syncServerChats() {
     const full = await Promise.all(chats.filter((c) => c.role !== "host").map((c) => apiCall(session, `/api/chats/${c.id}`).catch(() => null)));
     if (stale()) { again = true; return false; }
     mergeServerChats(full.filter(Boolean).map((c) => toLocalChat(c, byEvent.get(c.event_id))));
-    apiCall(session, "/api/me/notifications").then((n) => { if (!stale()) setNotifications(toLocalNotifications(n)); }).catch(() => {});
+    apiCall(session, "/api/me/notifications?limit=100").then((n) => { if (!stale()) setNotifications(toLocalNotifications(n)); }).catch(() => {});
+    if (started) listenLive();
     return true;
   } catch { return false; } finally { running = false; if (again) { again = false; setTimeout(syncServerChats, 0); } }
 }
@@ -68,37 +71,40 @@ let started = false;
 export function startChatSync() {
   if (started) return;
   started = true;
-  syncServerChats().then((ok) => { if (ok) listenLive(); });
+  syncServerChats();
   setInterval(() => { if (!document.hidden) syncServerChats(); }, 120000); // a safety net: live delivery (below) is the normal way
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncServerChats(); });
   window.addEventListener("pbj-signout", () => { forgetAccount(); stopLive(); });
   // signed out or switched account in another tab
   window.addEventListener("storage", (e) => {
     if (!e.key?.endsWith("-auth-token") || savedUserId() === account) return;
-    forgetAccount(); stopLive().then(syncServerChats).then((ok) => { if (ok) listenLive(); });
+    forgetAccount(); stopLive(); syncServerChats();
   });
 }
 
 /** Live delivery: the database tells this page the moment a chat message or notification for this person is saved (Supabase Realtime;
  *  it only sends rows this person is allowed to read), and the chats are read again. If it can't connect, the safety-net refresh above still runs. */
-let live = null;
+let live = null, connecting = false;
 async function listenLive() {
-  if (live) return;
+  if (live || connecting) return;
+  connecting = true;
+  const asked = epoch;
   try {
     const { client } = await import("./auth.js");
     const sb = await client();
+    if (asked !== epoch) return; // signed out or switched while connecting
     let wait;
     const again = () => { clearTimeout(wait); wait = setTimeout(syncServerChats, 400); }; // several rows at once are read together
-    live = sb.channel("pbj-live")
+    live = sb.channel("pbj-live-" + asked)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, again)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, again)
       .subscribe();
-  } catch { live = null; }
+  } catch { live = null; } finally { connecting = false; }
 }
 /** Stops live delivery (signing out). */
 export async function stopLive() {
-  try { if (live) { const { client } = await import("./auth.js"); (await client()).removeChannel(live); } } catch { /* nothing to stop */ }
-  live = null;
+  const old = live; live = null;
+  try { if (old) { const { client } = await import("./auth.js"); (await client()).removeChannel(old); } } catch { /* nothing to stop */ }
 }
 
 hooks.onRead = async (id) => {
@@ -186,11 +192,11 @@ export async function decideGuest(eventId, ticketId, action) {
 /** The person has seen their notifications. */
 let marking = false;
 export async function markNotificationsRead(ids) {
-  if (marking) return;
+  if (marking || !ids?.length) return;
   marking = true;
   try {
     const s = await currentSession().catch(() => null);
-    if (s) { await apiCall(s, "/api/me/notifications/read", { method: "POST", ...(ids ? { body: { ids } } : {}) }); await syncServerChats(); }
+    if (s) { await apiCall(s, "/api/me/notifications/read", { method: "POST", body: { ids } }); await syncServerChats(); }
   } catch { /* the badge clears next time */ } finally { marking = false; }
 }
 /** The planner switches first come, first served on or off. Resolves { ok } or { ok: false, message }. */
