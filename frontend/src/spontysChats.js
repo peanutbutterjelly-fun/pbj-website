@@ -33,13 +33,17 @@ export function initChats(k) {
       <div class="fd-upds">${list.map(({ chat: c, msg: m }) => `<a class="fd-upd" href="#/chat/${esc(c.id)}"><span class="ch-tag">${tagFor(c, m)}</span><b>${esc(c.title)}</b><p>${esc(m.text)}</p><small>${esc(who(c, m.from))} · ${ago(m.at)} · open the group chat</small></a>`).join("")}</div>`; };
 
   /** What the app has told you (a planner's new requests, "you're in", "not this time"). Opening Messages marks them seen. */
-  const notifBlock = () => { const n = notifications(); if (!n.items.length) return "";
-    return `<h2 class="fd-h cut">Notifications</h2><div class="ch-list ch-notes">${n.items.slice(0, 8).map((x) => `<a class="ch-row ${x.read_at ? "" : "unread"}" href="${esc(x.link || "#/messages")}"><span class="ch-mid"><b>${esc(x.title)}</b>${x.body ? `<small class="ch-last">${esc(x.body)}</small>` : ""}</span><span class="ch-end"><small>${ago(Date.parse(x.created_at) || 0)}</small>${x.read_at ? "" : `<i class="bl-dot">!</i>`}</span></a>`).join("")}</div>`; };
+  const NOTES_SHOWN = 8; let allNotes = false;
+  const shownNotes = () => (allNotes ? notifications().items : notifications().items.slice(0, NOTES_SHOWN));
+  const notifBlock = () => { const n = notifications(); if (!n.items.length) return ""; const older = n.items.length - shownNotes().length;
+    return `<h2 class="fd-h cut">Notifications</h2><div class="ch-list ch-notes">${shownNotes().map((x) => `<a class="ch-row ${x.read_at ? "" : "unread"}" href="${esc(x.link || "#/messages")}"><span class="ch-mid"><b>${esc(x.title)}</b>${x.body ? `<small class="ch-last">${esc(x.body)}</small>` : ""}</span><span class="ch-end"><small>${ago(Date.parse(x.created_at) || 0)}</small>${x.read_at ? "" : `<i class="bl-dot">!</i>`}</span></a>`).join("")}</div>${older ? `<button type="button" class="btn small ghost" data-older>Show ${older} older</button>` : ""}`; };
 
   /* ---------- Messages: your group chats ---------- */
   function renderMessages() {
     document.title = "Messages — PeanutButterJelly.fun";
-    if (notifications().unread) markNotificationsRead();
+    const fresh = shownNotes().filter((x) => !x.read_at).map((x) => x.id);
+    if (fresh.length) markNotificationsRead(fresh);
+    else if (allNotes && notifications().unread) markNotificationsRead(); // unread ones too old to be listed
     const name = (k.profile().name || "you").toLowerCase(), list = memberChats();
     app.innerHTML = `<header class="fd-top msg"><span></span><h1 class="cut">${esc(name)}</h1><button type="button" class="sp-ico" data-people aria-label="Find people">${ic("userplus", "1.3em")}</button></header>
       <div class="mg-cols"><div class="mg-side"><section class="ch-how"><b>Updates from your hosts</b><p>Buy a ticket and the event's chat opens here. Only the host posts updates. Joined a Sponty plan? You're added once the planner accepts you.</p></section>
@@ -47,10 +51,11 @@ export function initChats(k) {
       <div class="mg-main">
       ${notifBlock()}
       <h2 class="fd-h cut">Group chats</h2>
-      ${list.length ? `<div class="ch-list">${list.map((c) => { const m = [...c.messages].reverse().find((x) => x.role !== "system" && !x.retracted) || c.messages.at(-1), n = unreadIn(c);
+      ${list.length ? `<div class="ch-list">${list.map((c) => { const kept = [...c.messages].reverse().filter((x) => !x.retracted), m = kept.find((x) => x.role !== "system") || kept[0], n = unreadIn(c);
         return `<a class="ch-row ${n ? "unread" : ""}" href="#/chat/${esc(c.id)}">${tile(c)}<span class="ch-mid"><b>${esc(c.title)}</b><small class="ch-last">${m?.role === "update" ? `<span class="ch-tag">Update</span> ` : m?.role === "question" ? `<span class="ch-tag">Question</span> ` : ""}${esc(m ? (m.from === "me" ? "You: " : m.role === "member" ? who(c, m.from) + ": " : "") + m.text : "")}</small><small class="ch-kind">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${c.count ?? c.members.length} going${isClosed(c) ? " · Closed" : ""}${isMuted(c.id) ? " · Muted" : ""}</small></span><span class="ch-end"><small>${m ? ago(m.at) : ""}</small>${n ? `<i class="bl-dot ${isMuted(c.id) ? "muted" : ""}">${n}</i>` : ""}</span></a>`; }).join("")}</div>`
       : `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket for an event, or get accepted into a sponty plan, and its group chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`}</div></div>`;
     app.querySelectorAll("[data-people]").forEach((b) => b.addEventListener("click", () => k.openPeople()));
+    app.querySelector("[data-older]")?.addEventListener("click", () => { allNotes = true; renderMessages(); });
   }
 
   /** One question card in the chat: tap an option to answer; counts show once you have answered or it has closed. */
@@ -169,7 +174,12 @@ export function initChats(k) {
     sheet(`<h2 class="cut">Leave this chat?</h2><p class="sp-sub">${esc(c.title)}</p>
       <p class="gt-note">${c.kind === "plan" ? "You'll also give up your spot in the plan." : "You'll stop getting updates here."} You can join again later.</p>
       <div class="wd-btns"><button type="button" class="btn small ghost" data-cancel>Stay</button><button type="button" class="btn small" data-yes>Leave</button></div>`, (back, close) => {
-      back.querySelector("[data-yes]").addEventListener("click", () => { leaveChat(id); close(); toast("You left the chat"); location.hash = "#/messages"; });
+      back.querySelector("[data-yes]").addEventListener("click", async (e) => {
+        const yes = e.currentTarget; yes.disabled = true;
+        const left = await leaveChat(id); close();
+        if (!left) { toast("Couldn't leave just now. Check your connection and try again."); return; }
+        toast("You left the chat"); location.hash = "#/messages";
+      });
     });
   }
   function openReport(id) {
@@ -206,7 +216,7 @@ export function initChats(k) {
   /** Re-draws what needs it when a message arrives (here or in another tab of this browser). */
   onChats(() => {
     const h = location.hash;
-    if (h.startsWith("#/chat/") && window.__chatId && window.__chatPaint) window.__chatPaint();
+    if (h.startsWith("#/chat/") && window.__chatId && window.__chatPaint) { if (chatById(window.__chatId)) window.__chatPaint(); else { window.__chatPaint = null; renderChat(window.__chatId); } }
     else if (h.startsWith("#/messages")) renderMessages();
     document.querySelectorAll("[data-bell]").forEach((b) => { const n = unreadCount(); b.querySelector(".bl-dot")?.remove(); if (n) b.insertAdjacentHTML("beforeend", `<i class="bl-dot">${n > 9 ? "9+" : n}</i>`); b.setAttribute("aria-label", bellLabel(n)); });
     document.querySelectorAll(".sp-dock [data-r='messages']").forEach((a) => a.classList.toggle("has", unreadCount() > 0));

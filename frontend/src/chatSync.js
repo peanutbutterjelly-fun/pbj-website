@@ -4,7 +4,7 @@
 //   - taking a ticket, giving it back and reading a chat go to the server
 //   - a host's update (from the dashboard) is posted to the event's real chat
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
-import { apiReady, currentSession, apiCall } from "./auth.js";
+import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
 import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, setNotifications, hooks } from "./chats.js";
 
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
@@ -17,8 +17,8 @@ export function toLocalChat(c, ticket = {}) {
   return {
     id: "s:" + c.id, server: true, serverId: c.id, eventId: c.event_id, kind: "event",
     ref: c.title, title: c.title, area: ticket.city || "", when: ticket.starts_on || "", endsOn: end ? String(end).slice(0, 10) : "",
-    cancelled: c.event_status === "cancelled",
-    host, members: [{ handle: "me", name: "You" }, host], count: Number(c.members) || 1, audience: [{ type: "member" }], questions: [], doubts: [],
+    cancelled: c.event_status === "cancelled", readAt: ms(c.last_read_at),
+    host, members: [{ handle: "me", name: "You" }], count: Math.max(1, (Number(c.members) || 0) - 1), // the server counts the host too audience: [{ type: "member" }], questions: [], doubts: [],
     messages: (c.messages || []).map((m) => ({
       id: "s" + m.id, serverId: m.id, at: ms(m.created_at),
       from: at(m.sender_handle), role: m.kind === "system" ? "system" : "update", text: m.body,
@@ -37,22 +37,30 @@ export function toLocalNotifications(n) {
   };
 }
 
-let running = false;
+let running = false, again = false;
+let epoch = 0, account = ""; // epoch moves on when someone signs out or the account changes: answers asked for before that are thrown away
+/** Nothing of the last account stays in memory or on screen. */
+function forgetAccount() { epoch++; account = ""; mergeServerChats([]); setNotifications(null); }
 /** Reads the person's chats from the server. Resolves true when it worked, false when signed out, offline or the server said no. */
 export async function syncServerChats() {
-  if (!apiReady() || running) return false;
+  if (!apiReady()) return false;
+  if (running) { again = true; return false; }
   running = true;
+  const asked = epoch;
   try {
     const session = await currentSession();
     if (!session) { mergeServerChats([]); setNotifications(null); return false; } // signed out: nothing of someone else's stays behind
+    const stale = () => asked !== epoch || savedUserId() !== session.user.id;
+    account = session.user.id;
     const [chats, tickets] = await Promise.all([apiCall(session, "/api/me/chats"), apiCall(session, "/api/me/tickets")]);
     const byEvent = new Map(tickets.map((t) => [t.event_id, t]));
     // a chat you run as the host is run from the dashboard, not read here
     const full = await Promise.all(chats.filter((c) => c.role !== "host").map((c) => apiCall(session, `/api/chats/${c.id}`).catch(() => null)));
+    if (stale()) { again = true; return false; }
     mergeServerChats(full.filter(Boolean).map((c) => toLocalChat(c, byEvent.get(c.event_id))));
-    apiCall(session, "/api/me/notifications").then((n) => setNotifications(toLocalNotifications(n))).catch(() => {});
+    apiCall(session, "/api/me/notifications").then((n) => { if (!stale()) setNotifications(toLocalNotifications(n)); }).catch(() => {});
     return true;
-  } catch { return false; } finally { running = false; }
+  } catch { return false; } finally { running = false; if (again) { again = false; setTimeout(syncServerChats, 0); } }
 }
 
 /** Starts the refresh loop (once). Returns nothing; it stops itself being noisy when the page is hidden. */
@@ -63,6 +71,12 @@ export function startChatSync() {
   syncServerChats().then((ok) => { if (ok) listenLive(); });
   setInterval(() => { if (!document.hidden) syncServerChats(); }, 120000); // a safety net: live delivery (below) is the normal way
   document.addEventListener("visibilitychange", () => { if (!document.hidden) syncServerChats(); });
+  window.addEventListener("pbj-signout", () => { forgetAccount(); stopLive(); });
+  // signed out or switched account in another tab
+  window.addEventListener("storage", (e) => {
+    if (!e.key?.endsWith("-auth-token") || savedUserId() === account) return;
+    forgetAccount(); stopLive().then(syncServerChats).then((ok) => { if (ok) listenLive(); });
+  });
 }
 
 /** Live delivery: the database tells this page the moment a chat message or notification for this person is saved (Supabase Realtime;
@@ -91,7 +105,12 @@ hooks.onRead = async (id) => {
   try { const s = await currentSession(); if (s) await apiCall(s, `/api/chats/${id.slice(2)}/read`, { method: "POST" }); } catch { /* read marks are best effort */ }
 };
 hooks.onLeave = async (c) => {
-  try { const s = await currentSession(); if (s && c.eventId) await apiCall(s, `/api/events/${encodeURIComponent(c.eventId)}/ticket`, { method: "DELETE" }); } catch { /* the next refresh brings it back if this failed */ }
+  try {
+    const s = await currentSession();
+    if (!s) return false;
+    if (c.eventId) await apiCall(s, `/api/events/${encodeURIComponent(c.eventId)}/ticket`, { method: "DELETE" });
+    return true;
+  } catch { return false; }
 };
 
 /* ---------- Tickets ---------- */
@@ -166,12 +185,12 @@ export async function decideGuest(eventId, ticketId, action) {
 /* ---------- Notifications and the planner's auto-approve switch ---------- */
 /** The person has seen their notifications. */
 let marking = false;
-export async function markNotificationsRead() {
+export async function markNotificationsRead(ids) {
   if (marking) return;
   marking = true;
   try {
     const s = await currentSession().catch(() => null);
-    if (s) { await apiCall(s, "/api/me/notifications/read", { method: "POST" }); await syncServerChats(); }
+    if (s) { await apiCall(s, "/api/me/notifications/read", { method: "POST", ...(ids ? { body: { ids } } : {}) }); await syncServerChats(); }
   } catch { /* the badge clears next time */ } finally { marking = false; }
 }
 /** The planner switches first come, first served on or off. Resolves { ok } or { ok: false, message }. */

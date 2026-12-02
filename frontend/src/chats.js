@@ -80,13 +80,14 @@ export function toggleMute(id) { const m = read(MUTED, {}); if (m[id]) delete m[
 /** Report a chat to the PB&J team. A real chat goes to the server (the back office list); a sample one is only kept in this browser. */
 export function reportChat(id, reason, note = "") { if (isServerChat(id)) { const c = chatById(id); hooks.onReport?.(c, reason, note); return true; } const r = read(REPORTS, []); r.push({ id: mid(), at: Date.now(), chat: id, reason, note: String(note).trim().slice(0, 300) }); write(REPORTS, r.slice(-100)); return true; }
 export const REPORT_REASONS = ["Spam or a scam", "Unsafe or threatening", "Rude or hateful", "Fake event or host", "Something else"];
-export const unreadIn = (c) => c.messages.filter((m) => m.from !== "me" && m.role !== "system" && m.at > (seen()[c.id] || 0)).length;
+const readUpTo = (c) => Math.max(seen()[c.id] || 0, c.readAt || 0); // read here, or (a real chat) on any device
+export const unreadIn = (c) => c.messages.filter((m) => m.from !== "me" && m.role !== "system" && m.at > readUpTo(c)).length;
 export const unreadCount = () => memberChats().reduce((n, c) => n + (isMuted(c.id) ? 0 : unreadIn(c)), 0) + notif.unread;
 /* What the app tells the person (new requests for a planner, "you're in" for a member): kept in memory, read from the server by chatSync.js */
 let notif = { items: [], unread: 0 };
 export const notifications = () => notif;
 export function setNotifications(n) { const next = { items: n?.items || [], unread: Number(n?.unread) || 0 }; if (JSON.stringify(next) !== JSON.stringify(notif)) { notif = next; ping(); } }
-export const seenAt = (id) => seen()[id] || 0;
+export const seenAt = (id) => Math.max(seen()[id] || 0, chatById(id)?.readAt || 0);
 export const markRead = (id) => { const s = seen(); s[id] = Date.now(); write(READ, s); ping(); if (isServerChat(id)) hooks.onRead?.(id); };
 
 /* ---------- Chats that live on the server (real tickets) ---------- */
@@ -102,7 +103,7 @@ export function mergeServerChats(list) {
   if (JSON.stringify(next) !== JSON.stringify(s)) save(next);
 }
 /** Unread official updates from hosts, newest first (for the For you page). */
-export const unreadUpdates = (n = 2) => memberChats().filter((c) => !isMuted(c.id)).flatMap((c) => c.messages.filter((m) => (m.role === "update" || m.role === "question") && m.at > (seen()[c.id] || 0)).map((m) => ({ chat: c, msg: m }))).sort((a, b) => b.msg.at - a.msg.at).slice(0, n);
+export const unreadUpdates = (n = 2) => memberChats().filter((c) => !isMuted(c.id)).flatMap((c) => c.messages.filter((m) => (m.role === "update" || m.role === "question") && !m.retracted && m.at > readUpTo(c)).map((m) => ({ chat: c, msg: m }))).sort((a, b) => b.msg.at - a.msg.at).slice(0, n);
 
 /* ---------- Plans: "I'm in" is a request ---------- */
 export const planStates = () => read(PLANS, {}); // { postId: "requested" | "accepted" }
@@ -288,7 +289,7 @@ export function joinHostChat(chatId) {
 /** A member leaves a chat: a host's chat just loses this member; a ticket or plan chat goes from Messages (and a plan becomes un-requested). */
 export function leaveChat(chatId) {
   const s = store(), c = s[chatId]; if (!c) return false;
-  if (isServerChat(c)) { hooks.onLeave?.(c); delete s[chatId]; save(s); return true; } // gives the ticket back on the server too
+  if (isServerChat(c)) return Promise.resolve(hooks.onLeave?.(c)).then((ok) => { if (ok === false) return false; const now = store(); delete now[chatId]; save(now); return true; }); // gone only once the ticket is given back
   if (isHostChat(c)) { c.members = c.members.filter((m) => m.handle !== "me"); save(s); add(chatId, { from: "system", role: "system", text: "A member left the chat." }); return true; }
   delete s[chatId]; save(s);
   if (c.kind === "plan") { const st = planStates(); delete st[c.ref]; write(PLANS, st); ping(); }
