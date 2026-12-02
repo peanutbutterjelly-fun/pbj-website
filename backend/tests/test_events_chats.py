@@ -356,3 +356,36 @@ def test_the_database_keeps_tickets_and_chats_private_and_read_only(api):
                     conn.execute(f"select 1 from public.{table}")
         finally:
             conn.execute("reset role")
+
+
+def test_a_changed_date_or_place_is_told_to_the_chat(api):
+    c, pg = api
+    host, fan = person(pg, "host17"), person(pg, "fan17")
+    eid = event(pg, host)
+    chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(fan)).json()["chat_id"]
+    said = lambda: [m["body"] for m in c.get(f"/api/chats/{chat_id}", headers=token(fan)).json()["messages"]][1:]  # noqa: E731
+    with psycopg.connect(pg, autocommit=True) as conn:
+        as_person(conn, host)  # the way the dashboard saves
+        change = lambda sql, *args: conn.execute(f"update public.events set {sql} where id = %s", (*args, eid))  # noqa: E731
+        change("""data = data || '{"description": "new words"}'""")
+        assert said() == []  # other edits stay quiet
+        change("""data = data || '{"venue": "Carter Road", "city": "Mumbai"}'""")
+        change("""data = data || '{"venue": "Bandstand"}'""")
+        assert said()[-1] == "The place changed: Bandstand."
+        n = len(said())
+        change("starts_on = starts_on + 1, ends_on = ends_on + 1")
+        assert len(said()) == n + 1 and said()[-1].startswith("The date or time changed: ")
+        change("""data = data || '{"start": {"h": "21", "m": "30"}}'""")
+        assert said()[-1].endswith("21:30.")
+        # a hidden address is never written into the chat
+        change("""data = data || '{"hideLocation": true, "venue": "Secret flat 4"}'""")
+        n = len(said())
+        change("""data = data || '{"venue": "Secret flat 9"}'""")
+        assert all("Secret" not in line for line in said())
+        assert said()[n:] == ["The place changed. Open the event to see the new one."]
+        # a draft or cancelled event says nothing about dates
+        conn.execute("reset role")
+        conn.execute("update public.events set status = 'draft' where id = %s", (eid,))
+        n = len(said())
+        conn.execute("update public.events set starts_on = starts_on + 1 where id = %s", (eid,))
+        assert len(said()) == n
