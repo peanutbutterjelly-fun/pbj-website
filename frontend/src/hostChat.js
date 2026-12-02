@@ -6,7 +6,7 @@
 import { PEOPLE } from "./people.js";
 import { apiReady } from "./auth.js";
 import { postServerUpdate, loadGuests, decideGuest, setAutoApprove } from "./chatSync.js";
-import { chatById, ensureHostChat, addSampleGuests, joinHostChat, postUpdate, askQuestion, closeQuestion, openQuestion, tally, plannerNotes, pendingDoubts, dismissDoubt, receiveDoubt, reach, onChats, CHAT_LIFE_DAYS, attendees, checkIn, checkInByCode, postSystem, clearSuggestion, canEdit, pinUpdate, editUpdate, retractUpdate, EDIT_WINDOW_MIN, planRequests, planAuto, setPlanAuto, spotsLeft, receiveRequest, decideRequest, removeFromPlan, closesAt, isClosed } from "./chats.js";
+import { setSuggestion, chatById, ensureHostChat, addSampleGuests, joinHostChat, postUpdate, askQuestion, closeQuestion, openQuestion, tally, plannerNotes, pendingDoubts, dismissDoubt, receiveDoubt, reach, onChats, CHAT_LIFE_DAYS, attendees, checkIn, checkInByCode, postSystem, clearSuggestion, canEdit, pinUpdate, editUpdate, retractUpdate, EDIT_WINDOW_MIN, planRequests, planAuto, setPlanAuto, spotsLeft, receiveRequest, decideRequest, removeFromPlan, closesAt, isClosed } from "./chats.js";
 
 const SAMPLE_DOUBTS = ["Is there parking nearby?", "I might be 10 minutes late, is that okay?", "Can I bring a friend who hasn't booked?"];
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago"; };
@@ -17,7 +17,8 @@ const appPeople = (c, plan) => attendees(c).filter((a) => !plan || a.via === "In
 const initialsOf = (n) => { const w = String(n).split(/\s+/).filter((x) => /[a-z0-9]/i.test(x)); return (n.includes("@") || /^\+?\d/.test(n) ? "G" : w.slice(0, 2).map((x) => x[0]).join("")).toUpperCase(); };
 // One person per card, the same everywhere: avatar, name, small details, and an action on the right
 const personRow = (esc, a, label, extra = "") => `<li class="hc-req one"><span class="hc-av" aria-hidden="true">${esc(initialsOf(a.name))}</span><div class="hc-who"><b>${esc(a.name)}</b><span>${esc(a.via)}</span>${a.via !== "Guest login" && a.contact && a.contact !== a.name ? `<span>${esc(a.contact)}</span>` : ""}<small class="hc-codes">${a.checkedIn ? `<em class="hc-in hc-in-who">✓ Checked in</em>` : ""}<code>${esc(a.code)}</code></small></div><span class="hc-acts">${a.checkedIn ? `<em class="hc-in hc-in-act">✓ Checked in</em>` : ""}<button type="button" class="btn small ${a.checkedIn ? "ghost" : ""}" data-ci="${esc(a.key)}" data-on="${a.checkedIn ? 0 : 1}">${label}</button></span></li>`;
-const capacityOf = (ev) => (ev.tickets || []).reduce((n, t) => n + (+t.qty || 0), 0);
+// The spots. With the server connected, count what it counts: free tickets that are switched on and live.
+const capacityOf = (ev) => (ev.tickets || []).filter((t) => !apiReady() || (!t.paid && t.enabled !== false && (t.status || "Live") === "Live")).reduce((n, t) => n + (+t.qty || 0), 0);
 const templates = (ev) => [
   ["Doors open early", `Doors open 15 minutes early. Come in as soon as you arrive.`],
   ["Running late", `We're starting a little later than planned. We'll post the new time here as soon as we know.`],
@@ -43,6 +44,8 @@ export function syncEventChat(prev, next, dayLine) {
   }
   if (!msgs.length) return;
   const id = ensureHostChat(next.id, { title, area: next.city || "", when, endsOn: next.dateTo || next.dateFrom || "", hostName: (next.organizers || [])[0]?.holder || "" });
+  // A real chat gets the notice from the server, so every guest sees it; here the host is only offered the ready-made update
+  if (apiReady() && chatById(id)?.serverGuests) { setSuggestion(id, msgs[msgs.length - 1][1]); return; }
   msgs.forEach(([t, s]) => postSystem(id, t, s));
 }
 
@@ -288,8 +291,8 @@ export function renderCheckIn(k, ev) {
       <span class="pill ${badge[1]} big">${badge[0]}</span>
     </div>
     <div class="hc-body">
-      <section class="card hc-card"><h2>Check a guest in</h2><p>Scan the QR on their ticket, or type the code printed under it.</p>
-        <button type="button" class="btn small ghost ci-scan" data-scan>Scan QR with camera</button>
+      <section class="card hc-card"><h2>Check a guest in</h2><p>${apiReady() ? "Type the code on their ticket, or find their name in the list." : "Scan the QR on their ticket, or type the code printed under it."}</p>
+        <button type="button" class="btn small ghost ci-scan" data-scan ${apiReady() ? "hidden" : ""}>Scan QR with camera</button>
         <div class="ci-cam" hidden><video playsinline muted></video><p class="hc-note">Hold the ticket's QR in front of the camera.</p><button type="button" class="btn small ghost" data-scan-stop>Stop scanning</button></div>
         <form id="ci-form" autocomplete="off"><div class="hc-o"><input name="c" class="ci-code" placeholder="Ticket code" aria-label="Ticket code" autocapitalize="characters" /><button type="submit" class="btn small">Check in</button></div></form>
         <div id="ci-result" class="ci-result" role="status" aria-live="polite"></div>
@@ -309,6 +312,8 @@ export function renderCheckIn(k, ev) {
   form.addEventListener("submit", (e) => { e.preventDefault(); const v = form.c.value.trim(); if (!v) { form.c.focus(); return; }
     const r = checkInByCode(id, v); form.c.value = ""; form.c.focus();
     if (r.status === "ok") say("ok", `✓ ${r.person.name} is in`); else if (r.status === "again") say("warn", `${r.person.name} is already checked in (${ago(r.person.checkedIn)})`); else say("bad", "That code isn't on this guest list. Check it and try again"); });
+  const failed = (e) => { if (!listEl.isConnected) { window.removeEventListener("pbj-checkin-failed", failed); return; } if (e.detail.chatId !== id) return; say("bad", `Couldn't save that for ${e.detail.name}. They are ${e.detail.on ? "not checked in yet" : "still checked in"}. Check your connection and try again`); draw(); };
+  window.addEventListener("pbj-checkin-failed", failed);
   listEl.addEventListener("click", (e) => { const b = e.target.closest("[data-ci]"); if (!b) return; const r = checkIn(id, b.dataset.ci, b.dataset.on === "1"); if (r) say(b.dataset.on === "1" ? "ok" : "warn", b.dataset.on === "1" ? `✓ ${r.name} is in` : `${r.name}'s check-in was undone`); });
   search.addEventListener("input", draw);
   // Camera scanner: the browser's own detector where there is one, otherwise the small jsQR helper
