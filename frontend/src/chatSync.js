@@ -1,11 +1,11 @@
 // Real tickets and group chats for the Spontys app: talks to the server (backend/app/api/routes/events.py, mine.py, chats.py)
 // and keeps this browser's copy of the person's chats (chats.js) in step with it.
-//   - the person's chats are read from the server when For you opens, every 30 seconds while the page is showing, and when the tab is focused again
+//   - the person's chats are read from the server when For you opens, every two minutes while the page is showing (a safety net for live delivery), and when the tab is focused again
 //   - taking a ticket, giving it back and reading a chat go to the server
 //   - a host's update (from the dashboard) is posted to the event's real chat
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
-import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, setNotifications, notifications, hooks } from "./chats.js";
+import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, setNotifications, setCheckedIn, notifications, hooks } from "./chats.js";
 
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
 const at = (h) => (h ? "@" + String(h).replace(/^@/, "") : "@host");
@@ -192,14 +192,19 @@ export async function postServerUpdate(eventId, text) {
 
 /* ---------- The host's guest list (a Sponty plan's requests) ---------- */
 /** Reads who asked, who is going and who was declined, and puts it where the Requests tab draws it. Resolves { spotsLeft, capacity } or null. */
+const asked = new Map(); // eventId -> number of the newest guest-list read
 export async function loadGuests(eventId) {
   const s = await currentSession().catch(() => null);
   if (!s) return null;
+  const mine = (asked.get(eventId) || 0) + 1; asked.set(eventId, mine);
+  const overtaken = () => asked.get(eventId) !== mine; // a newer read started: its answer wins, whatever order they arrive in
   try {
     const g = await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/guests`);
+    const chat = g.chat_id ? await apiCall(s, `/api/chats/${g.chat_id}`).catch(() => null) : null;
+    if (overtaken()) return null;
     mergeServerRequests(eventId, g.guests, g.auto_approve);
     mergeServerGuests("h:" + eventId, g.guests);
-    if (g.chat_id) await apiCall(s, `/api/chats/${g.chat_id}`).then((c) => mergeServerHistory("h:" + eventId, c.messages)).catch(() => {});
+    if (chat) mergeServerHistory("h:" + eventId, chat.messages);
     return { spotsLeft: g.spots_left, capacity: g.capacity, auto: g.auto_approve };
   } catch { return null; }
 }
@@ -246,8 +251,12 @@ hooks.onCheckIn = async (c, a, on) => {
   const eventId = String(c.id).slice(2);
   try {
     const s = await currentSession();
-    if (s) await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(a.ticketId)}/check-in`, { method: on ? "POST" : "DELETE" });
-  } catch { /* the list is read back below, so a failure shows as the tick undoing itself */ }
+    if (!s) throw new Error("signed-out");
+    await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(a.ticketId)}/check-in`, { method: on ? "POST" : "DELETE" });
+  } catch {
+    setCheckedIn(c.id, a.ticketId, a.checkedIn); // put the tick back as it was, and say so at the door
+    window.dispatchEvent(new CustomEvent("pbj-checkin-failed", { detail: { chatId: c.id, name: a.name, on } }));
+  }
   loadGuests(eventId);
 };
 

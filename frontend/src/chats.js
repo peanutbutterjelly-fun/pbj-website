@@ -330,6 +330,9 @@ export function postSystem(chatId, text, suggest = "") {
   if (suggest) { const s = store(); s[chatId].suggest = suggest; save(s); }
   return m;
 }
+export function setSuggestion(chatId, text) { const s = store(); if (s[chatId] && text) { s[chatId].suggest = text; save(s); } }
+/** Puts a door tick back as it was (the server didn't take the change). */
+export function setCheckedIn(chatId, ticketId, at) { const s = store(), m = s[chatId]?.members.find((x) => x.ticketId === ticketId); if (m) { m.checkedIn = at || 0; save(s); } }
 export function clearSuggestion(chatId) { const s = store(); if (s[chatId]) { delete s[chatId].suggest; save(s); } }
 export const EDIT_WINDOW_MIN = 15;
 export const canEdit = (m) => m?.role === "update" && !m.retracted && Date.now() - m.at < EDIT_WINDOW_MIN * 60000;
