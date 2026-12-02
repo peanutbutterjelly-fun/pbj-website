@@ -5,7 +5,7 @@
 //   - a host's update (from the dashboard) is posted to the event's real chat
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
-import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, setNotifications, hooks } from "./chats.js";
+import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, setNotifications, notifications, hooks } from "./chats.js";
 
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
 const at = (h) => (h ? "@" + String(h).replace(/^@/, "") : "@host");
@@ -31,7 +31,7 @@ export function toLocalChat(c, ticket = {}) {
 export function toLocalNotifications(n) {
   const list = n?.notifications || [];
   return {
-    unread: list.filter((x) => !x.read_at).length, // only what can be shown, so the badge never waits on something out of reach
+    unread: Number(n?.unread) || 0, // everything unread, including older ones not loaded yet
     items: list.map((x) => ({
       id: x.id, kind: x.kind, title: x.body, body: x.event_title || "", read_at: x.read_at, created_at: x.created_at,
       link: x.kind === "requested" || x.kind === "joined" ? "/dashboard.html" : x.event_id ? `#/e/db-${x.event_id}` : "#/messages",
@@ -39,10 +39,36 @@ export function toLocalNotifications(n) {
   };
 }
 
+const PAGE = 100; // how many notifications come in one read
+let noOlder = false; // the oldest one has been reached
+/** The newest page, plus the older ones already loaded (or pushed off the page by newer ones). */
+function showNotifications(n) {
+  const page = toLocalNotifications(n), full = page.items.length >= PAGE;
+  const oldest = full ? page.items[page.items.length - 1].id : 0;
+  const kept = full ? notifications().items.filter((x) => x.id < oldest) : [];
+  setNotifications({ unread: page.unread, items: [...page.items, ...kept], more: full && !noOlder });
+}
+/** Loads the next older page. Resolves false when it couldn't. */
+export async function loadOlderNotifications() {
+  const asked = epoch, have = notifications(), oldest = have.items[have.items.length - 1]?.id;
+  if (!oldest) return true;
+  try {
+    const s = await currentSession();
+    if (!s) return false;
+    const n = await apiCall(s, `/api/me/notifications?limit=${PAGE}&before=${oldest}`);
+    if (asked !== epoch) return true; // the account changed meanwhile
+    const next = toLocalNotifications(n).items.filter((x) => x.id < oldest);
+    noOlder = next.length < PAGE;
+    const now = notifications();
+    setNotifications({ unread: Number(n.unread) || 0, items: [...now.items, ...next], more: !noOlder });
+    return true;
+  } catch { return false; }
+}
+
 let running = false, again = false;
 let epoch = 0, account = ""; // epoch moves on when someone signs out or the account changes: answers asked for before that are thrown away
 /** Nothing of the last account stays in memory or on screen. */
-function forgetAccount() { epoch++; account = ""; mergeServerChats([]); setNotifications(null); }
+function forgetAccount() { epoch++; account = ""; noOlder = false; mergeServerChats([]); setNotifications(null); }
 /** Reads the person's chats from the server. Resolves true when it worked, false when signed out, offline or the server said no. */
 export async function syncServerChats() {
   if (!apiReady()) return false;
@@ -60,7 +86,7 @@ export async function syncServerChats() {
     const full = await Promise.all(chats.filter((c) => c.role !== "host").map((c) => apiCall(session, `/api/chats/${c.id}`).catch(() => null)));
     if (stale()) { again = true; return false; }
     mergeServerChats(full.filter(Boolean).map((c) => toLocalChat(c, byEvent.get(c.event_id))));
-    apiCall(session, "/api/me/notifications?limit=100").then((n) => { if (!stale()) setNotifications(toLocalNotifications(n)); }).catch(() => {});
+    apiCall(session, `/api/me/notifications?limit=${PAGE}`).then((n) => { if (!stale()) showNotifications(n); }).catch(() => {});
     if (started) listenLive();
     return true;
   } catch { return false; } finally { running = false; if (again) { again = false; setTimeout(syncServerChats, 0); } }
@@ -99,7 +125,10 @@ async function listenLive() {
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, again)
       .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, again)
       .subscribe();
-  } catch { live = null; } finally { connecting = false; }
+  } catch { live = null; } finally {
+    connecting = false;
+    if (asked !== epoch && savedUserId()) listenLive(); // the account changed while connecting: connect for the new one
+  }
 }
 /** Stops live delivery (signing out). */
 export async function stopLive() {
@@ -196,7 +225,12 @@ export async function markNotificationsRead(ids) {
   marking = true;
   try {
     const s = await currentSession().catch(() => null);
-    if (s) { await apiCall(s, "/api/me/notifications/read", { method: "POST", body: { ids } }); await syncServerChats(); }
+    if (s) {
+      for (let i = 0; i < ids.length; i += 200) await apiCall(s, "/api/me/notifications/read", { method: "POST", body: { ids: ids.slice(i, i + 200) } }); // the server takes 200 at a time
+      const now = notifications(), read = new Set(ids), at = new Date().toISOString(); // older pages aren't read again, so mark them here
+      setNotifications({ ...now, items: now.items.map((x) => (read.has(x.id) && !x.read_at ? { ...x, read_at: at } : x)) });
+      await syncServerChats();
+    }
   } catch { /* the badge clears next time */ } finally { marking = false; }
 }
 /** The planner switches first come, first served on or off. Resolves { ok } or { ok: false, message }. */

@@ -2,7 +2,7 @@
 // The rules (who can post, who gets updates, how "I'm in" works) are written at the top of chats.js.
 import { EVENTS } from "./eventsData.js";
 import { personBy } from "./people.js";
-import { markNotificationsRead } from "./chatSync.js";
+import { markNotificationsRead, loadOlderNotifications } from "./chatSync.js";
 import { savedUserId } from "./auth.js";
 import { notifications, seenAt, waitingDoubts, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
@@ -36,9 +36,10 @@ export function initChats(k) {
   /** What the app has told you (a planner's new requests, "you're in", "not this time"). Opening Messages marks them seen. */
   const NOTES_SHOWN = 8; let allNotesFor = ""; // "Show older" was pressed by this account (the next one starts short again)
   window.addEventListener("pbj-signout", () => { allNotesFor = ""; });
-  const shownNotes = () => (allNotesFor && allNotesFor === savedUserId() ? notifications().items : notifications().items.slice(0, NOTES_SHOWN));
+  const expanded = () => Boolean(allNotesFor) && allNotesFor === savedUserId();
+  const shownNotes = () => (expanded() ? notifications().items : notifications().items.slice(0, NOTES_SHOWN));
   const notifBlock = () => { const n = notifications(); if (!n.items.length) return ""; const older = n.items.length - shownNotes().length;
-    return `<h2 class="fd-h cut">Notifications</h2><div class="ch-list ch-notes">${shownNotes().map((x) => `<a class="ch-row ${x.read_at ? "" : "unread"}" href="${esc(x.link || "#/messages")}"><span class="ch-mid"><b>${esc(x.title)}</b>${x.body ? `<small class="ch-last">${esc(x.body)}</small>` : ""}</span><span class="ch-end"><small>${ago(Date.parse(x.created_at) || 0)}</small>${x.read_at ? "" : `<i class="bl-dot">!</i>`}</span></a>`).join("")}</div>${older ? `<button type="button" class="btn small ghost" data-older>Show ${older} older</button>` : ""}`; };
+    return `<h2 class="fd-h cut">Notifications</h2><div class="ch-list ch-notes">${shownNotes().map((x) => `<a class="ch-row ${x.read_at ? "" : "unread"}" href="${esc(x.link || "#/messages")}"><span class="ch-mid"><b>${esc(x.title)}</b>${x.body ? `<small class="ch-last">${esc(x.body)}</small>` : ""}</span><span class="ch-end"><small>${ago(Date.parse(x.created_at) || 0)}</small>${x.read_at ? "" : `<i class="bl-dot">!</i>`}</span></a>`).join("")}</div>${older || n.more ? `<button type="button" class="btn small ghost" data-older>${older ? `Show ${older} older` : "Load older"}</button>` : ""}`; };
 
   /* ---------- Messages: your group chats ---------- */
   function renderMessages() {
@@ -56,7 +57,12 @@ export function initChats(k) {
         return `<a class="ch-row ${n ? "unread" : ""}" href="#/chat/${esc(c.id)}">${tile(c)}<span class="ch-mid"><b>${esc(c.title)}</b><small class="ch-last">${m?.role === "update" ? `<span class="ch-tag">Update</span> ` : m?.role === "question" ? `<span class="ch-tag">Question</span> ` : ""}${esc(m ? (m.from === "me" ? "You: " : m.role === "member" ? who(c, m.from) + ": " : "") + m.text : "")}</small><small class="ch-kind">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${c.count ?? c.members.length} going${isClosed(c) ? " · Closed" : ""}${isMuted(c.id) ? " · Muted" : ""}</small></span><span class="ch-end"><small>${m ? ago(m.at) : ""}</small>${n ? `<i class="bl-dot ${isMuted(c.id) ? "muted" : ""}">${n}</i>` : ""}</span></a>`; }).join("")}</div>`
       : `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket for an event, or get accepted into a sponty plan, and its group chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`}</div></div>`;
     app.querySelectorAll("[data-people]").forEach((b) => b.addEventListener("click", () => k.openPeople()));
-    app.querySelector("[data-older]")?.addEventListener("click", () => { allNotesFor = savedUserId(); renderMessages(); });
+    app.querySelector("[data-older]")?.addEventListener("click", async (e) => {
+      if (!expanded() && notifications().items.length > NOTES_SHOWN) { allNotesFor = savedUserId(); renderMessages(); return; }
+      e.currentTarget.disabled = true; allNotesFor = savedUserId();
+      if (!(await loadOlderNotifications())) toast("Couldn't load older ones just now. Try again in a bit.");
+      if (location.hash.startsWith("#/messages")) renderMessages();
+    });
   }
 
   /** One question card in the chat: tap an option to answer; counts show once you have answered or it has closed. */
