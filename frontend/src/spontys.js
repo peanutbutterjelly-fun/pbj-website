@@ -4,8 +4,13 @@ import { initScreens, ICONS } from "./spontysScreens.js";
 import { BADGES, BADGE_ORDER, badgeOf } from "./people.js";
 import { createCutLetter } from "./cutword.js";
 import { unreadCount } from "./chats.js";
+import { myPosts, removePost, postCard, openPhotos } from "./spontysPost.js";
+import { needVerified, isVerified, ICON as SHIELD } from "./verify.js";
 import { initAccount } from "./spontysAccount.js";
 import { loadRealEvents } from "./realEvents.js";
+import { loadFeatured } from "./featured.js";
+import { startChatSync } from "./chatSync.js";
+import { startActivitySync } from "./activitySync.js";
 import { PREFIX, read, write as store, clearAll, esc, safeImg } from "./spontysStore.js";
 const app = document.getElementById("app");
 const PROFILE = PREFIX + "profile", PLACES = PREFIX + "places", PREFS = PREFIX + "prefs";
@@ -28,9 +33,9 @@ const I = {
   dots: '<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
   pen: '<path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/>',
 };
-// Tiles: All, Want to go, Going and Recommend for now (Favorites, Okay and Not for me are held back). "all" shows everything.
+// Tiles: All, Favorites, Want to go, Going and Recommend (Okay and Not for me are held back). "all" shows everything.
 const TILES = [
-  ["all", "All", "all"], ["want", "Want to go", "want"], ["going", "Going", "tick"], ["rec", "Recommend", "rec"],
+  ["all", "All", "all"], ["fav", "Favorites", "fav"], ["want", "Want to go", "want"], ["going", "Going", "tick"], ["rec", "Recommend", "rec"],
   ];
 const AREAS = ["Bandra West", "Bandra East", "Khar", "Juhu", "Andheri", "Colaba", "Fort", "Lower Parel", "Worli", "Powai", "Versova", "Dadar", "Matunga", "Kala Ghoda", "Other"];
 
@@ -162,20 +167,14 @@ function cropper(img) {
 }
 
 /* Tap the photo to see it large and clear (tap anywhere or press Esc to close) */
-function lightbox(src, name) {
-  const back = document.createElement("div");
-  back.className = "sp-lb";
-  back.innerHTML = `<button type="button" class="sp-lb-x" aria-label="Close">×</button><img src="${esc(safeImg(src))}" alt="${esc(name || "Profile photo")}" />`;
-  const done = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 250); };
-  const onKey = (e) => { if (e.key === "Escape") done(); };
-  document.addEventListener("keydown", onKey);
-  back.addEventListener("click", done);
-  document.body.append(back);
-  requestAnimationFrame(() => back.classList.add("show"));
+function lightbox(src) {
+  // The same photo viewer as on posts: fitted to the screen, never cropped or cut off.
+  const u = safeImg(src); if (u) openPhotos([u]);
 }
 
 /* ---------- Profile ---------- */
 let tile = "all", pview = "saved";
+const ownPosts = () => { const l = myPosts(); return `<div class="mp-list">${l.length ? l.map((x) => postCard(x)).join("") : `<div class="empty"><h2>No posts yet</h2><p>Tap + and choose "add an event or gem" to share an event you went to, are going to or are hosting.</p></div>`}</div>`; };
 function renderProfile() {
   document.title = "My Profile — PeanutButterJelly.fun";
   const p = profile(), list = places();
@@ -189,14 +188,15 @@ function renderProfile() {
       <div>
         <div class="sp-name"><h1 class="cut">${esc(p.name || "Your name")}</h1>
           <div class="sp-icons"><a class="sp-ico" href="#/edit" aria-label="Edit profile">${svg(I.pen)}</a><a class="sp-ico" href="#/settings" aria-label="Settings">${svg(I.dots)}</a></div></div>
-        <div class="sp-idrow"><p class="sp-handle">@${esc(handle)}</p><span class="bd bd-${badgeOf(p.badge) || "vibes"}">${esc(BADGES[badgeOf(p.badge) || "vibes"].label)}</span></div>
+        <div class="sp-idrow"><p class="sp-handle">@${esc(handle)}</p><span class="bd bd-${badgeOf(p.badge) || "vibes"}">${esc(BADGES[badgeOf(p.badge) || "vibes"].label)}</span>${isVerified() ? `<span class="sp-idok">ID verified ✓</span>` : ""}</div>
         <div class="sp-counts"><div><b>${list.length}</b><span>events</span></div><div><b>${read(PREFIX + "follow", []).length || 1}</b><span>following</span></div><div><b>0</b><span>followers</span></div></div>
         ${p.bio ? `<p class="sp-bio">${esc(p.bio)}</p>` : ""}<p class="sp-meta">${esc(p.cities)}</p>
         ${complete ? "" : `<div class="sp-nudge"><a class="btn" href="#/edit">Complete your profile</a></div>`}
       </div>
     </section>
-    <div class="pe-seg" role="tablist">${[["saved", "Saved", list.length], ["attended", "Attended", screens.ev.counts().attended], ["hosted", "Hosted", screens.ev.counts().hosted]].map(([k, l, n]) => `<button type="button" role="tab" class="${pview === k ? "on" : ""}" data-pv="${k}" aria-selected="${pview === k}">${l} <b>${n}</b></button>`).join("")}</div>
-    ${pview === "saved" ? "" : screens.ev.ownTab(pview)}
+    ${isVerified() ? "" : `<section class="sp-card sp-verify"><span class="sp-verify-i">${SHIELD}</span><div class="sp-verify-tx"><b class="sp-verify-t">Verify your identity</b><p>Needed to host events, plan a Sponty or join one. Skip it while you browse.</p></div><button type="button" class="btn small" id="sp-verify">Verify now</button></section>`}
+    <div class="pe-seg" role="tablist">${[["saved", "Saved", list.length], ["attended", "Attended", screens.ev.counts().attended], ["hosted", "Hosted", screens.ev.counts().hosted], ["posts", "Posts", myPosts().length]].map(([k, l, n]) => `<button type="button" role="tab" class="${pview === k ? "on" : ""}" data-pv="${k}" aria-selected="${pview === k}">${l} <b>${n}</b></button>`).join("")}</div>
+    ${pview === "saved" ? "" : pview === "posts" ? ownPosts() : screens.ev.ownTab(pview)}
     <div class="sp-tiles" role="tablist" ${pview === "saved" ? "" : "hidden"}>${TILES.map(([k, label, ico]) => `<button type="button" class="sp-tile ${tile === k ? "on" : ""}" data-tile="${k}" role="tab" aria-selected="${tile === k}">${svg(I[ico])}<b>${count(k)}</b><span>${label}</span></button>`).join("")}</div>
     <div class="sp-soon" aria-label="Coming soon"><span class="chip">Import from Instagram Reels &amp; YouTube Shorts · soon</span><span class="chip">Friends · soon</span></div>
     <div class="sp-bar"><h2 class="cut">${tile === "all" ? "Your events &amp; gems" : esc(TILES.find((t) => t[0] === tile)[1])}</h2></div>
@@ -208,9 +208,19 @@ function renderProfile() {
       : `<div class="empty"><h2>Nothing here yet</h2><p>${tile === "all" ? "Add the events and hidden gems you want to try, then sort them into your lists." : "Nothing in this list yet. Move something here from another list."}</p></div>`}</div>`;
   enhanceSelects(app);
   if (pview !== "saved") app.querySelectorAll(".sp-soon, .sp-bar, .sp-add, .sp-posts").forEach((n) => { n.hidden = true; });
-  if (pview !== "saved") screens.ev.bindOwn(app, renderProfile);
+  if (pview === "posts") app.querySelectorAll("[data-pedit]").forEach((b) => b.addEventListener("click", () => { const po = myPosts().find((x) => x.id === b.dataset.pedit); if (po) screens.editPost(po, renderProfile); }));
+  // Deleting a post takes two taps: the first turns the button into "Delete?", the second really deletes it. It relaxes back after a few seconds.
+  if (pview === "posts") app.querySelectorAll("[data-pdel]").forEach((b) => {
+    let timer = 0;
+    b.addEventListener("click", () => {
+      if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Delete?"; b.setAttribute("aria-label", "Tap again to delete this post"); timer = setTimeout(() => { b.classList.remove("armed"); b.textContent = "×"; b.setAttribute("aria-label", "Delete this post"); }, 4000); return; }
+      clearTimeout(timer); removePost(b.dataset.pdel); renderProfile(); toast("Post deleted");
+    });
+  });
+  else if (pview !== "saved") screens.ev.bindOwn(app, renderProfile);
   app.querySelectorAll("[data-pv]").forEach((b) => b.addEventListener("click", () => { pview = b.dataset.pv; renderProfile(); }));
   app.querySelector("#sp-zoom")?.addEventListener("click", () => lightbox(p.photo, p.name));
+  app.querySelector("#sp-verify")?.addEventListener("click", () => needVerified("profile").then((ok) => { if (ok) { renderProfile(); toast("You're verified"); } }));
   app.querySelector("[data-signin]")?.addEventListener("click", () => account.openSheet());
   app.querySelectorAll("[data-tile]").forEach((b) => b.addEventListener("click", () => { tile = b.dataset.tile; renderProfile(); }));
   app.querySelector("#sp-add").addEventListener("submit", (e) => {
@@ -340,7 +350,7 @@ function cutHeadings(root = app) {
 new MutationObserver(() => { cutLetters.forEach((l) => l.dispose()); cutLetters = []; cutHeadings(app); }).observe(app, { childList: true });
 
 const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); if (/^#\/(profile|settings)/.test(location.hash)) route(); } });
-const screens = initScreens({ cut: cutHeadings, app, esc, svg, toast, bread, places, writePlaces: (v) => write(PLACES, v), newId, enhanceSelects, profile, firstPage });
+const screens = initScreens({ showPosts: () => { pview = "posts"; tile = "all"; if (location.hash === "#/" || location.hash === "" || location.hash === "#") { route(); window.scrollTo({ top: 0 }); } else location.hash = "#/"; }, account, cut: cutHeadings, app, esc, svg, toast, bread, places, writePlaces: (v) => write(PLACES, v), newId, enhanceSelects, profile, firstPage });
 
 /* ---------- Bottom bar (For you, Map, Messages, Search, Profile) and the round "+" button ---------- */
 const dock = document.createElement("nav");
@@ -371,7 +381,8 @@ function route() {
   app.classList.toggle("col", col);
   app.classList.toggle("wide", h.startsWith("#/search"));
   app.classList.toggle("pwide", h.startsWith("#/u/"));
-  app.classList.toggle("feedwide", !/^#\/(profile|edit|settings|messages|chat\/|search|u\/|e\/|recap)/.test(h));
+  app.classList.toggle("msgwide", h.startsWith("#/messages")); app.classList.toggle("chwide", h.startsWith("#/chat/"));
+  app.classList.toggle("feedwide", !/^#\/(profile|edit|settings|messages|chat\/|search|u\/|e\/|recap|list\/)/.test(h));
   if (h.startsWith("#/edit")) renderEdit();
   else if (h.startsWith("#/settings")) renderSettings();
   else if (h.startsWith("#/profile")) renderProfile();
@@ -381,6 +392,7 @@ function route() {
   else if (h.startsWith("#/recap")) screens.ev.renderRecapForm();
   else if (h.startsWith("#/u/")) screens.renderPerson(decode(h.slice(4).split("?")[0]));
   else if (h.startsWith("#/search")) screens.renderSearch(decode(h.split("?q=")[1] || ""));
+  else if (h.startsWith("#/list/")) screens.renderList(decode(h.slice(7).split("?")[0]));
   else screens.renderFeed();
   refreshDock();
   window.scrollTo({ top: 0 });
@@ -391,4 +403,9 @@ window.addEventListener("hashchange", route);
 setHdr();
 route();
 // Hosts' published events arrive from the database a moment later: redraw the screens that list them (not Ask FUN, where someone may be typing)
-loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/profile.*|)$/.test(location.hash)) route(); });
+loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/profile.*|)$/.test(location.hash)) route(); }).finally(startActivitySync); // follows, picks and "I went" sync once the real events are known
+// PB&J's picks from the back office arrive a moment later too: redraw the For you page (or an open list) once they are here
+loadFeatured().then((ok) => { if (ok && /^(#\/?(feed)?|#\/list\/.*|)$/.test(location.hash)) route(); });
+// Real tickets and group chats come from the server a moment later, then refresh while the page is open
+startChatSync();
+window.addEventListener("pbj-report-failed", (e) => toast(e.detail));

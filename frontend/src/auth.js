@@ -55,6 +55,19 @@ export async function fetchMe(session) {
   return res.json();
 }
 
+// One call to the backend as the signed-in person. Resolves to the JSON answer ({} when there is none); a failure is an
+// Error "api-<status>" carrying `.status` and the server's `.detail`.
+export async function apiCall(session, path, { method = "GET", body } = {}) {
+  if (!API) throw new Error("no-api");
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${session.access_token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  if (!res.ok) { const err = new Error(`api-${res.status}`); err.status = res.status; try { err.detail = (await res.json()).detail; } catch { /* no readable body */ } throw err; }
+  return res.status === 204 ? {} : res.json().catch(() => ({}));
+}
+
 // A failed /api/me answer as an error that also carries the status (409: handle taken, 422: a field the server refused) and its detail.
 // The message stays "me-<status>", as before.
 async function problem(res) {

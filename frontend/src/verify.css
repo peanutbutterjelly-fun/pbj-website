@@ -1,0 +1,85 @@
+/* "Verify your identity" pop-up (verify.js). Self-contained so it looks the same on the member app and the host dashboard. Deep Jam colours. */
+html.vf-lock { overflow: hidden; }
+.vf-back { --vf-ink: #463721; --vf-bread: #ffe386; --vf-jam: #c2184f; --vf-line: #e3dfd0; --vf-paper: #fffff8;
+  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(70, 55, 33, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  opacity: 0; transition: opacity 0.2s; font-family: "Chivo Mono", ui-monospace, monospace; font-size: calc(var(--u, 16px) * 0.75); line-height: 1.2; text-transform: uppercase; color: var(--vf-ink); }
+.vf-back.show { opacity: 1; }
+.vf-card { position: relative; width: min(460px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: var(--vf-paper); border-radius: 28px; padding: 28px 24px 22px; text-align: center;
+  transform: translateY(14px) scale(0.97); transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.vf-back.show .vf-card { transform: none; }
+.vf-x { position: absolute; top: 10px; right: 10px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--vf-ink); font: inherit; font-size: 26px; line-height: 1; cursor: pointer; }
+.vf-x:hover { background: #f1eed9; }
+.vf-ico { display: inline-grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; background: var(--vf-bread); color: var(--vf-ink); }
+.vf-ico.ok { background: var(--vf-jam); color: #fff; }
+.vf-title { margin: 14px 0 0; text-align: center; font-weight: 700; font-size: calc(var(--h, calc(var(--u, 16px) * 3)) * 0.5); line-height: 1.1; letter-spacing: -0.03em; }
+.vf-sub { margin: 10px auto 0; max-width: 34ch; }
+.vf-why { list-style: none; margin: 16px 0 0; padding: 0; display: grid; gap: 6px; font-size: 1em; opacity: 0.75; }
+.vf-why li::before { content: "✓ "; color: var(--vf-jam); font-weight: 700; }
+.vf-form { margin-top: 18px; display: grid; gap: 14px; }
+.vf-types { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.vf-types legend { width: 100%; padding: 0 0 8px; font-size: 1em; opacity: 0.7; }
+.vf-chip { cursor: pointer; }
+.vf-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.vf-chip span { display: block; padding: 10px 14px; border: 1.5px solid var(--vf-line); border-radius: 999px; background: #fff; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s; }
+.vf-chip:hover span { transform: translateY(-2px); }
+.vf-chip input:checked + span { background: var(--vf-bread); border-color: var(--vf-ink); }
+.vf-chip input:focus-visible + span { outline: 2px solid var(--vf-ink); outline-offset: 2px; }
+.vf-shots { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.vf-shot { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 124px; padding: 14px 10px; border: 1.5px dashed #b9b29a; border-radius: 18px; background: #fff; cursor: pointer; }
+.vf-shot small { font-size: 1em; opacity: 0.65; }
+.vf-shot:hover { background: #fffbe8; }
+.vf-shot.got { border-style: solid; border-color: var(--vf-ink); background: #fff6cf; }
+.vf-shot-i { display: grid; place-items: center; }
+.vf-msg { margin: 0; color: var(--vf-jam); font-size: 1em; }
+.vf-msg[hidden], .vf-body[hidden], .vf-done[hidden] { display: none; }
+.vf-go { min-height: 52px; border: 0; border-radius: 14px; background: var(--vf-bread); color: var(--vf-ink); font: inherit; font-size: 1em; text-transform: uppercase; cursor: pointer; box-shadow: 5px 5px 0 var(--vf-ink); margin: 2px 5px 4px 0; transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s; }
+.vf-go:active:not(:disabled) { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--vf-ink); }
+.vf-go:disabled { opacity: 0.5; cursor: default; }
+.vf-skip { border: 0; background: none; color: var(--vf-ink); font: inherit; font-size: 1em; text-transform: uppercase; text-decoration: underline; cursor: pointer; padding: 6px; }
+.vf-done { padding-top: 6px; display: grid; justify-items: center; gap: 0; }
+.vf-done .vf-go { margin-top: 20px; width: 100%; }
+.vf-back :focus-visible { outline: 2px solid var(--vf-ink); outline-offset: 2px; }
+@media (max-width: 767px) {
+  .vf-back { padding: 12px; }
+  .vf-card { padding: 24px 16px 18px; border-radius: 24px; }
+  .vf-chip span { padding: 9px 12px; }
+  .vf-shot { min-height: 112px; }
+  .vf-go { min-height: 50px; }
+}
+@media (prefers-reduced-motion: reduce) { .vf-back, .vf-card, .vf-chip span, .vf-go { transition: none; } .vf-card { transform: none; } }
+/* Pop-up title on phones: a bit bigger (same as the chat options pop-up) */
+@media (max-width: 767px) { .vf-title { font-size: calc(var(--u, 16px) * 1.5); } }
+/* Same for the verify pop-up */
+.vf-card { scrollbar-width: none; }
+.vf-card::-webkit-scrollbar { display: none; }
+/* ID chips: no borders or rings. Unpicked ones are a soft cream, the picked one is yellow. */
+.vf-chip span { border: 0; background: #f1eed9; }
+.vf-chip input:checked + span { background: var(--vf-bread); border: 0; }
+.vf-chip input:focus-visible + span, .vf-back .vf-chip input:focus-visible + span { outline: 0; }
+/* No movement on hover: the chips only change colour */
+.vf-chip:hover span { transform: none; }
+.vf-chip:hover input:not(:checked) + span { background: #fff6d4; }
+/* More room between the sections */
+.vf-title { margin-top: 20px; }
+.vf-sub { margin-top: 14px; }
+.vf-why { margin-top: 26px; gap: 10px; }
+.vf-form { margin-top: 32px; gap: 26px; }
+.vf-types legend { padding-bottom: 14px; }
+.vf-go { margin-top: 6px; }
+.vf-skip { margin-top: 4px; }
+@media (max-width: 767px) { .vf-form { margin-top: 26px; gap: 22px; } .vf-why { margin-top: 22px; } }
+/* Phones: tighter again, so it doesn't feel stretched */
+@media (max-width: 767px) {
+  .vf-title { margin-top: 14px; }
+  .vf-sub { margin-top: 10px; }
+  .vf-why { margin-top: 16px; gap: 6px; }
+  .vf-form { margin-top: 18px; gap: 16px; }
+  .vf-types legend { padding-bottom: 10px; }
+  .vf-go { margin-top: 0; }
+  .vf-skip { margin-top: 0; }
+}
+
+/* Cut-letter title */
+.vf-title { line-height: 1.15; letter-spacing: -1.44px; }
+.vf-title .w { display: inline-block; white-space: nowrap; }
+.vf-title svg { margin-right: 0.02em; }

@@ -34,8 +34,7 @@ const eventAddresses = {
 };
 
 export default defineConfig({
-  plugins: [devDrafts()],
-  plugins: [eventAddresses],
+  plugins: [devDrafts(), eventAddresses],
   // The 3D letter pages load this file late; naming it here makes the dev server prepare it at start-up, so the
   // letters never fail with "Outdated Optimize Dep" after a restart
   optimizeDeps: { include: ["three", "three/examples/jsm/environments/RoomEnvironment.js", "three/examples/jsm/utils/BufferGeometryUtils.js"] },

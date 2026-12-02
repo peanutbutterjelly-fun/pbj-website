@@ -1,0 +1,399 @@
+// "Create a post": the sheet behind "+ > add an event or gem" on the member app.
+// Step 1 finds the event (or lets you type your own), step 2 is the post itself: what it is (I went / I'm going / I'm hosting / Sponty plan),
+// a few quirky details, photos and a story. Posts are kept in this browser for now (localStorage); sharing them publicly needs the server step.
+// A post can also drop its event into the right list on the profile (Favorites, Recommend or Going), so the lists and the posts stay in step.
+import "./post.css";
+import { needVerified } from "./verify.js";
+import { EVENTS } from "./eventsData.js";
+import { PAST } from "./people.js";
+import { PREFIX, read, write, esc, safeImg, safeUrl } from "./spontysStore.js";
+
+const KEY = PREFIX + "posts";
+const MAX_PHOTOS = 3;
+const PHOTO_MAX = 1280; // the longest side of a saved photo, in pixels
+export const myPosts = () => read(KEY, []);
+export const removePost = (id) => write(KEY, myPosts().filter((p) => p.id !== id));
+
+/** The four kinds of post: label, small picture, and the line that says what it is. */
+export const TYPES = {
+  went: { label: "I went", em: "🎉", hint: "Share how it was" },
+  going: { label: "I'm going", em: "🎟️", hint: "Say you're coming" },
+  host: { label: "I'm hosting", em: "🎤", hint: "Tell people about your event" },
+  plan: { label: "Sponty plan", em: "⚡", hint: "A spontaneous plan" },
+};
+const RATES = { fav: ["⭐", "Favorite"], rec: ["👍", "Recommend"], ok: ["🙂", "Just okay"] };
+const VIBES = ["🔥 Unreal", "😂 Chaos", "🥹 Wholesome", "🕺 Danced all night", "🤫 Hidden gem", "🍜 Food slapped", "🎟️ Worth every ₹", "👯 Bring a friend"];
+const STARTERS = {
+  went: ["Plot twist: ", "Best moment: ", "Would go again because ", "Pro tip: "],
+  going: ["Most excited for ", "Who's coming? ", "I'll be the one in "],
+  host: ["Bring: ", "Vibe: ", "Dress code: ", "What to expect: "],
+  plan: ["Meet at ", "Bring ", "Rain plan: ", "Be there by "],
+};
+const HOLD = {
+  went: "what did you think?",
+  going: "Share what's exciting and why more people should join.",
+  host: "What's happening, what to bring, what to expect.",
+  plan: "What's the plan? Keep it short and fun.",
+};
+const AREAS = ["Bandra West", "Bandra East", "Khar", "Juhu", "Andheri", "Colaba", "Fort", "Lower Parel", "Worli", "Powai", "Versova", "Dadar", "Matunga", "Kala Ghoda", "Other"];
+const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+export const shortDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); if (!m) return ""; const d = new Date(+m[1], +m[2] - 1, +m[3]); return `${DAY[d.getDay()]} ${+m[3]} ${MON[+m[2] - 1]}`; };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const longDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); return m ? `${+m[3]} ${MON[+m[2] - 1]} ${m[1]}` : ""; };
+const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+
+const CLOSE = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+const PLUS = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const SEARCH = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>';
+const CAM = '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>';
+
+// Opens a picked photo the way the phone took it (upright, even when it is stored sideways), then draws a smaller copy so a few fit in the browser's small storage.
+const loadPhoto = async (file) => {
+  try { return await createImageBitmap(file, { imageOrientation: "from-image" }); } catch {}
+  return new Promise((done) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); done(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); done(null); };
+    img.src = url;
+  });
+};
+const drawSmall = (img, max, q) => {
+  const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height, s = Math.min(1, max / Math.max(w0, h0)), c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w0 * s)); c.height = Math.max(1, Math.round(h0 * s));
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", q);
+};
+/** A picked file becomes { small: what gets saved, big: a larger copy kept only while the sheet is open, for cropping }; null if it can't be opened. */
+const prepPhoto = async (file) => {
+  const img = await loadPhoto(file); if (!img) return null;
+  try { return { small: drawSmall(img, PHOTO_MAX, 0.85), big: drawSmall(img, 2000, 0.85) }; } catch { return null; } finally { img.close?.(); }
+};
+const XICON = '<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+const CROP = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/></svg>';
+
+/** "Crop and adjust": pick a shape, drag the photo into place, zoom and rotate. Resolves with the new picture (a data URL), or null if cancelled. */
+function cropEditor(src, toast, cut) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onerror = () => { toast("Couldn't open that photo for editing"); resolve(null); };
+    img.onload = () => {
+      const RATIOS = { sq: ["Square", 1], pt: ["Portrait", 4 / 5], ls: ["Landscape", 16 / 10] };
+      const m = { ratio: "sq", rot: 0, z: 1, ox: 0, oy: 0 }, iw = img.naturalWidth, ih = img.naturalHeight;
+      let SW = 0, sc = 1;
+      const back = document.createElement("div"); back.className = "cr-back";
+      back.innerHTML = `<div class="cr-sheet" role="dialog" aria-modal="true" aria-label="Crop and adjust">
+        <header class="po-head"><h2 class="po-title cut">Crop and adjust</h2><button type="button" class="po-x" data-cancel aria-label="Close">${CLOSE}</button></header>
+        <div class="cr-stage" id="cr-stage"><img class="cr-img" alt="" draggable="false" /></div>
+        <p class="cr-hint">Drag the photo to move it</p>
+        <div class="po-chips cr-ratios">${Object.entries(RATIOS).map(([k, [l]]) => `<button type="button" class="po-chip ${k === m.ratio ? "on" : ""}" data-ratio="${k}" aria-pressed="${k === m.ratio}">${l}</button>`).join("")}</div>
+        <label class="cr-zoom"><span class="po-lab">Zoom</span><input type="range" min="1" max="3" step="0.01" value="1" aria-label="Zoom" /></label>
+        <div class="cr-row"><button type="button" class="cr-btn" data-rot>Rotate</button><button type="button" class="cr-btn" data-reset>Reset</button></div>
+        <div class="cr-foot"><button type="button" class="cr-btn" data-cancel>Cancel</button><button type="button" class="po-save cr-done" data-done>Done</button></div></div>`;
+      const $ = (q) => back.querySelector(q), stage = $("#cr-stage"), im = $(".cr-img"), zoom = $(".cr-zoom input");
+      im.src = src; im.style.width = iw + "px"; im.style.height = ih + "px";
+      const layout = () => {
+        const r = RATIOS[m.ratio][1]; stage.style.setProperty("--r", r);
+        SW = stage.clientWidth; const SH = SW / r, sideways = m.rot % 180 !== 0, rw = sideways ? ih : iw, rh = sideways ? iw : ih;
+        sc = Math.max(SW / rw, SH / rh) * m.z;
+        const mx = Math.max(0, (rw * sc - SW) / 2), my = Math.max(0, (rh * sc - SH) / 2);
+        m.ox = Math.min(mx, Math.max(-mx, m.ox)); m.oy = Math.min(my, Math.max(-my, m.oy));
+        im.style.transform = `translate(-50%, -50%) translate(${m.ox}px, ${m.oy}px) rotate(${m.rot}deg) scale(${sc})`;
+      };
+      let letters = []; // the title is cut like the site's headlines
+      const done = (v) => { document.removeEventListener("keydown", onKey, true); back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); resolve(v); };
+      const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(null); } };
+      document.addEventListener("keydown", onKey, true);
+      let drag = null;
+      stage.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY }; stage.setPointerCapture(e.pointerId); });
+      stage.addEventListener("pointermove", (e) => { if (!drag) return; m.ox += e.clientX - drag.x; m.oy += e.clientY - drag.y; drag = { x: e.clientX, y: e.clientY }; layout(); });
+      const up = () => { drag = null; }; stage.addEventListener("pointerup", up); stage.addEventListener("pointercancel", up);
+      stage.addEventListener("wheel", (e) => { e.preventDefault(); m.z = Math.min(3, Math.max(1, m.z - e.deltaY * 0.002)); zoom.value = m.z; layout(); }, { passive: false });
+      zoom.addEventListener("input", () => { m.z = +zoom.value; layout(); });
+      back.addEventListener("click", (e) => {
+        if (e.target === back || e.target.closest("[data-cancel]")) return done(null);
+        const rt = e.target.closest("[data-ratio]");
+        if (rt) { m.ratio = rt.dataset.ratio; m.ox = m.oy = 0; back.querySelectorAll("[data-ratio]").forEach((x) => { const on = x === rt; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); layout(); }
+        else if (e.target.closest("[data-rot]")) { m.rot = (m.rot + 90) % 360; m.ox = m.oy = 0; layout(); }
+        else if (e.target.closest("[data-reset]")) { Object.assign(m, { ratio: "sq", rot: 0, z: 1, ox: 0, oy: 0 }); zoom.value = 1; back.querySelectorAll("[data-ratio]").forEach((x) => { const on = x.dataset.ratio === "sq"; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); }); layout(); }
+        else if (e.target.closest("[data-done]")) {
+          const r = RATIOS[m.ratio][1], OUT = PHOTO_MAX, w = r >= 1 ? OUT : Math.round(OUT * r), h = r >= 1 ? Math.round(OUT / r) : OUT, c = document.createElement("canvas");
+          c.width = w; c.height = h; const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, w, h);
+          x.translate(w / 2, h / 2); x.scale(w / SW, w / SW); x.translate(m.ox, m.oy); x.rotate((m.rot * Math.PI) / 180); x.scale(sc, sc); x.drawImage(img, -iw / 2, -ih / 2);
+          done(c.toDataURL("image/jpeg", 0.85));
+        }
+      });
+      document.body.append(back); letters = cut ? cut(back) : []; layout(); setTimeout(() => { back.classList.add("show"); layout(); }, 20);
+    };
+    img.src = src;
+  });
+}
+
+/**
+ * opts: { toast, places, writePlaces, newId, kinds, onSaved, cut, avatar, enhanceSelects }  (cut = the site's cut-letter heading maker)
+ * Returns a function that closes the sheet.
+ */
+export function openPost(opts) {
+  const { toast, places, writePlaces, newId, kinds = {}, onSaved, cut, avatar, enhanceSelects: enhance, edit } = opts;
+  const prev = document.activeElement;
+  const t0 = today();
+  const picks = [
+    ...EVENTS.filter((e) => e.date >= t0).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, past: false })),
+    ...PAST.map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, past: true })),
+  ];
+  const st = { type: "went", ref: null, title: "", area: AREAS[0], rate: "", vibes: [], buddy: false, when: "", spots: 8, text: "", link: "", photos: [], big: [] };
+  // Editing one of your own posts: start from what it already says.
+  if (edit) Object.assign(st, { type: edit.type, ref: edit.ref || null, title: edit.title, area: edit.area || AREAS[0], rate: edit.rate || "", vibes: (edit.vibes || []).slice(), buddy: !!edit.buddy, when: edit.when || "", spots: edit.spots || 8, text: edit.text || "", link: edit.link || "", photos: (edit.photos || []).slice() });
+
+  const back = document.createElement("div");
+  back.className = "po-back";
+  back.innerHTML = `<div class="po-sheet" role="dialog" aria-modal="true" aria-labelledby="po-t"></div>`;
+  const sheet = back.firstElementChild;
+  const $ = (s) => sheet.querySelector(s);
+
+  // The title is cut like the site's headlines; the old letters are let go whenever the title is redrawn or the sheet closes.
+  let letters = [];
+  const cutTitle = () => {
+    letters.forEach((l) => l.dispose()); letters = cut ? cut(sheet) : [];
+    // A long title stays on one line and rolls past like a ticker; a short one just sits there.
+    const marq = sheet.querySelector(".po-marq"), track = marq?.firstElementChild;
+    if (!track || track.children.length < 2) return;
+    const first = track.children[0], motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (first.scrollWidth <= marq.clientWidth + 2 || !motion) { track.children[1].remove(); return; }
+    marq.style.setProperty("--po-dur", Math.max(8, Math.round(track.scrollWidth / 2 / 45)) + "s");
+    marq.classList.add("run");
+  };
+  const close = () => {
+    document.removeEventListener("keydown", onKey);
+    document.documentElement.classList.remove("po-lock");
+    back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 240);
+    try { prev?.focus?.(); } catch {}
+  };
+  const onKey = (e) => { if (e.key === "Escape" && !sheet.querySelector(".dd.open") && !document.querySelector(".cr-back")) close(); };
+  document.addEventListener("keydown", onKey);
+  back.addEventListener("click", (e) => { if (e.target === back) close(); });
+
+  /* ---------- Step 1: find the event ---------- */
+  function stepFind() {
+    back.classList.add("po-find"); // step 1 is a full-screen list with the search bar at the bottom
+    sheet.innerHTML = `<header class="po-head"><h2 id="po-t" class="po-title cut">Create a post</h2><button type="button" class="po-x" aria-label="Close">${CLOSE}</button></header>
+      <p class="po-lab" id="po-lab">Suggested</p>
+      <div class="po-list" id="po-list"></div>
+      <label class="po-search">${SEARCH}<input type="search" id="po-q" placeholder="Search" autocomplete="off" aria-label="Find an event to post about" /></label>`;
+    cutTitle();
+    $(".po-x").addEventListener("click", close);
+    const q = $("#po-q"), list = $("#po-list"), lab = $("#po-lab");
+    const row = (x, i) => `<button type="button" class="po-row" data-i="${i}"><span class="po-pic">${esc(kinds[x.kind] || "🎟️")}</span><span class="po-rt"><b>${esc(x.title)}</b><small>${esc(x.area)}${x.date ? " · " + esc(shortDate(x.date)) : ""}${x.past ? " · past" : ""}</small></span><span class="po-add" aria-hidden="true">${PLUS}</span></button>`;
+    const draw = () => {
+      const v = q.value.trim().toLowerCase();
+      const hit = v ? picks.filter((x) => (x.title + " " + x.area + " " + x.kind).toLowerCase().includes(v)) : picks;
+      lab.textContent = v ? (hit.length ? "Matches" : "No match yet") : "Suggested";
+      const own = v
+        ? `<button type="button" class="po-row own" data-own="${esc(q.value.trim())}"><span class="po-pic">✨</span><span class="po-rt"><b>Post about “${esc(q.value.trim().slice(0, 60))}”</b><small>Your own event, plan or hidden gem</small></span><span class="po-add" aria-hidden="true">${PLUS}</span></button>`
+        : `<button type="button" class="po-row own" data-own=""><span class="po-pic">✨</span><span class="po-rt"><b>Something else</b><small>Your own event, plan or hidden gem</small></span><span class="po-add" aria-hidden="true">${PLUS}</span></button>`;
+      list.innerHTML = hit.map((x) => row(x, picks.indexOf(x))).join("") + own;
+    };
+    q.addEventListener("input", draw); draw();
+    list.addEventListener("click", (e) => {
+      const b = e.target.closest(".po-row"); if (!b) return;
+      if (b.dataset.i !== undefined) { const x = picks[+b.dataset.i]; Object.assign(st, { ref: x.title, title: x.title, area: AREAS.includes(x.area) ? x.area : "Other", type: x.past ? "went" : "going" }); }
+      else Object.assign(st, { ref: null, title: b.dataset.own, type: "went" });
+      stepWrite();
+    });
+    q.focus({ preventScroll: true });
+  }
+
+  /* ---------- Step 2: the post ---------- */
+  const varBlock = () => {
+    if (st.type === "went") return `<div class="po-sec"><p class="po-lab">How was it?</p><div class="po-rates">${Object.entries(RATES).map(([k, [em, l]]) => `<button type="button" class="po-rate ${st.rate === k ? "on" : ""}" data-rate="${k}" aria-pressed="${st.rate === k}"><span>${em}</span>${l}</button>`).join("")}</div></div>
+      <div class="po-sec"><p class="po-lab">The vibe <small>(pick up to 3)</small></p><div class="po-chips">${VIBES.map((v) => `<button type="button" class="po-chip ${st.vibes.includes(v) ? "on" : ""}" data-vibe="${esc(v)}" aria-pressed="${st.vibes.includes(v)}">${esc(v)}</button>`).join("")}</div></div>`;
+    if (st.type === "going") return `<div class="po-sec"><div class="po-chips"><button type="button" class="po-chip ${st.buddy ? "on" : ""}" data-buddy aria-pressed="${st.buddy}">👯 Looking for a buddy to come with me</button></div></div>`;
+    return `<div class="po-sec po-two"><div><span class="po-lab">When</span><button type="button" class="po-datebtn" id="po-datebtn" aria-expanded="false" aria-controls="po-cal"><span id="po-datelabel" class="${st.when ? "" : "ph"}">${st.when ? esc(longDate(st.when)) : "Select date…"}</span><span aria-hidden="true">▾</span></button></div>
+        <div><span class="po-lab">Spots open</span><span class="po-step"><button type="button" data-spots="-1" aria-label="Fewer spots">−</button><b id="po-spots">${st.spots}</b><button type="button" data-spots="1" aria-label="More spots">+</button></span></div></div>
+      <div class="po-cal" id="po-cal" hidden></div>
+      <div class="po-sec"><label class="po-lab" for="po-area">Where</label><select id="po-area" class="po-in sp-in">${AREAS.map((a) => `<option ${a === st.area ? "selected" : ""}>${a}</option>`).join("")}</select></div>`;
+  };
+  // "add photos": little tilted polaroids in a row. The last one is a dashed "+" polaroid that opens the picker (up to 3 photos).
+  const TILT = [-4, 3, -2];
+  const photoRow = () => Array.from({ length: 3 }, (_, i) => st.photos[i]
+    ? `<span class="po-pol" style="--r:${TILT[i % 3]}deg"><img src="${esc(st.photos[i])}" alt="" /><button type="button" class="po-crop" data-crop="${i}" aria-label="Crop and adjust this photo">${CROP}</button><button type="button" data-rm="${i}" aria-label="Remove photo">${XICON}</button></span>`
+    : `<label class="po-pol add" style="--r:${TILT[i % 3]}deg" aria-label="Add photos"><span class="po-pol-in">${PLUS}</span><input type="file" accept="image/*" multiple hidden /></label>`).join("");
+
+  function stepWrite() {
+    back.classList.remove("po-find");
+    sheet.innerHTML = `<header class="po-head">${edit ? "" : `<button type="button" class="po-back-btn" aria-label="Back to events">‹</button>`}<div class="po-marq" id="po-t" role="heading" aria-level="2" aria-label="${esc(st.ref ? st.title : "Your post")}"><div class="po-track"><h2 class="po-title cut">${esc(st.ref ? st.title : "Your post")}</h2><h2 class="po-title cut" aria-hidden="true">${esc(st.ref ? st.title : "Your post")}</h2></div></div><button type="button" class="po-x" aria-label="Close">${CLOSE}</button></header>
+      ${st.ref ? "" : `<div class="po-sec"><label class="po-lab" for="po-name">What's it called?</label><input id="po-name" class="po-in" maxlength="80" placeholder="Event, plan or hidden gem" value="${esc(st.title)}" autocomplete="off" /></div>`}
+      <div class="po-types" role="tablist">${Object.entries(TYPES).map(([k, t]) => `<button type="button" role="tab" class="po-type ${st.type === k ? "on" : ""}" data-type="${k}" aria-selected="${st.type === k}"><span>${t.em}</span>${t.label}</button>`).join("")}</div>
+      <div class="po-var">${varBlock()}</div>
+      <div class="po-sec"><p class="po-lab">Add photos <small>(up to ${MAX_PHOTOS})</small></p><div class="po-strip" id="po-ph">${photoRow()}</div></div>
+      <div class="po-sec po-say"><span class="po-me" aria-hidden="true">${avatar ? avatar() : ""}</span>
+        <div class="po-bubble"><textarea id="po-text" rows="4" maxlength="280" aria-label="What did you think?" placeholder="${esc(HOLD[st.type])}">${esc(st.text)}</textarea>
+          <label class="po-link"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg><input id="po-link" type="url" placeholder="add link" value="${esc(st.link)}" aria-label="Add a link (optional)" autocomplete="off" /><small id="po-count">${st.text.length}/280</small></label></div></div>
+      <div class="po-starts" id="po-starts">${STARTERS[st.type].map((s) => `<button type="button" data-start="${esc(s)}">${esc(s.trim())}</button>`).join("")}</div>
+      <p class="po-msg" role="alert" hidden></p>
+      <button type="button" class="po-save">${edit ? "Save changes" : "Post it"}</button>`;
+    wireWrite();
+  }
+
+  function wireWrite() {
+    cutTitle();
+    const msg = $(".po-msg"), text = $("#po-text");
+    const say = (m) => { msg.textContent = m; msg.hidden = !m; };
+    $(".po-x").addEventListener("click", close);
+    $(".po-back-btn")?.addEventListener("click", stepFind);
+    $("#po-name")?.addEventListener("input", (e) => { st.title = e.target.value; });
+    text.addEventListener("input", () => { st.text = text.value; $("#po-count").textContent = text.value.length + "/280"; });
+    $("#po-link").addEventListener("input", (e) => { st.link = e.target.value; });
+    sheet.querySelectorAll("[data-type]").forEach((b) => b.addEventListener("click", () => {
+      st.type = b.dataset.type; if (!st.ref) st.title = $("#po-name")?.value ?? st.title;
+      sheet.querySelectorAll("[data-type]").forEach((x) => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-selected", on); });
+      $(".po-var").innerHTML = varBlock(); wireVar();
+      text.placeholder = HOLD[st.type];
+      $("#po-starts").innerHTML = STARTERS[st.type].map((s) => `<button type="button" data-start="${esc(s)}">${esc(s.trim())}</button>`).join("");
+    }));
+    $("#po-starts").addEventListener("click", (e) => {
+      const b = e.target.closest("[data-start]"); if (!b) return;
+      text.value = (text.value && !/\s$/.test(text.value) ? text.value + " " : text.value) + b.dataset.start; st.text = text.value.slice(0, 280); text.value = st.text;
+      $("#po-count").textContent = st.text.length + "/280"; text.focus();
+    });
+    const ph = $("#po-ph");
+    const drawPhotos = () => { ph.innerHTML = photoRow(); bindPhotos(); };
+    const bindPhotos = () => {
+      ph.querySelectorAll("input").forEach((inp) => inp.addEventListener("change", async (e) => {
+        for (const f of [...e.target.files].slice(0, MAX_PHOTOS - st.photos.length)) {
+          const r = await prepPhoto(f);
+          if (r) { st.big[st.photos.length] = r.big; st.photos.push(r.small); }
+          else toast(/heic|heif/i.test(f.type + f.name) ? "That photo is a HEIC file, which this browser can't open. Export it as a JPEG and try again." : "One of those couldn't be opened as a picture");
+        }
+        drawPhotos();
+      }));
+      ph.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); st.photos.splice(+b.dataset.rm, 1); st.big.splice(+b.dataset.rm, 1); drawPhotos(); }));
+      ph.querySelectorAll("[data-crop]").forEach((b) => b.addEventListener("click", async (e) => {
+        e.preventDefault(); e.stopPropagation();
+        const i = +b.dataset.crop, out = await cropEditor(st.big[i] || st.photos[i], toast, cut);
+        if (out) { st.photos[i] = out; drawPhotos(); }
+      }));
+    };
+    bindPhotos(); wireVar();
+    $(".po-save").addEventListener("click", async () => {
+      const title = (st.ref ? st.title : ($("#po-name")?.value ?? st.title)).trim();
+      const story = text.value.trim(), link = st.link.trim();
+      if (!title) { say("Give it a name first."); $("#po-name")?.focus(); return; }
+      if (link && !safeUrl(link)) { say("That link doesn't look right. Start it with https://"); return; }
+      if (!story && !st.photos.length && !st.rate && !st.vibes.length) { say("Add a line, a photo or a vibe first."); text.focus(); return; }
+      const host = st.type === "host" || st.type === "plan";
+      // Only hosting an event or planning a Sponty needs the identity check. Sharing how an event went, or that you are going, does not.
+      const wasHost = edit && (edit.type === "host" || edit.type === "plan"); // already a hosting post, so it was checked when it was made
+      if (host && !wasHost && !(await needVerified(st.type === "host" ? "host" : "plan"))) { say("Verify your identity to post this kind of event."); return; }
+      const post = { id: newId(), type: st.type, title, ref: st.ref, area: st.area, text: story, photos: st.photos.slice(), link: link ? safeUrl(link) : "",
+        rate: st.type === "went" ? st.rate : "", vibes: st.type === "went" ? st.vibes.slice() : [], buddy: st.type === "going" && st.buddy,
+        when: host ? st.when : "", spots: host ? st.spots : 0, at: Date.now() };
+      if (edit) { post.id = edit.id; post.at = edit.at; post.edited = Date.now(); }
+      if (!write(KEY, edit ? myPosts().map((x) => (x.id === edit.id ? post : x)) : [post, ...myPosts()])) { say("Couldn't save. The browser storage is full, so try fewer photos."); return; }
+      // The same event also lands in the right list on the profile.
+      const list = st.type === "went" ? (st.rate === "fav" ? "fav" : st.rate === "rec" ? "rec" : "going") : st.type === "going" ? "going" : "";
+      const gone = edit ? edit.title : title; // an edit may have changed the name, so clear the old list entry too
+      if (list || edit) writePlaces([...(list ? [{ id: newId(), title, area: st.area, list, src: title }] : []), ...places().filter((x) => x.src !== title && x.src !== gone)]);
+      close(); toast(edit ? "Saved ✓" : "Posted ✓"); onSaved?.(post);
+    });
+  }
+
+  function wireVar() {
+    sheet.querySelectorAll("[data-rate]").forEach((b) => b.addEventListener("click", () => {
+      st.rate = st.rate === b.dataset.rate ? "" : b.dataset.rate;
+      sheet.querySelectorAll("[data-rate]").forEach((x) => { const on = x.dataset.rate === st.rate; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on); });
+    }));
+    sheet.querySelectorAll("[data-vibe]").forEach((b) => b.addEventListener("click", () => {
+      const v = b.dataset.vibe, i = st.vibes.indexOf(v);
+      if (i >= 0) st.vibes.splice(i, 1); else if (st.vibes.length < 3) st.vibes.push(v); else { toast("Three vibes is plenty"); return; }
+      b.classList.toggle("on", i < 0); b.setAttribute("aria-pressed", i < 0);
+    }));
+    sheet.querySelector("[data-buddy]")?.addEventListener("click", (e) => { st.buddy = !st.buddy; e.currentTarget.classList.toggle("on", st.buddy); e.currentTarget.setAttribute("aria-pressed", st.buddy); });
+    // The date picker looks like the one on the host dashboard: month and year lists, arrows, a grid of days, Clear and Apply.
+    const btn = sheet.querySelector("#po-datebtn"), cal = sheet.querySelector("#po-cal");
+    if (btn && cal) {
+      const startView = () => { const d = st.when ? new Date(st.when + "T00:00") : new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); };
+      let view = startView();
+      const label = () => { const l = sheet.querySelector("#po-datelabel"); l.textContent = st.when ? longDate(st.when) : "Select date…"; l.classList.toggle("ph", !st.when); };
+      const paint = () => {
+        const first = view.getDay(), days = new Date(view.getFullYear(), view.getMonth() + 1, 0).getDate(), now = new Date(), y0 = now.getFullYear();
+        const atStart = view.getFullYear() === y0 && view.getMonth() === now.getMonth();
+        let cells = ""; for (let i = 0; i < first; i++) cells += "<span></span>";
+        for (let d = 1; d <= days; d++) { const v = isoOf(new Date(view.getFullYear(), view.getMonth(), d)); cells += `<button type="button" class="po-day ${v === st.when ? "on" : ""} ${v === t0 ? "today" : ""}" data-d="${v}" ${v < t0 ? "disabled" : ""} aria-pressed="${v === st.when}">${d}</button>`; }
+        cal.innerHTML = `<div class="po-cal-head"><button type="button" data-m="-1" aria-label="Previous month" ${atStart ? "disabled" : ""}>‹</button>
+          <select data-sel="month" aria-label="Month">${MONTHS.map((m, i) => `<option value="${i}" ${i === view.getMonth() ? "selected" : ""}>${m}</option>`).join("")}</select>
+          <select data-sel="year" aria-label="Year">${Array.from({ length: 5 }, (_, i) => `<option ${y0 + i === view.getFullYear() ? "selected" : ""}>${y0 + i}</option>`).join("")}</select>
+          <button type="button" data-m="1" aria-label="Next month">›</button></div>
+          <div class="po-cal-grid">${["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((x) => `<i>${x}</i>`).join("")}${cells}</div>
+          <div class="po-cal-range"><span>Date: <b>${st.when ? esc(longDate(st.when)) : "—"}</b></span></div>
+          <div class="po-cal-foot"><button type="button" class="po-cal-clear" data-clear>Clear</button><button type="button" class="po-cal-apply" data-done>Apply</button></div>`;
+        enhance?.(cal.querySelector(".po-cal-head"));
+      };
+      const setOpen = (on) => { cal.hidden = !on; btn.setAttribute("aria-expanded", on); if (on) { view = startView(); paint(); } };
+      btn.addEventListener("click", () => setOpen(cal.hidden));
+      cal.addEventListener("change", (e) => { const sel = e.target.closest("[data-sel]"); if (!sel) return; view = sel.dataset.sel === "month" ? new Date(view.getFullYear(), +sel.value, 1) : new Date(+sel.value, view.getMonth(), 1); paint(); });
+      cal.addEventListener("click", (e) => {
+        const m = e.target.closest("[data-m]"), d = e.target.closest("[data-d]");
+        if (m && !m.disabled) { view = new Date(view.getFullYear(), view.getMonth() + +m.dataset.m, 1); paint(); }
+        else if (d) { st.when = d.dataset.d; label(); paint(); }
+        else if (e.target.closest("[data-clear]")) { st.when = ""; label(); paint(); }
+        else if (e.target.closest("[data-done]")) setOpen(false);
+      });
+    }
+    sheet.querySelector("#po-area")?.addEventListener("change", (e) => { st.area = e.target.value; });
+    if (enhance && sheet.querySelector("#po-area")) enhance(sheet.querySelector("#po-area").parentElement);
+    sheet.querySelectorAll("[data-spots]").forEach((b) => b.addEventListener("click", () => { st.spots = Math.min(99, Math.max(1, st.spots + +b.dataset.spots)); sheet.querySelector("#po-spots").textContent = st.spots; }));
+  }
+
+  if (edit) stepWrite(); else stepFind();
+  document.documentElement.classList.add("po-lock");
+  document.body.append(back);
+  setTimeout(() => back.classList.add("show"), 20);
+  return close;
+}
+
+/** One of your posts as a card (used on the profile "Posts" tab). */
+export function postCard(p, kinds = {}) {
+  const t = TYPES[p.type] || TYPES.went, rate = RATES[p.rate];
+  const meta = [p.area, p.when ? shortDate(p.when) : "", p.spots ? p.spots + " spots" : ""].filter(Boolean).join(" · ");
+  return `<article class="mp-card" data-pid="${esc(p.id)}">
+    <header><span class="mp-type">${t.em} ${esc(t.label)}</span><span class="mp-acts"><button type="button" class="mp-edit" data-pedit="${esc(p.id)}">Edit</button><button type="button" class="mp-del" data-pdel="${esc(p.id)}" aria-label="Delete this post">×</button></span></header>
+    <h3>${esc(p.title)}</h3>${meta ? `<p class="mp-meta">${esc(meta)}</p>` : ""}
+    ${p.photos?.length ? `<div class="mp-photos n${p.photos.length}">${p.photos.map((u) => safeImg(u) ? `<img src="${esc(safeImg(u))}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />` : "").join("")}</div>` : ""}
+    ${p.text ? `<p class="mp-text">${esc(p.text)}</p>` : ""}
+    ${rate || p.vibes?.length || p.buddy ? `<div class="po-chips mp-tags">${rate ? `<span class="po-chip on">${rate[0]} ${esc(rate[1])}</span>` : ""}${(p.vibes || []).map((v) => `<span class="po-chip">${esc(v)}</span>`).join("")}${p.buddy ? `<span class="po-chip on">👯 Looking for a buddy</span>` : ""}</div>` : ""}
+    ${p.link ? `<a class="mp-link" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}
+  </article>`;
+}
+
+/** Photo viewer: tap any photo on a post to see it big and clear; arrows, swipe or the keyboard move between a post's photos. */
+export function openPhotos(photos, start = 0) {
+  const list = photos.filter(Boolean); if (!list.length) return;
+  let i = Math.min(Math.max(0, start), list.length - 1);
+  const prev = document.activeElement, back = document.createElement("div");
+  back.className = "pv-back"; back.setAttribute("role", "dialog"); back.setAttribute("aria-modal", "true"); back.setAttribute("aria-label", "Photo viewer");
+  back.innerHTML = `<button type="button" class="pv-x" data-x aria-label="Close">${CLOSE}</button>
+    <img class="pv-img" alt="" draggable="false" />
+    ${list.length > 1 ? `<button type="button" class="pv-nav prev" data-n="-1" aria-label="Previous photo">‹</button><button type="button" class="pv-nav next" data-n="1" aria-label="Next photo">›</button><p class="pv-count"></p>` : ""}`;
+  const im = back.querySelector(".pv-img"), count = back.querySelector(".pv-count");
+  const show = () => { im.src = list[i]; if (count) count.textContent = `${i + 1} / ${list.length}`; };
+  const go = (d) => { if (list.length > 1) { i = (i + d + list.length) % list.length; show(); } };
+  const done = () => { document.removeEventListener("keydown", onKey, true); document.documentElement.classList.remove("po-lock"); back.classList.remove("show"); setTimeout(() => back.remove(), 200); try { prev?.focus?.(); } catch {} };
+  const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); done(); } else if (e.key === "ArrowLeft") go(-1); else if (e.key === "ArrowRight") go(1); };
+  document.addEventListener("keydown", onKey, true);
+  let x0 = null;
+  back.addEventListener("pointerdown", (e) => { x0 = e.clientX; });
+  back.addEventListener("pointerup", (e) => { if (x0 !== null && Math.abs(e.clientX - x0) > 50) go(e.clientX < x0 ? 1 : -1); x0 = null; });
+  back.addEventListener("click", (e) => {
+    const n = e.target.closest("[data-n]");
+    if (n) go(+n.dataset.n); else if (e.target.closest("[data-x]") || e.target === back) done();
+  });
+  show(); document.documentElement.classList.add("po-lock"); document.body.append(back);
+  setTimeout(() => { back.classList.add("show"); back.querySelector("[data-x]").focus({ preventScroll: true }); }, 20);
+}
+const openFrom = (img) => {
+  const box = img.closest(".mp-photos"); if (!box) return;
+  const imgs = [...box.querySelectorAll("img")]; openPhotos(imgs.map((x) => x.currentSrc || x.src), imgs.indexOf(img));
+};
+document.addEventListener("click", (e) => { const img = e.target.closest?.(".mp-photos img"); if (img) openFrom(img); });
+document.addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".mp-photos img")) { e.preventDefault(); openFrom(e.target); } });

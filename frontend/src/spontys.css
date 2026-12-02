@@ -28,10 +28,10 @@
 .sp-nudge { margin-top: 1.8em; }
 
 /* Tile shelf */
-.sp-tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.8em; margin: 1.6em 0 1.2em; }
+.sp-tiles { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.8em; margin: 1.6em 0 1.2em; }
 .sp-tile { border: 1px solid var(--line); border-radius: 20px; background: var(--card); padding: 1.2em 0.4em; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 0.5em; transition: background .15s, border-color .15s, transform .2s cubic-bezier(.34,1.56,.64,1); }
 .sp-tile:hover { transform: translateY(-3px); }
-.sp-tile.on { background: var(--bread); border-color: var(--ink); }
+.sp-tile.on { background: var(--bread); border-color: transparent; }
 .sp-tile svg { width: 1.5em; height: 1.5em; }
 .sp-tile b { font-family: var(--display); font-size: calc(var(--h) * 0.5); letter-spacing: -1.44px; line-height: 1; }
 .sp-tile span { opacity: 0.7; text-align: center; line-height: 1.25; }
@@ -288,7 +288,7 @@ a.sp-zoom { cursor: pointer; }
 
 /* Messages */
 .msg-banner { width: 100%; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 1.4em; border: 1px solid var(--ink); border-radius: 26px; background: var(--card); padding: 1.4em; cursor: pointer; text-align: right; transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
-.msg-banner:hover { transform: translateY(-2px); }
+.msg-banner:hover { background: #fff6d4; }
 .msg-bub { background: #ebe8d8; border-radius: 16px; padding: 0.9em 1.1em; max-width: 14em; text-align: left; text-transform: uppercase; opacity: 0.85; }
 .msg-banner b { font-family: var(--display); font-weight: 700; font-size: 1.5em; letter-spacing: -0.8px; line-height: 1.05; text-transform: uppercase; }
 .msg-empty { display: grid; justify-items: center; gap: 1em; text-align: center; padding: 3em 1.6em; }
@@ -905,7 +905,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ch-how p { margin: 0; line-height: 1.45; }
 .ch-list { display: grid; gap: 0.8em; }
 .ch-row { display: grid; grid-template-columns: 5em 1fr auto; gap: 1.2em; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 0.9em 1.2em 0.9em 0.9em; text-decoration: none; color: inherit; transition: transform .25s cubic-bezier(.34,1.56,.64,1), background .15s; }
-.ch-row:hover { transform: translateY(-2px); background: #fff6d4; }
+.ch-row:hover { background: #fff6d4; }
 .ch-row .fd-thumb { width: 2.5em; height: 2.5em; font-size: 2em; }
 .ch-mid { display: grid; gap: 0.5em; min-width: 0; }
 .ch-mid b { font-family: var(--display); font-weight: 700; font-size: 1.45em; letter-spacing: -0.8px; line-height: 1.05; }
@@ -1034,7 +1034,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .mg-pq { display: grid; gap: 0.6em; padding: 0.8em 0; border-top: 1px solid var(--line); }
 .mg-see { display: inline-flex; margin-top: 1.2em; }
 .mg-entry { display: grid; grid-template-columns: 1fr auto; gap: 0.3em 1em; align-items: center; margin-bottom: 0.4em; padding: 1.1em 1.4em; border: 1px solid var(--ink); border-radius: 22px; background: var(--card); text-decoration: none; color: inherit; transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
-.mg-entry:hover { transform: translateY(-2px); background: #fff6d4; }
+.mg-entry:hover { background: #fff6d4; }
 .mg-entry b { font-family: var(--display); font-weight: 700; font-size: 1.4em; letter-spacing: -0.8px; text-transform: uppercase; }
 .mg-entry span { grid-column: 1; opacity: 0.7; line-height: 1.35; }
 .mg-entry .bl-dot { grid-column: 2; grid-row: 1 / 3; }
@@ -1070,7 +1070,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ch-uav .sp-avatar { width: 2.1em; height: 2.25em; } .ch-uav .sp-avatar text { font-size: 42px; }
 .ch-role { display: inline-block; padding: 0.2em 0.7em; border: 1px solid currentColor; border-radius: 999px; font-size: 0.85em; opacity: 0.85; }
 .ch-re { display: flex; align-items: center; gap: 0.5em; margin: 0; padding: 0.4em 0.8em; border-radius: 10px; background: color-mix(in srgb, var(--bread) 50%, transparent); }
-.ch-body, .ch-opt .ch-ol, .ch-qnote input, .ch-dbox input, .ch-dlist span { text-transform: none; }
+.ch-body, .ch-opt .ch-ol, .ch-qnote input, .ch-dbox input, .ch-dlist span { text-transform: uppercase; }
 .ch-body { margin: 0; font-size: 1.1em; line-height: 1.55; letter-spacing: 0.005em; overflow-wrap: anywhere; }
 .ch-qk { margin: 0; opacity: 0.75; }
 .ch-qt { margin: 0; font-family: var(--mono); font-weight: 700; font-size: 1em; letter-spacing: 0; line-height: 1.4; text-transform: uppercase; color: color-mix(in srgb, var(--ink) 68%, var(--card)); }
@@ -1197,5 +1197,347 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .g-or::before, .g-or::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.35; }
 @media (prefers-reduced-motion: reduce) { .g-btn { transition: none; } .g-btn:hover:not(:disabled) { transform: none; } }
 
+/* ---- Member chat polish: faint yellow surfaces, thin borders, one rhythm (matches the host side) ---- */
+button.ch-people { display: inline-flex; align-items: center; gap: 0.2em; margin: 0 0 1em; padding: 0.35em 1em 0.35em 0.5em; border: 1px solid #f6e49a; border-radius: 999px; background: #fff6d4; color: var(--ink); font: inherit; cursor: pointer; }
+button.ch-people:hover { background: #fff1b8; }
+button.ch-people .ch-pav + .ch-pav { margin-left: -0.9em; }
+button.ch-people .ch-going { margin-left: 0.8em; opacity: 1; }
+button.ch-people .ch-see { margin-left: 0.7em; opacity: 0.65; text-decoration: underline; text-underline-offset: 3px; }
+.ch-ro { background: #fff8d9; border: 1px solid #f6e49a; color: var(--ink); }
+.ch-ro .ic { opacity: 0.8; }
+.ch-q .ch-bub { --bub: #fff8d9; border: 1px solid #f6e49a; }
+.ch-q .ch-opt { background: #fff; border: 1px solid #e6dfc8; }
+.ch-q .ch-opt:hover:not(:disabled) { background: #fff6d4; transform: none; }
+.ch-q .ch-opt.on { background: #fff1b8; border-color: var(--ink); }
+.ch-how { background: #fff8d9; border: 1px solid #f6e49a; border-radius: 18px; padding: 1em 1.2em; }
+.ch-how b { font-size: 1.15em; margin-bottom: 0.4em; }
+.ch-how p { font-size: 0.9em; opacity: 0.85; }
+.mg-entry { border-color: color-mix(in srgb, var(--ink) 22%, transparent); padding: 0.9em 1.2em; }
+.mg-entry b { font-size: 1.15em; }
+.ch-whos { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6em; }
+.ch-whos li { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.8em; padding: 0.5em 0.8em; border: 1px solid #f6e49a; border-radius: 14px; background: #fff8d9; }
+.ch-whos .ch-pav .sp-avatar { width: 1.8em; height: 1.95em; }
+.ch-whos small { opacity: 0.7; }
+.ch-leave { color: var(--strawberry); }
+.wd-card .btn.ch-leave, .wd-card .ch-opts-list .ch-leave { color: var(--strawberry); }
+
+/* ---- Messages and one chat on computers: bigger text, a wide frame, two even columns (phones keep one column) ---- */
+.mg-side, .mg-main, .mg-cols { display: contents; }
+@media (min-width: 992px) {
+  .sp.col.msgwide, .sp.col.chwide { max-width: 112em; }
+  .sp.col.msgwide .fd-top.msg { margin-bottom: 1.6em; }
+  .mg-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 3.4em; align-items: start; }
+  .mg-main { display: block; grid-column: 1; grid-row: 1; }
+  .mg-side { display: grid; gap: 1em; grid-column: 2; grid-row: 1; }
+  .mg-side .ch-how, .mg-side .mg-entry { margin: 0; }
+  .mg-main .fd-h { margin: 0 0 0.8em; }
+  .mg-main .ch-list { gap: 0.8em; }
+  .sp.col.msgwide .msg-empty { margin: 0; }
+
+  .ch-col { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); column-gap: 3.4em; align-items: start; max-width: none; margin: 0; }
+  .ch-col > .back { grid-column: 1 / -1; grid-row: 1; }
+  .ch-col > .ch-head { grid-column: 1 / -1; grid-row: 2; margin: 0.4em 0 1.2em; }
+  .ch-col > .ch-off { grid-column: 1 / -1; grid-row: 3; }
+  .ch-col > .ch-msgs { grid-column: 1; grid-row: 4 / span 4; min-width: 0; }
+  .ch-col > .ch-people { grid-column: 2; grid-row: 4; justify-self: start; margin: 0 0 1em; }
+  .ch-col > .ch-ro { grid-column: 2; grid-row: 5; margin: 0 0 1em; }
+  .ch-col > #ch-compose { grid-column: 2; grid-row: 6; position: sticky; top: calc(var(--hdr, 80px) + 1em); }
+  .ch-col .ch-doubt { margin-top: 0; }
+}
+@media (max-width: 991px) { .mg-main .fd-h { margin: 1.4em 0 0.7em; } }
+
+/* ---- Chat text scale on computers: one body size, names and labels a notch smaller, a calmer title ---- */
+@media (min-width: 992px) {
+  .ch-col .ch-head h1 { font-size: calc(var(--h) * 0.55); }
+  .ch-col .ch-head .sp-sub { font-size: 1em; }
+  .ch-col .ch-body, .ch-col .ch-qt, .ch-col .ch-opt .ch-ol, .ch-col .ch-pin p, .ch-col .ch-dlist span { font-size: 1.1em; }
+  .ch-col .ch-opt b { font-size: 1.1em; }
+  .ch-col .ch-doubt h2 { font-size: 1.1em; }
+  .ch-col .ch-h b { font-size: 1.05em; }
+  .ch-col .ch-h time, .ch-col .ch-qk, .ch-col .ch-qf, .ch-col .ch-dcount, .ch-col .ch-dlist i, .ch-col .ch-sys, .ch-col .ch-day span { font-size: 0.9em; }
+  .ch-col .ch-doubt p, .ch-col .ch-ro span { font-size: 1em; }
+  .mg-main .fd-h { font-size: calc(var(--h) * 0.45); }
+}
+
+/* ---- Message bubbles like a phone chat: soft fill, no outline, big round corners and a curved tail at the bottom left ---- */
+.ch-upd .ch-bub, .ch-q .ch-bub { --bub: #fff3c4; border: 0; border-radius: 22px; padding: 0.9em 1.3em 1em; }
+.ch-q .ch-bub { --bub: #fff8d9; }
+.ch-upd:not(.cont) .ch-bub, .ch-q .ch-bub { border-top-left-radius: 22px; }
+.ch-upd.cont .ch-bub { border-radius: 22px; }
+.ch-upd:not(.cont) .ch-bub::before, .ch-q .ch-bub::before { content: ""; position: absolute; top: auto; bottom: 0; left: -7px; width: 20px; height: 20px; background: var(--bub); border: 0; border-radius: 0 0 15px 0; transform: none; z-index: 0; }
+.ch-upd:not(.cont) .ch-bub::after, .ch-q .ch-bub::after { content: ""; position: absolute; bottom: 0; left: -10px; width: 10px; height: 20px; background: var(--page); border-radius: 0 0 10px 0; z-index: 1; }
+.ch-bub > * { position: relative; z-index: 2; }
+.ch-upd .ch-bub, .ch-q .ch-bub { --bub: var(--card); }
+/* the picture sits at the bottom, beside the bubble's tail */
+.ch-upd .ch-av, .ch-q .ch-av { align-self: end; }
+.ch-q .ch-opt.on, .ch-opt.on { border-color: transparent; }
+.ch-q .ch-opt.on { background: #fff; }
+.ch-q .ch-opt.on .ch-fill { background: #f7e08a; }
+.ch-q .ch-opt .ch-fill { background: #fbefb8; }
+/* A gentle focus mark: a thin soft-yellow ring and a darker edge, not a thick red outline */
+.ch-col :focus-visible, .ch-opt:focus-visible, .ch-dbox input:focus-visible, .ch-qnote input:focus-visible { outline: 2px solid #f0d77a; outline-offset: 1px; }
+.ch-col input:focus-visible, .ch-dbox input:focus-visible, .ch-qnote input:focus-visible { outline: 0; border-color: var(--ink); box-shadow: 0 0 0 3px #f6e49a; }
+
+/* Pinned update: a soft yellow card with a round pin badge */
+.ch-pin { display: flex; align-items: flex-start; gap: 0.9em; padding: 0.9em 1.1em; background: #fff8d9; border: 1px solid #f6e49a; border-radius: 18px; box-shadow: none; }
+.ch-pinic { flex: none; display: grid; place-items: center; width: 2.4em; height: 2.4em; border-radius: 50%; background: var(--bread); color: var(--brown); transform: rotate(18deg); }
+.ch-pinbody { display: grid; gap: 0.35em; min-width: 0; }
+.ch-pinlab { font-size: 0.85em; color: var(--brown); opacity: 0.7; }
+.ch-pin p { margin: 0; line-height: 1.4; }
+.ch-pin { align-items: center; }
+.ch-pinic svg { display: block; }
+button.ch-people { padding: 0.45em 1.1em 0.45em 0.9em; }
+button.ch-people .ch-pav + .ch-pav { margin-left: -0.45em; }
+button.ch-people .ch-going { margin-left: 1em; }
+button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
+.ch-col > .ch-head { margin-bottom: 1.5em; }
+.ch-q .ch-bub { gap: 1em; }
+.ch-q .ch-qk, .ch-q .ch-qt { margin: 0; }
+.ch-upd .ch-bub { gap: 0.9em; }
+.ch-upd .ch-body { margin: 0; }
+.ch-upd .ch-bub { gap: 0.7em; }
+.ch-q .ch-bub { gap: 0.8em; }
+/* the side notes and the doubt box read a little smaller than the messages */
+.ch-col .ch-ro span, .ch-col .ch-doubt p, .ch-col .ch-dbox input, .ch-col .ch-dlist span { font-size: 0.92em; }
+.ch-col .ch-doubt h2 { font-size: 1em; }
+
+/* Side-card text on one size: the note, the intro line, the typed question and the sent doubt match the title and the Send button */
+.ch-col .ch-ro span, .ch-col .ch-doubt p, .ch-col .ch-dbox input, .ch-col .ch-dlist span { font-size: 1em; }
+.ch-col > .ch-people, .ch-col > .ch-ro { margin-bottom: 1.5em; }
+/* the pinned card and the "only the host posts" note share one text size */
+.ch-col .ch-pin p, .ch-col .ch-ro span, .ch-col .ch-doubt p { font-size: calc(var(--u) * 0.825); line-height: 1.4; }
+.ch-col .ch-doubt p { font-size: calc(var(--u) * 0.825); line-height: 1.4; }
+/* the doubt box: the typed question and the sent doubt use the same reading size as the paragraph; its hint line is one step smaller */
+.ch-col .ch-dbox input, .ch-col .ch-dlist span { font-size: calc(var(--u) * 0.825); }
+.ch-col .ch-dlist i { font-size: calc(var(--u) * 0.75); }
+
+/* Chat pop-ups (who's going, options, leave, report): text on the same scale as the chat behind them */
+.wd-card.ch-sheet { font-size: 0.75em; }
+.wd-card.ch-sheet .ch-whos b { font-size: 1.1em; }
+.wd-card.ch-sheet .ch-whos small { font-size: 0.9em; }
+.wd-card.ch-sheet .sp-sub, .wd-card.ch-sheet .gt-note, .wd-card.ch-sheet .btn { font-size: 1em; }
+
+/* ---- Site typography rule for the chat: ONE text size (0.75 of the base unit), line height 1.2, no letter spacing.
+   Only the title is bigger. Names, titles and tags are told apart by weight, not size. ---- */
+.ch-col :is(p, span, b, i, small, time, input, button, label, h2, a, em, header):not(h1 *):not(.fd-thumb):not(.ic),
+.wd-card.ch-sheet :is(p, span, b, i, small, time, input, button, label, h2, a, em, li):not(h2 *) { font-size: calc(var(--u) * 0.75) !important; line-height: 1.2 !important; letter-spacing: normal !important; }
+.wd-card.ch-sheet h2 { font-size: calc(var(--u) * 1.5) !important; }
+.wd-card.ch-sheet h2.cut { font-size: calc(var(--u) * 1.5) !important; line-height: 1.15 !important; }
+@media (max-width: 767px) { .ch-pin { position: static; } }
+.wd-card.ch-sheet form { display: grid; gap: 1.2em; }
+.ch-reason input[type="radio"] { accent-color: var(--ink); }
+
+/* Verify your identity: the card on the profile page and the small tag once it's done */
+.sp-verify { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 1.4em; margin-top: 1em; padding: 1.4em 1.6em; }
+.sp-verify-i { display: grid; place-items: center; width: 3.6em; height: 3.6em; border-radius: 50%; background: var(--bread); color: var(--brown); }
+.sp-verify-i svg { width: 1.9em; height: 1.9em; }
+.sp-verify-t { display: block; font-size: 1.15em; font-weight: 700; }
+.sp-verify-tx p { margin: 0.45em 0 0; opacity: 0.7; font-size: 0.95em; }
+.sp-verify .btn { white-space: nowrap; }
+.sp-idok { display: inline-block; padding: 0.35em 0.8em; border-radius: 999px; background: var(--strawberry); color: #fff; font-size: 0.9em; }
+@media (max-width: 767px) { .sp-verify { grid-template-columns: auto 1fr; gap: 1em 1.2em; } .sp-verify .btn { grid-column: 1 / -1; width: 100%; } }
+
+/* "How things get here": a tidy 3-step card (steps side by side on wide screens) */
+.hw { padding: 0 1.6em; border-radius: 24px; margin-bottom: 1.4em; }
+.hw summary { padding: 1.2em 0; font-size: 0.95em; letter-spacing: 0.02em; align-items: center; }
+.hw summary::-webkit-details-marker { display: none; }
+.hw summary::after { content: ""; width: 0.55em; height: 0.55em; border-right: 2px solid var(--ink); border-bottom: 2px solid var(--ink); transform: rotate(45deg) translateY(-15%); transition: transform 0.25s; margin-right: 0.3em; opacity: 0.7; }
+.hw[open] summary::after { content: ""; transform: rotate(-135deg) translate(-10%, -10%); }
+.hw[open] summary { border-bottom: 1px solid var(--line); }
+.hw ol { padding: 1.5em 0 1.7em; grid-template-columns: repeat(3, 1fr); gap: 2em; }
+.hw li { grid-template-columns: 1fr; gap: 0.7em; align-content: start; }
+.hw li::before { grid-row: auto; width: 2.4em; height: 2.4em; background: var(--bread); border: 0; box-shadow: inset 0 0 0 1.5px var(--ink); }
+.hw li b { font-size: 1.02em; }
+.hw li span { opacity: 0.7; line-height: 1.45; font-size: 0.92em; }
+.hw-none { margin: 2em 0 1em; opacity: 0.6; }
+@media (max-width: 767px) {
+  .hw { padding: 0 1.2em; }
+  .hw ol { grid-template-columns: 1fr; gap: 1.3em; }
+  .hw li { grid-template-columns: 2.6em 1fr; gap: 0 0.9em; }
+  .hw li::before { grid-row: span 2; }
+}
+@media (prefers-reduced-motion: reduce) { .hw summary::after { transition: none; } }
+
+/* "How things get here": smaller and lighter (no heavy rings) */
+.hw { padding: 0 1.3em; margin-bottom: 1em; }
+.hw summary { padding: 0.9em 0; font-size: 0.85em; }
+.hw summary::after { width: 0.5em; height: 0.5em; border-right-width: 1.5px; border-bottom-width: 1.5px; }
+.hw ol { padding: 1.1em 0 1.3em; gap: 1.5em; }
+.hw li { gap: 0.5em; }
+.hw li::before { width: 2em; height: 2em; font-size: 0.85em; background: color-mix(in srgb, var(--bread) 80%, var(--card)); box-shadow: none; border: 0; }
+.hw li b { font-size: 0.88em; }
+.hw li span { font-size: 0.8em; opacity: 0.65; }
+.hw-none { font-size: 0.85em; }
+@media (max-width: 767px) { .hw li::before { font-size: 0.9em; } .hw li b { font-size: 0.95em; } .hw li span { font-size: 0.85em; } }
+
+/* "How things get here": desktop text was too small, bring it up to match the rest of the page */
+@media (min-width: 768px) {
+  .hw { padding: 0 1.6em; }
+  .hw summary { font-size: 1em; padding: 1.1em 0; }
+  .hw ol { padding: 1.4em 0 1.6em; gap: 2.2em; }
+  .hw li { gap: 0.6em; }
+  .hw li::before { width: 2.2em; height: 2.2em; font-size: 1em; }
+  .hw li b { font-size: 1.05em; }
+  .hw li span { font-size: 0.95em; opacity: 0.7; }
+  .hw-none { font-size: 0.95em; }
+}
+
+/* One text size for these cards: titles (bold) and sub-texts are the same size, the page's normal text size (see CLAUDE.md typography) */
+.hw summary, .hw li b, .hw li span, .hw-none, .sp-verify-t, .sp-verify-tx p, .sp-verify .btn { font-size: 1em; }
+@media (max-width: 767px) { .hw summary, .hw li b, .hw li span, .hw-none, .sp-verify-t, .sp-verify-tx p, .sp-verify .btn { font-size: 1em; } }
+
+/* Bold titles a touch bigger than their sub-texts */
+.hw summary, .hw li b, .sp-verify-t { font-size: 1.15em; }
+
+/* "How Attended works": each of the 3 steps is its own small card with the number and title on top, the sentence below */
+.hw ol { gap: 1em; }
+.hw li { grid-template-columns: auto 1fr; align-items: center; gap: 0.9em 0.8em; padding: 1.1em 1.2em; border: 1px solid var(--line); border-radius: 18px; background: color-mix(in srgb, var(--bread) 14%, var(--card)); }
+.hw li::before { grid-row: auto; grid-column: 1; }
+.hw li b { grid-column: 2; line-height: 1.15; }
+.hw li span { grid-column: 1 / -1; line-height: 1.45; }
+@media (max-width: 767px) { .hw ol { gap: 0.8em; } .hw li { padding: 1em 1.1em; } }
+
+/* "+ Add an event you hosted": a compact centred button, not a full-width bar */
+.btn.hw-add { display: flex; width: fit-content; max-width: 100%; justify-self: center; margin: 0.2em auto 1.4em; padding-left: 1.8em; padding-right: 1.8em; }
+
+/* More air between the stacked blocks on the profile page */
+.sp-verify { margin-top: 1.6em; margin-bottom: 1.6em; }
+.pe-seg { margin-bottom: 1.6em; }
+.hw { margin-bottom: 1.8em; }
+.hw ol { gap: 1.4em; padding-top: 1.7em; padding-bottom: 1.9em; }
+.btn.hw-add { margin: 0.4em auto 2em; }
+.hw-none { margin-top: 2.4em; }
+@media (max-width: 767px) { .sp-verify { margin-top: 1.2em; margin-bottom: 1.2em; } .hw ol { gap: 1em; } }
+
+/* "+ Add an event you hosted": a big, easy-to-tap yellow button (still not full width) */
+.btn.small.hw-add { height: auto; min-height: 4.6em; padding: 0 3em; font-size: 1.1em; justify-content: center; align-items: center; border-radius: 14px; box-shadow: 5px 5px 0 var(--brown); }
+.btn.small.hw-add:active { box-shadow: 2px 2px 0 var(--brown); }
+@media (max-width: 767px) { .btn.small.hw-add { min-height: 4em; padding: 0 2em; font-size: 1em; } }
+
+/* "+ Add an event you hosted": full width of the page, yellow */
+.btn.small.hw-add { width: 100%; max-width: none; margin: 0.4em 0 2em; }
+@media (max-width: 767px) { .btn.small.hw-add { width: calc(100% - 5px); } }
+
+/* "+ Add an event you hosted": same height and look as the other yellow buttons, still full width */
+.btn.small.hw-add { height: 3.7em; min-height: 3.7em; padding: 0 1.8em; font-size: 1em; border-radius: 8px; box-shadow: 3px 3px 0 var(--brown); }
+.btn.small.hw-add:active { box-shadow: 1px 1px 0 var(--brown); }
+@media (max-width: 767px) { .btn.small.hw-add { height: 3.7em; min-height: 3.7em; padding: 0 1.4em; font-size: 1em; } }
+
+/* "+ Add an event you hosted": small, sits inside the "How Hosted works" box under the steps (below the box once you have recaps) */
+.btn.small.hw-add { width: fit-content; max-width: 100%; height: 3.7em; min-height: 3.7em; padding: 0 1.6em; margin: 0.4em 0 2em; }
+.hw .btn.small.hw-add { margin: 0 0 1.7em; }
+@media (max-width: 767px) { .btn.small.hw-add { width: fit-content; padding: 0 1.4em; } }
+
+/* Hosted tab: the two small buttons, and the "Import from my dashboard" pop-up */
+.hw-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.8em; margin: 0 0 1.7em; }
+.hw-acts .btn.small.hw-add, .hw .hw-acts .btn.small.hw-add { margin: 0; }
+.hw-acts .hw-imp { white-space: nowrap; }
+.pe-list > .hw-acts { margin: 0.4em 0 2em; }
+.im-back { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1em; background: rgba(70, 55, 33, 0.45); opacity: 0; transition: opacity 0.2s; }
+.im-back.show { opacity: 1; }
+.im-card { position: relative; width: min(34em, 100%); max-height: calc(100dvh - 2em); overflow: auto; background: var(--page); border-radius: 28px; padding: 1.8em; display: grid; gap: 1em; }
+.im-x { position: absolute; top: 12px; right: 14px; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: var(--ink); font: inherit; font-size: 1.8em; line-height: 1; cursor: pointer; }
+.im-t { margin: 0; text-align: left; font-size: 1.3em; font-weight: 700; padding-right: 2em; }
+.im-sub, .im-note { margin: 0; opacity: 0.75; }
+.im-list { display: grid; gap: 0.7em; }
+.im-row { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.9em 1.1em; border: 1px solid var(--line); border-radius: 16px; background: var(--card); }
+.im-rt { display: grid; gap: 0.3em; min-width: 0; }
+.im-rt b { overflow-wrap: anywhere; }
+.im-rt small { opacity: 0.65; }
+.im-done { opacity: 0.6; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .im-back { transition: none; } }
+.hw-acts .btn.small { height: 3.7em; min-height: 3.7em; padding: 0 1.6em; display: inline-flex; align-items: center; justify-content: center; }
+
+/* The two Hosted buttons are the same size: side by side on wide screens, stacked full width on phones */
+.hw-acts { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; }
+.hw-acts .btn.small { width: 100%; white-space: nowrap; }
+@media (max-width: 767px) { .hw-acts { grid-auto-flow: row; grid-auto-columns: auto; width: calc(100% - 5px); margin-left: 0; margin-right: 0; } .hw-acts .btn.small { white-space: normal; text-align: center; } }
+
+/* Wide screens: "Import" at the left edge, "Add" at the right edge, both the same size */
+@media (min-width: 768px) {
+  .hw-acts, .pe-list > .hw-acts { display: flex; justify-content: space-between; width: 100%; max-width: none; margin-left: 0; margin-right: 0; }
+  .hw-acts .btn.small { width: 19.5em; flex: none; }
+}
+
+/* Import pop-up: the page's normal text size, a cut-letter title, a small Sign in button */
+.im-back { font-size: calc(var(--u) * 0.75); }
+.im-card { width: min(36em, 100%); gap: 1.1em; padding: 2em; }
+.im-t { font-size: calc(var(--h) * 0.5); line-height: 1; letter-spacing: -1.44px; padding-right: 2.4em; }
+.im-sub, .im-note { font-size: 1em; line-height: 1.4; }
+.im-list .btn.small { width: fit-content; justify-self: start; }
+.im-row .btn.small { justify-self: auto; }
+@media (max-width: 767px) { .im-back { font-size: calc(var(--u) * 0.75); } .im-card { padding: 1.6em 1.3em; } }
+.im-list .btn.small[data-signin-im] { justify-self: end; }
+
+/* Pop-up titles on phones: a bit bigger (same as the chat options pop-up) */
+@media (max-width: 767px) { .im-t { font-size: calc(var(--u) * 1.5); } }
+@media (max-width: 767px) { .im-t { padding-right: 36px; } }
+/* Publish button on the recap form: same yellow button as the dashboard */
+.sp-save .btn { background: var(--bread); color: var(--ink); border: 0; border-radius: 8px; min-height: 44px; box-shadow: 5px 5px 0 var(--ink); }
+.sp-save .btn:hover { background: #ffd95c; }
+.sp-save .btn:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 var(--ink); }
+
+/* Five profile tiles: on phones they scroll sideways instead of squeezing */
+@media (max-width: 767px) {
+  .sp-tiles { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 7.6em; overflow-x: auto; scroll-snap-type: x proximity; padding: 0 2px 6px; margin-left: -2px; margin-right: -2px; }
+  .sp-tiles .sp-tile { scroll-snap-align: start; }
+}
+/* Four profile tabs (Saved, Attended, Hosted, Posts) */
+.pe-seg:has(button:nth-child(4)) { --n: 4; }
+@media (max-width: 767px) { .pe-seg:has(button:nth-child(4)) { gap: 0.2em; padding: 0.3em; } .pe-seg:has(button:nth-child(4)) button { padding: 0.9em 0.2em; gap: 0.35em; } }
+/* Profile tiles: no movement on hover, only a colour change */
+.sp-tile:hover { transform: none; }
+.sp-tile:not(.on):hover { background: #fff6d4; }
+/* People finder: same frosted background and hidden scrollbar as the "Create a post" page */
+.pp-back { background: color-mix(in srgb, var(--page) 94%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+.pp-list { scrollbar-width: none; }
+.pp-list::-webkit-scrollbar { display: none; }
+
+/* People finder title, like "Create a post" */
+.pp-title { position: absolute; top: 1.05em; left: 1.2em; right: 5em; margin: 0; z-index: 2; font-size: calc(var(--h) * 0.5); letter-spacing: -1.44px; line-height: 1.15; text-align: left; text-transform: uppercase; }
+@media (max-width: 767px) { .pp-title { font-size: calc(var(--u) * 1.5); } }
+/* People finder: the title has its own row, so the list scrolls below it and never runs underneath */
+.pp-card { grid-template-rows: auto minmax(0, 1fr) auto; }
+.pp-title { position: static; margin: 0; padding: 0.35em 5em 0.5em 0.3em; }
+.pp-list { padding-top: 0.6em; min-height: 0; }
+
+/* People finder: the handle and the role each get their own line, so nothing breaks in the middle */
+.pp-who { gap: 0.3em; }
+.pp-who small { overflow-wrap: anywhere; line-height: 1.25; }
+.pp-who .pp-role { opacity: 0.45; }
+/* For-you filter chips: the thin outline stays, but the picked chip has no border (its size doesn't change) */
+.fd-chip { border: 1px solid var(--line); }
+.fd-chip.on { border-color: transparent; }
+/* Messages: the sub text in the "Updates from your hosts" and "Run a chat" boxes is one size */
+.ch-how p, .mg-entry span { font-size: 1em; line-height: 1.4; opacity: 0.75; }
+/* Sponty plan card: the plan's title is normal weight, not bold */
+.th-plan-t b { font-weight: 400; }
+.th-plan-t b { font-size: 1.3em; line-height: 1.15; }
+.th-plan-t b { font-size: 1.12em; }
+/* Sponty plan title: the same headline style as the event card titles */
+.th-plan-t b { font-family: var(--display); font-weight: 700; font-size: 1.5em; letter-spacing: -0.8px; line-height: 1.05; }
+/* A little more space between the lines of the plan card */
+.th-plan-t { gap: 0.7em; }
+
+/* Nothing moves, grows or turns when you hover over it (colour changes are fine). */
+.sp-ico:hover, .sp-tile:hover, .sp-link:hover, .sp-zoom:hover, .sp-pill > a:hover, .sp-pill > button:hover,
+.dd-menu button:hover, .dd-menu button:focus-visible, .pl-sheet button:hover, .pl-sheet button:focus-visible,
+.fd-chip:hover, .fd-save:hover, .fd-acts button:hover, .fd-list:hover, .fd-follow:hover, .fd-idea:hover, .fd-pill button:hover,
+.ct-list button:hover, .ct-list button:focus-visible, .pp-follow:hover, .fd-rx:hover, .rx-tray button:hover, .rx-tray button:focus-visible,
+.fd-upd:hover, .ch-opt:hover:not(:disabled), .g-btn:hover:not(:disabled), .signin-go:hover:not(:disabled), .su-dd-menu button:hover, .su-dd-menu button:focus-visible,
+.po-row:hover .po-add, .po-type:hover, .po-pol.add:hover .po-pol-in svg, .po-pol:hover button, .mp-edit:hover { transform: none !important; }
+.po-pol:hover { transform: rotate(var(--r, 0deg)) !important; }
+/* Ask FUN bar: a light pill with a thin outline and the yellow send button */
+.fd-ask { background: var(--card); border: 1.5px solid var(--line); padding: 0.45em 0.5em 0.45em 1.6em; }
+.fd-ask input { color: var(--ink); }
+.fd-ask input::placeholder { color: var(--ink); opacity: 0.5; }
+.fd-ask:focus-within { border-color: var(--bread); box-shadow: 0 0 0 3px var(--bread); }
+.fs-dock .fd-ask { box-shadow: 0 6px 20px rgba(70, 55, 33, 0.12); }
+.fs-dock .fd-ask:focus-within { box-shadow: 0 0 0 3px var(--bread), 0 6px 20px rgba(70, 55, 33, 0.12); }
+/* Ask FUN bar: no shadow */
+.fs-dock .fd-ask, .fd-ask { box-shadow: none; }
+.fd-ask:focus-within, .fs-dock .fd-ask:focus-within { box-shadow: 0 0 0 3px var(--bread); }
+/* Ask FUN bar: a thin yellow outline when you tap into it (no thick ring) */
+.fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--bread); box-shadow: none; }
 /* For you: hosts' newest published events (src/realEvents.js) */
 .fd-listed-list { display: grid; gap: 0.8em; margin: 0 0 2em; }

@@ -2,7 +2,8 @@
 // The rules (who can post, who gets updates, how "I'm in" works) are written at the top of chats.js.
 import { EVENTS } from "./eventsData.js";
 import { personBy } from "./people.js";
-import { seenAt, waitingDoubts, chatList, memberChats, isHostChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
+import { markNotificationsRead } from "./chatSync.js";
+import { notifications, seenAt, waitingDoubts, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d"; };
 
@@ -16,7 +17,7 @@ export function initChats(k) {
   const ev = (c) => EVENTS.find((e) => e.title === c.ref);
   const tile = (c) => { const e = c.kind === "event" ? ev(c) : null;
     return e ? `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${KINDS[e.kind] || "✨"}</span>` : `<span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${ic("people", "1.2em")}</span>`; };
-  const who = (c, h) => (h === "me" ? "You" : c.members.find((m) => m.handle === h)?.name || personBy(h)?.name || h);
+  const who = (c, h) => (h === "me" ? "You" : h === c.host.handle ? c.host.name : c.members.find((m) => m.handle === h)?.name || personBy(h)?.name || h);
   const tag = (c) => (c.kind === "plan" ? "Planner update" : "Host update");
   const asker = (c) => (c.kind === "plan" ? "planner" : "host");
   const tagFor = (c, m) => (m.role === "question" ? `Question from the ${asker(c)}` : tag(c));
@@ -31,17 +32,24 @@ export function initChats(k) {
     return `<div class="fd-hrow"><h2 class="fd-h cut">Updates for you</h2><span class="fd-count">${unreadCount()}</span></div>
       <div class="fd-upds">${list.map(({ chat: c, msg: m }) => `<a class="fd-upd" href="#/chat/${esc(c.id)}"><span class="ch-tag">${tagFor(c, m)}</span><b>${esc(c.title)}</b><p>${esc(m.text)}</p><small>${esc(who(c, m.from))} · ${ago(m.at)} · open the group chat</small></a>`).join("")}</div>`; };
 
+  /** What the app has told you (a planner's new requests, "you're in", "not this time"). Opening Messages marks them seen. */
+  const notifBlock = () => { const n = notifications(); if (!n.items.length) return "";
+    return `<h2 class="fd-h cut">Notifications</h2><div class="ch-list ch-notes">${n.items.slice(0, 8).map((x) => `<a class="ch-row ${x.read_at ? "" : "unread"}" href="${esc(x.link || "#/messages")}"><span class="ch-mid"><b>${esc(x.title)}</b>${x.body ? `<small class="ch-last">${esc(x.body)}</small>` : ""}</span><span class="ch-end"><small>${ago(Date.parse(x.created_at) || 0)}</small>${x.read_at ? "" : `<i class="bl-dot">!</i>`}</span></a>`).join("")}</div>`; };
+
   /* ---------- Messages: your group chats ---------- */
   function renderMessages() {
     document.title = "Messages — PeanutButterJelly.fun";
+    if (notifications().unread) markNotificationsRead();
     const name = (k.profile().name || "you").toLowerCase(), list = memberChats();
     app.innerHTML = `<header class="fd-top msg"><span></span><h1 class="cut">${esc(name)}</h1><button type="button" class="sp-ico" data-people aria-label="Find people">${ic("userplus", "1.3em")}</button></header>
-      <section class="ch-how"><b>Updates from your hosts</b><p>Buy a ticket and the event's group chat opens here. Only the host posts, and updates arrive the moment they are sent. Joined a sponty plan? You're added once the planner accepts you. Last-minute doubt? Send it privately and they'll answer everyone in an update.</p></section>
-      <a class="mg-entry" href="/dashboard.html"><b>Run a chat</b><span>Host or sponty planner? Open the host dashboard to send updates and answer doubts</span>${waitingDoubts() ? `<i class="bl-dot">${waitingDoubts()}</i>` : ""}</a>
+      <div class="mg-cols"><div class="mg-side"><section class="ch-how"><b>Updates from your hosts</b><p>Buy a ticket and the event's chat opens here. Only the host posts updates. Joined a Sponty plan? You're added once the planner accepts you.</p></section>
+      <a class="mg-entry" href="/dashboard.html"><b>Run a chat</b><span>Host or sponty planner? Open the host dashboard to send updates and answer doubts</span>${waitingDoubts() ? `<i class="bl-dot">${waitingDoubts()}</i>` : ""}</a></div>
+      <div class="mg-main">
+      ${notifBlock()}
       <h2 class="fd-h cut">Group chats</h2>
-      ${list.length ? `<div class="ch-list">${list.map((c) => { const m = c.messages.at(-1), n = unreadIn(c);
-        return `<a class="ch-row ${n ? "unread" : ""}" href="#/chat/${esc(c.id)}">${tile(c)}<span class="ch-mid"><b>${esc(c.title)}</b><small class="ch-last">${m?.role === "update" ? `<span class="ch-tag">Update</span> ` : m?.role === "question" ? `<span class="ch-tag">Question</span> ` : ""}${esc(m ? (m.from === "me" ? "You: " : m.role === "member" ? who(c, m.from) + ": " : "") + m.text : "")}</small><small class="ch-kind">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${c.members.length} going${isClosed(c) ? " · Closed" : ""}${isMuted(c.id) ? " · Muted" : ""}</small></span><span class="ch-end"><small>${m ? ago(m.at) : ""}</small>${n ? `<i class="bl-dot ${isMuted(c.id) ? "muted" : ""}">${n}</i>` : ""}</span></a>`; }).join("")}</div>`
-      : `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket for an event, or get accepted into a sponty plan, and its group chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`}`;
+      ${list.length ? `<div class="ch-list">${list.map((c) => { const m = [...c.messages].reverse().find((x) => x.role !== "system" && !x.retracted) || c.messages.at(-1), n = unreadIn(c);
+        return `<a class="ch-row ${n ? "unread" : ""}" href="#/chat/${esc(c.id)}">${tile(c)}<span class="ch-mid"><b>${esc(c.title)}</b><small class="ch-last">${m?.role === "update" ? `<span class="ch-tag">Update</span> ` : m?.role === "question" ? `<span class="ch-tag">Question</span> ` : ""}${esc(m ? (m.from === "me" ? "You: " : m.role === "member" ? who(c, m.from) + ": " : "") + m.text : "")}</small><small class="ch-kind">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${c.count ?? c.members.length} going${isClosed(c) ? " · Closed" : ""}${isMuted(c.id) ? " · Muted" : ""}</small></span><span class="ch-end"><small>${m ? ago(m.at) : ""}</small>${n ? `<i class="bl-dot ${isMuted(c.id) ? "muted" : ""}">${n}</i>` : ""}</span></a>`; }).join("")}</div>`
+      : `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket for an event, or get accepted into a sponty plan, and its group chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`}</div></div>`;
     app.querySelectorAll("[data-people]").forEach((b) => b.addEventListener("click", () => k.openPeople()));
   }
 
@@ -54,21 +62,21 @@ export function initChats(k) {
       <p class="ch-qk">${closed ? "Question · closed" : "Question · optional"}</p><p class="ch-qt" id="qt-${esc(q.id)}">${esc(q.text)}</p>
       <div class="ch-opts">${t.map((o) => `<button type="button" class="ch-opt ${mine?.option === o.id ? "on" : ""}" data-opt="${esc(o.id)}" aria-pressed="${mine?.option === o.id}" ${closed ? "disabled" : ""}><span class="ch-fill" style="width:${show ? Math.round((o.n / total) * 100) : 0}%"></span><span class="ch-ol">${mine?.option === o.id ? "✓ " : ""}${esc(o.label)}</span>${show ? `<b aria-label="${o.n} chose this">${o.n}</b>` : ""}</button>`).join("")}</div>
       ${q.allowNote && mine && !closed ? `<form class="ch-qnote"><input name="n" value="${esc(mine.note || "")}" maxlength="140" placeholder="Add a note (optional)" aria-label="Add a short note" /><button type="submit" class="btn small ghost">Save</button></form>` : ""}
-      <p class="ch-qf">${closed ? "Closed. Thanks for answering." : "Tap an option to answer. You can change it until it closes."}${show ? ` ${Object.keys(q.answers).length} answered.` : ""}${q.allowNote && !closed ? " A short note is welcome." : ""}</p></div></article>`; };
+      <p class="ch-qf">${closed ? "Closed. Thanks for answering" : mine ? "You can change your answer until it closes" : "Tap an option to answer"}${show ? ` · ${Object.keys(q.answers).length} answered` : ""}</p></div></article>`; };
 
   /* ---------- One group chat ---------- */
   let demoN = 0, demoQ = 0;
   function renderChat(id) {
-    const c = isHostChat(id) ? null : chatById(id); // a host's own chat opens in the dashboard, never here
-    if (!c) { document.title = "Messages — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/messages">← Messages</a><section class="sp-card msg-empty"><h2>We couldn't find that chat</h2><p class="sp-sub">It opens when you get a ticket or are accepted into a plan.</p><a class="btn" href="#/messages">Back to messages</a></section>`; return; }
+    const c = chatById(id), mine = isMine(c) ? c : null; // a host's chat opens here only once you have joined it as a member
+    if (!mine) { document.title = "Messages — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/messages">← Messages</a><section class="sp-card msg-empty"><h2>We couldn't find that chat</h2><p class="sp-sub">It opens when you get a ticket or are accepted into a plan.</p><a class="btn" href="#/messages">Back to messages</a></section>`; return; }
     document.title = `${c.title} — PeanutButterJelly.fun`;
     const lastSeen = seenAt(id); // what you had read before opening, so the "New" line can show
     window.__chatId = id; window.__chatPaint = null; // first let go of the last chat's painter, so marking this one read can't repaint (or mark read) the old one
     markRead(id);
     app.innerHTML = `<div class="ch-col"><a class="back" href="#/messages">← Messages</a>
-      <header class="ch-head">${tile(c)}<div><h1 class="cut">${esc(c.title)}</h1><p class="sp-sub">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${esc(c.area)} · ${asker(c) === "host" ? "Host" : "Planner"}: ${esc(c.host.name)}</p></div><button type="button" class="sp-ico ch-more" data-more aria-label="Chat options" aria-haspopup="dialog">${ic("dots", "1.3em")}</button></header>
+      <header class="ch-head">${tile(c)}<div><h1 class="cut">${esc(c.title)}</h1><p class="sp-sub">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${c.area ? esc(c.area) + " · " : ""}${asker(c) === "host" ? "Host" : "Planner"}: ${esc(c.host.name)}</p></div><button type="button" class="sp-ico ch-more" data-more aria-label="Chat options" aria-haspopup="dialog">${ic("dots", "1.3em")}</button></header>
       <p class="ch-off" id="ch-off" role="status" hidden>You're offline. You can read the chat, but you can't send until you're back online.</p>
-      <div class="ch-people" aria-label="${c.members.length} people going">${c.members.slice(0, 5).map((m) => `<span class="ch-pav" title="${esc(m.name)}">${bread({ name: m.name })}</span>`).join("")}<span class="ch-going">${c.members.length} going</span></div>
+      <button type="button" class="ch-people" data-going aria-label="${c.count ?? c.members.length} people going. See who is going" aria-haspopup="dialog">${c.members.slice(0, 5).map((m) => `<span class="ch-pav" title="${esc(m.name)}">${bread({ name: m.name })}</span>`).join("")}<span class="ch-going">${c.count ?? c.members.length} going</span><span class="ch-see">See who</span></button>
       <p class="ch-ro">${ic("chat", "1.2em")}<span>${isClosed(c) ? `This chat closed on ${closesAt(c).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} (${CHAT_LIFE_DAYS} days after the event). You can still read it.` : `Only ${esc(c.host.name)} posts here. Updates arrive the moment they are sent.${closesAt(c) ? ` It closes on ${closesAt(c).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}.` : ""}`}</span></p>
       <div class="ch-msgs" id="ch-msgs" role="log" aria-live="polite" aria-label="Group chat messages"></div>
       <div id="ch-compose"></div></div>`;
@@ -79,7 +87,7 @@ export function initChats(k) {
       let html = "", day = "", prev = null, shownNew = false;
       if (!cur.messages.length) html = `<p class="ch-empty">No updates yet. ${esc(cur.host.name)} will post here, and you'll see it the moment they do.</p>`;
       const pin = cur.pinned && cur.messages.find((x) => x.id === cur.pinned && !x.retracted);
-      if (pin) html = `<aside class="ch-pin" aria-label="Pinned update"><span class="ch-tag">Pinned</span><p>${esc(pin.text)}</p></aside>` + html;
+      if (pin) html = `<aside class="ch-pin" aria-label="Pinned update"><span class="ch-pinic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg></span><div class="ch-pinbody"><span class="ch-pinlab">Pinned by ${esc(cur.host.name)}</span><p>${esc(pin.text)}</p></div></aside>` + html;
       cur.messages.forEach((m) => {
         if (m.retracted) { html += `<p class="ch-sys">${esc(cur.host.name)} withdrew an update.</p>`; prev = null; return; }
         const d = dayLabel(m.at); if (d !== day) { html += `<p class="ch-day"><span>${d}</span></p>`; day = d; prev = null; }
@@ -99,6 +107,7 @@ export function initChats(k) {
     const compose = app.querySelector("#ch-compose");
     const paintCompose = () => {
       const cur = chatById(id); if (!cur) return;
+      if (cur.server) { compose.innerHTML = cur.cancelled ? `<p class="ch-lock">${ic("chat", "1.2em")}<span>This event was cancelled by the host.</span></p>` : ""; return; } // doubts and quick questions have no server storage yet, so real chats don't offer them
       const inp = compose.querySelector("input"), typing = inp?.value || "", focus = document.activeElement === inp, left = doubtsLeft(cur), mine = myDoubts(cur), who2 = esc(cur.host.name);
       if (isClosed(cur)) { compose.innerHTML = `<p class="ch-lock">${ic("chat", "1.2em")}<span>This chat is closed, so questions and doubts are off. Thanks for coming.</span></p>`; return; }
       compose.innerHTML = `<section class="ch-doubt" aria-labelledby="ch-dh"><h2 id="ch-dh">Last-minute doubt?</h2><p>Ask ${who2} privately. Only they see it. If it helps everyone, they'll post an update here.</p>
@@ -115,6 +124,7 @@ export function initChats(k) {
     window.addEventListener("online", offline); window.addEventListener("offline", offline);
     app.querySelector("#ch-off").hidden = navigator.onLine;
     app.querySelector("[data-more]").addEventListener("click", () => openOptions(id));
+    app.querySelector("[data-going]").addEventListener("click", () => openGoing(id));
     paint(); paintCompose();
     box.addEventListener("click", (e) => { const b = e.target.closest("[data-opt]"); if (!b) return; const card = b.closest("[data-q]"); const f = card.querySelector(".ch-qnote input"); if (answerQuestion(id, card.dataset.q, b.dataset.opt, f?.value || "")) toast(`Thanks, the ${asker(chatById(id))} sees your answer`); });
     box.addEventListener("submit", (e) => { const f = e.target.closest(".ch-qnote"); if (!f) return; e.preventDefault(); const card = f.closest("[data-q]"), cur = chatById(id), q = questionById(cur, card.dataset.q); if (q?.answers.me && answerQuestion(id, q.id, q.answers.me.option, f.n.value)) toast("Note saved"); });
@@ -126,9 +136,10 @@ export function initChats(k) {
   /* ---------- Chat options: mute, report ---------- */
   function sheet(html, onWire) {
     const back = document.createElement("div"); back.className = "wd-back";
-    back.innerHTML = `<div class="wd-card" role="dialog" aria-modal="true">${html}</div>`;
+    back.innerHTML = `<div class="wd-card ch-sheet" role="dialog" aria-modal="true">${html}</div>`;
     document.body.append(back);
-    const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 200); };
+    const letters = k.cut(back); // the title is cut like the site's headlines
+    const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); };
     const onKey = (e) => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
     back.addEventListener("click", (e) => { if (e.target === back || e.target.closest("[data-cancel]")) close(); });
@@ -136,17 +147,34 @@ export function initChats(k) {
   }
   function openOptions(id) {
     const c = chatById(id); if (!c) return;
-    sheet(`<h2>Chat options</h2><p class="sp-sub">${esc(c.title)}</p>
+    sheet(`<h2 class="cut">Chat options</h2><p class="sp-sub">${esc(c.title)}</p>
       <div class="ch-opts-list"><button type="button" class="btn small ghost" data-mute>${isMuted(id) ? "Unmute this chat" : "Mute this chat"}</button><p class="gt-note">Muted chats stop showing badges and "Updates for you" cards. You can still open them.</p>
-      <button type="button" class="btn small ghost" data-report>Report this chat</button></div>
+      <button type="button" class="btn small ghost" data-report>Report this chat</button>
+      <button type="button" class="btn small ghost ch-leave" data-leave>Leave this chat</button></div>
       <div class="wd-btns"><button type="button" class="btn small" data-cancel>Done</button></div>`, (back, close) => {
       back.querySelector("[data-mute]").addEventListener("click", () => { toast(toggleMute(id) ? "Chat muted" : "Chat unmuted"); close(); });
       back.querySelector("[data-report]").addEventListener("click", () => { close(); setTimeout(() => openReport(id), 220); });
+      back.querySelector("[data-leave]").addEventListener("click", () => { close(); setTimeout(() => openLeave(id), 220); });
+    });
+  }
+  function openGoing(id) {
+    const c = chatById(id); if (!c) return;
+    sheet(`<h2 class="cut">Who's going</h2><p class="sp-sub">${esc(c.title)} · ${c.count ?? c.members.length} ${(c.count ?? c.members.length) === 1 ? "person" : "people"}</p>
+      <ul class="ch-whos">${c.members.map((m) => `<li><span class="ch-pav">${bread({ name: m.name })}</span><b>${esc(m.handle === "me" ? "You" : m.name)}</b>${m.handle === "me" ? "" : `<small>${esc(m.handle)}</small>`}</li>`).join("")}${c.count > c.members.length ? `<li><b>+ ${c.count - c.members.length} more</b></li>` : ""}</ul>
+      <p class="gt-note">Only the ${asker(c)} writes in this chat. Everyone going can read it.</p>
+      <div class="wd-btns"><button type="button" class="btn small" data-cancel>Done</button></div>`, () => {});
+  }
+  function openLeave(id) {
+    const c = chatById(id); if (!c) return;
+    sheet(`<h2 class="cut">Leave this chat?</h2><p class="sp-sub">${esc(c.title)}</p>
+      <p class="gt-note">${c.kind === "plan" ? "You'll also give up your spot in the plan." : "You'll stop getting updates here."} You can join again later.</p>
+      <div class="wd-btns"><button type="button" class="btn small ghost" data-cancel>Stay</button><button type="button" class="btn small" data-yes>Leave</button></div>`, (back, close) => {
+      back.querySelector("[data-yes]").addEventListener("click", () => { leaveChat(id); close(); toast("You left the chat"); location.hash = "#/messages"; });
     });
   }
   function openReport(id) {
     const c = chatById(id); if (!c) return;
-    sheet(`<form id="ch-rep"><h2>Report this chat</h2><p class="sp-sub">Tell PB&amp;J what's wrong. The ${asker(c)} won't be told who reported.</p>
+    sheet(`<form id="ch-rep"><h2 class="cut">Report this chat</h2><p class="sp-sub">Tell PB&amp;J what's wrong. The ${asker(c)} won't be told who reported.</p>
       <fieldset class="ch-reasons"><legend class="sr">Reason</legend>${REPORT_REASONS.map((r, i) => `<label class="ch-reason"><input type="radio" name="r" value="${esc(r)}" ${i === 0 ? "checked" : ""} /> ${esc(r)}</label>`).join("")}</fieldset>
       <textarea name="n" maxlength="300" placeholder="Anything else we should know? (optional)" aria-label="More details"></textarea>
       <div class="wd-btns"><button type="button" class="btn small ghost" data-cancel>Cancel</button><button type="submit" class="btn small">Send report</button></div></form>`, (back, close) => {

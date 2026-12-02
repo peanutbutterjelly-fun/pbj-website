@@ -20,11 +20,11 @@ import { EVENTS } from "./eventsData.js";
 import { PEOPLE, POSTS, personBy, hostOfEvent } from "./people.js";
 import { PREFIX, read, write } from "./spontysStore.js";
 
-export const DEMO_AUTO_ACCEPT = true; // stand-in for the planner pressing Accept: the request is accepted a few seconds later. Turn off when planners have a real Accept button.
+export const DEMO_AUTO_ACCEPT = false; // stand-in for the planner pressing Accept: the request is accepted a few seconds later. Turn off when planners have a real Accept button.
 const ACCEPT_AFTER_MS = 6000;
 // Stand-in until accounts exist: anyone can open the host and planner screen of any chat in this browser, clearly marked as a demo.
 // With this off, only the chat's own host or planner (matched by handle) sees it. The server must check this too once chats are real.
-export const DEMO_HOST_VIEW = true;
+export const DEMO_HOST_VIEW = false;
 
 // All kept under the shared Spontys prefix, so "Delete account" and signing out clear chats too
 const CHATS = PREFIX + "chats", PLANS = PREFIX + "plans", READ = PREFIX + "chats-read", OUTBOX = PREFIX + "outbox", CONTACT = PREFIX + "buyer-contact";
@@ -57,10 +57,11 @@ export const chatList = () => Object.values(store()).sort((a, b) => (b.messages.
 /** Can this person run the chat (send updates, read doubts)? The chat's host or planner, or anyone while DEMO_HOST_VIEW is on. */
 export const canRun = (c, myHandle = "") => Boolean(c) && (DEMO_HOST_VIEW || (Boolean(myHandle) && c.host?.handle === "@" + String(myHandle).replace(/^@/, "")));
 export const chatById = (id) => store()[id] || null;
-/** A host's own dashboard chat (h:…). It belongs to the host side only: members never see it in Messages, badges or "Updates for you". */
+/** A host's dashboard chat (h:…). It shows on the member side only for a member who has joined it (see isMine). */
 export const isHostChat = (c) => String(typeof c === "string" ? c : c?.id || "").startsWith("h:");
 /** The chats this person is in as a member: event tickets and accepted plans. */
-export const memberChats = () => chatList().filter((c) => !isHostChat(c));
+export const isMine = (c) => Boolean(c) && (!isHostChat(c) || c.members.some((m) => m.handle === "me")); // a host's chat is yours as a member only once you have joined it
+export const memberChats = () => chatList().filter(isMine);
 export const chatIdForEvent = (title) => "e:" + slug(title);
 export const chatIdForPlan = (postId) => "p:" + postId;
 export const hasTicket = (title) => Boolean(store()[chatIdForEvent(title)]);
@@ -76,13 +77,30 @@ export const isClosed = (c) => { const d = closesAt(c); return !!d && d < new Da
 const MUTED = "pbj-chats-muted", REPORTS = "pbj-reports";
 export const isMuted = (id) => Boolean(read(MUTED, {})[id]);
 export function toggleMute(id) { const m = read(MUTED, {}); if (m[id]) delete m[id]; else m[id] = 1; write(MUTED, m); ping(); return Boolean(m[id]); }
-/** Report a chat to the PB&J team. For now it is only kept in this browser; the server will hold the real list for the admin screen. */
-export function reportChat(id, reason, note = "") { const r = read(REPORTS, []); r.push({ id: mid(), at: Date.now(), chat: id, reason, note: String(note).trim().slice(0, 300) }); write(REPORTS, r.slice(-100)); return true; }
+/** Report a chat to the PB&J team. A real chat goes to the server (the back office list); a sample one is only kept in this browser. */
+export function reportChat(id, reason, note = "") { if (isServerChat(id)) { const c = chatById(id); hooks.onReport?.(c, reason, note); return true; } const r = read(REPORTS, []); r.push({ id: mid(), at: Date.now(), chat: id, reason, note: String(note).trim().slice(0, 300) }); write(REPORTS, r.slice(-100)); return true; }
 export const REPORT_REASONS = ["Spam or a scam", "Unsafe or threatening", "Rude or hateful", "Fake event or host", "Something else"];
 export const unreadIn = (c) => c.messages.filter((m) => m.from !== "me" && m.role !== "system" && m.at > (seen()[c.id] || 0)).length;
-export const unreadCount = () => memberChats().reduce((n, c) => n + (isMuted(c.id) ? 0 : unreadIn(c)), 0);
+export const unreadCount = () => memberChats().reduce((n, c) => n + (isMuted(c.id) ? 0 : unreadIn(c)), 0) + notif.unread;
+/* What the app tells the person (new requests for a planner, "you're in" for a member): kept in memory, read from the server by chatSync.js */
+let notif = { items: [], unread: 0 };
+export const notifications = () => notif;
+export function setNotifications(n) { const next = { items: n?.items || [], unread: Number(n?.unread) || 0 }; if (JSON.stringify(next) !== JSON.stringify(notif)) { notif = next; ping(); } }
 export const seenAt = (id) => seen()[id] || 0;
-export const markRead = (id) => { const s = seen(); s[id] = Date.now(); write(READ, s); ping(); };
+export const markRead = (id) => { const s = seen(); s[id] = Date.now(); write(READ, s); ping(); if (isServerChat(id)) hooks.onRead?.(id); };
+
+/* ---------- Chats that live on the server (real tickets) ---------- */
+// chatSync.js fills these in: it reads the person's chats from the server and puts them here as "s:<server id>", so every screen
+// draws them like any other chat. Quick questions and private doubts have no server storage yet, so server chats never show them.
+export const hooks = { onRead: null, onLeave: null, onCheckIn: null, onReport: null };
+export const isServerChat = (c) => String(typeof c === "string" ? c : c?.id || "").startsWith("s:");
+/** Replaces every server chat kept here with `list` (already in this file's chat shape). An empty list clears them (signed out). */
+export function mergeServerChats(list) {
+  const s = read(CHATS, {}), next = {};
+  for (const [id, c] of Object.entries(s || {})) if (!id.startsWith("s:")) next[id] = c;
+  for (const c of list) next[c.id] = c;
+  if (JSON.stringify(next) !== JSON.stringify(s)) save(next);
+}
 /** Unread official updates from hosts, newest first (for the For you page). */
 export const unreadUpdates = (n = 2) => memberChats().filter((c) => !isMuted(c.id)).flatMap((c) => c.messages.filter((m) => (m.role === "update" || m.role === "question") && m.at > (seen()[c.id] || 0)).map((m) => ({ chat: c, msg: m }))).sort((a, b) => b.msg.at - a.msg.at).slice(0, n);
 
@@ -164,7 +182,7 @@ export const outbox = () => read(OUTBOX, []);
 
 
 /* ---------- Quick questions (hosts and sponty planners) ---------- */
-export const DEMO_SEED_ANSWERS = true; // stand-in: a few of the others going answer right away so the counts have something to show
+export const DEMO_SEED_ANSWERS = false; // stand-in: a few of the others going answer right away so the counts have something to show
 export const openQuestion = (c) => (c?.questions || []).find((q) => q.status === "open") || null;
 export const questionById = (c, qid) => (c?.questions || []).find((q) => q.id === qid) || null;
 /** The host or planner asks the group a question: 2 to 4 options, and optionally a short note. Refused while another question is open. */
@@ -211,7 +229,7 @@ export const pendingDoubts = (c) => (c?.doubts || []).filter((d) => d.status ===
 /** A member sends one short doubt. Only the host or planner sees it. Refused when empty, too long, or the 3 are used up. */
 export function sendDoubt(chatId, text) {
   const s = store(), c = s[chatId], t = String(text || "").trim();
-  if (!c || isHostChat(c) || !t || t.length > DOUBT_MAX || doubtsLeft(c) === 0 || isClosed(c)) return null; // members only (never the host's own chat)
+  if (!c || !isMine(c) || !t || t.length > DOUBT_MAX || doubtsLeft(c) === 0 || isClosed(c)) return null; // members only (never the host's own chat)
   const d = { id: "d" + mid(), from: "me", text: t, at: Date.now(), status: "sent" };
   (c.doubts ||= []).push(d); save(s); return d;
 }
@@ -248,34 +266,55 @@ export function onChats(fn) {
 /* ---------- Host side: the chat of an event listed in the dashboard ---------- */
 export const chatIdForHostEvent = (eventId) => "h:" + eventId;
 /** Makes sure the event a host listed has its group chat (once), and keeps its title, place and date up to date. */
-export function ensureHostChat(eventId, { title, area = "", when = "", endsOn = "" }) {
-  const id = chatIdForHostEvent(eventId), s = store(), c = s[id];
-  if (!c) { s[id] = { id, kind: "event", ref: title, title, area, when, endsOn, host: { handle: "@host", name: "You" }, members: [], audience: [], questions: [], doubts: [], messages: [] }; save(s); }
-  else if (c.title !== title || c.area !== area || c.when !== when || c.endsOn !== endsOn) { Object.assign(c, { title, ref: title, area, when, endsOn }); save(s); }
+export function ensureHostChat(eventId, { title, area = "", when = "", endsOn = "", hostName = "" }) {
+  const id = chatIdForHostEvent(eventId), s = store(), c = s[id], name = hostName || "The host";
+  if (!c) { s[id] = { id, kind: "event", ref: title, title, area, when, endsOn, host: { handle: "@host", name }, members: [], audience: [], questions: [], doubts: [], messages: [] }; save(s); }
+  else if (c.title !== title || c.area !== area || c.when !== when || c.endsOn !== endsOn || (hostName && c.host?.name !== hostName)) { Object.assign(c, { title, ref: title, area, when, endsOn }); if (hostName) c.host = { ...(c.host || { handle: "@host" }), name: hostName }; save(s); }
   return id;
 }
 /** Demo only: fills a host's chat with made-up people who have tickets (some in the app, some as guests by email or text). */
 export function addSampleGuests(chatId, appOnly = false) {
-  const s = store(), c = s[chatId]; if (!c || c.members.length) return false;
-  c.members = going(chatId, 5); c.audience = appOnly ? [{ type: "member" }] : [{ type: "member" }, { type: "guest", email: "guest1@example.com", phone: "" }, { type: "guest", email: "guest2@example.com", phone: "+91 90000 00002" }, { type: "guest", email: "", phone: "+91 90000 00003" }];
+  const s = store(), c = s[chatId]; if (!c || c.members.some((m) => m.handle !== "me")) return false;
+  c.members = [...c.members.filter((m) => m.handle === "me"), ...going(chatId, 5)]; c.audience = appOnly ? [{ type: "member" }] : [{ type: "member" }, { type: "guest", email: "guest1@example.com", phone: "" }, { type: "guest", email: "guest2@example.com", phone: "+91 90000 00002" }, { type: "guest", email: "", phone: "+91 90000 00003" }];
   save(s); return true;
+}
+
+/** Demo only: the person using this browser joins a host's event chat as a member, so the host side and the member side can be tried in one browser. */
+export function joinHostChat(chatId) {
+  const s = store(), c = s[chatId]; if (!c || !isHostChat(c)) return false;
+  if (!c.members.some((m) => m.handle === "me")) { c.members.unshift({ handle: "me", name: "You (member)" }); if (!c.audience.some((a) => a.type === "member")) c.audience.push({ type: "member" }); save(s); add(chatId, { from: "system", role: "system", text: "A member joined from the Spontys app." }); }
+  return true;
+}
+/** A member leaves a chat: a host's chat just loses this member; a ticket or plan chat goes from Messages (and a plan becomes un-requested). */
+export function leaveChat(chatId) {
+  const s = store(), c = s[chatId]; if (!c) return false;
+  if (isServerChat(c)) { hooks.onLeave?.(c); delete s[chatId]; save(s); return true; } // gives the ticket back on the server too
+  if (isHostChat(c)) { c.members = c.members.filter((m) => m.handle !== "me"); save(s); add(chatId, { from: "system", role: "system", text: "A member left the chat." }); return true; }
+  delete s[chatId]; save(s);
+  if (c.kind === "plan") { const st = planStates(); delete st[c.ref]; write(PLANS, st); ping(); }
+  return true;
 }
 
 /* ---------- Host tools: guests, door check-in, updates (pin, edit, withdraw), automatic messages ---------- */
 const codeOf = (seed) => { let h = 7; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return "PBJ-" + h.toString(36).toUpperCase().padStart(6, "0").slice(-6); };
 /** Everyone with a ticket for a chat as one list: people in the app, and guests who gave an email or number. Each has a ticket code for the door. */
 export const attendees = (c) => !c ? [] : [
-  ...c.members.filter((m) => m.handle !== "me").map((m) => ({ key: m.handle, name: m.name, via: "In the app", contact: m.handle })),
+  ...c.members.map((m) => ({ key: m.handle, name: m.name, via: "In the app", contact: m.handle === "me" ? "Demo member" : m.handle, ...(m.ticketId ? { ticketId: m.ticketId, code: m.code, checkedIn: m.checkedIn || 0 } : {}) })),
   ...c.audience.filter((a) => a.type === "guest").map((g) => ({ key: "g:" + (g.email || g.phone), name: g.email || g.phone, via: "Guest login", contact: [g.email, g.phone].filter(Boolean).join(" · ") })),
-].map((a) => ({ ...a, code: codeOf(c.id + a.key), checkedIn: c.checkins?.[a.key] || 0 }));
+].map((a) => ({ ...a, code: a.code || codeOf(c.id + a.key), checkedIn: a.checkedIn ?? (c.checkins?.[a.key] || 0) }));
 /** Check someone in (or undo). Returns the attendee, or null if the chat or person isn't found. */
 export function checkIn(chatId, key, on = true) {
   const s = store(), c = s[chatId], a = attendees(c).find((x) => x.key === key); if (!a) return null;
+  if (a.ticketId) { // a real ticket: ticked here at once, and sent to the server (the door list is then read back)
+    const m = c.members.find((x) => x.handle === key); if (m) m.checkedIn = on ? Date.now() : 0; save(s);
+    hooks.onCheckIn?.(c, a, on); return { ...a, checkedIn: on ? Date.now() : 0 };
+  }
   c.checkins ||= {}; if (on) c.checkins[key] = Date.now(); else delete c.checkins[key]; save(s); return { ...a, checkedIn: on ? c.checkins[key] : 0 };
 }
 /** Door check-in by typing or scanning the code on the ticket. Returns { status: "ok" | "again" | "unknown", person }. */
 export function checkInByCode(chatId, code) {
-  const c = chatById(chatId), a = attendees(c).find((x) => x.code === String(code).trim().toUpperCase().replace(/^PBJ-?/, "PBJ-"));
+  const plain = (v) => String(v).toUpperCase().replace(/[\s-]/g, "");
+  const c = chatById(chatId), a = attendees(c).find((x) => plain(x.code) === plain(code));
   if (!a) return { status: "unknown" };
   if (a.checkedIn) return { status: "again", person: a };
   return { status: "ok", person: checkIn(chatId, a.key, true) };
@@ -304,25 +343,55 @@ export const planRequests = (eventId) => reqStore()[eventId]?.list || [];
 export const planAuto = (eventId) => Boolean(reqStore()[eventId]?.auto);
 export function setPlanAuto(eventId, on) { const r = reqStore(); (r[eventId] ||= { list: [] }).auto = Boolean(on); write(REQS, r); ping(); }
 export const spotsLeft = (eventId, capacity) => Math.max(0, capacity - planRequests(eventId).filter((q) => q.status === "accepted").length);
+/** Puts the people going (from the server's guest list) into the host's chat, so the guest list and door check-in draw real tickets with real codes. */
+export function mergeServerGuests(chatId, guests) {
+  const s = store(), c = s[chatId]; if (!c) return;
+  const members = (guests || []).filter((g) => g.status === "going").map((g) => ({
+    handle: g.handle ? "@" + g.handle : "t:" + g.ticket_id, name: g.full_name || g.handle || "Someone", ticketId: String(g.ticket_id), code: g.code, checkedIn: ms(g.checked_in_at),
+  }));
+  if (JSON.stringify(c.members) === JSON.stringify(members) && c.serverGuests) return;
+  c.members = members; c.serverGuests = true; save(s);
+}
+/** Puts the guest list the server sent (GET /api/events/<id>/guests) in place of the requests kept here, so the planner's screen draws it as before.
+ *  Ticket status: requested -> pending, going -> accepted, declined -> declined. Each request is identified by its ticket id. */
+export function mergeServerRequests(eventId, guests, auto = false) {
+  const r = reqStore(), b = (r[eventId] ||= { list: [] });
+  const list = (guests || []).map((g) => ({
+    id: String(g.ticket_id), handle: g.handle ? "@" + g.handle : "", name: g.full_name || g.handle || "Someone", note: g.note || "", at: ms(g.created_at),
+    status: g.status === "going" ? "accepted" : g.status === "requested" ? "pending" : g.status === "waitlist" ? "waiting" : "declined", verified: true, server: true,
+  }));
+  if (JSON.stringify(b.list) === JSON.stringify(list) && b.server && b.auto === Boolean(auto)) return;
+  b.list = list; b.server = true; b.auto = Boolean(auto); write(REQS, r); ping();
+}
+export const requestsFromServer = (eventId) => Boolean(reqStore()[eventId]?.server);
 /** A request arrives (the server will call this; the demo button uses it). With auto-approval on, the person is accepted straight away while spots last. */
 export function receiveRequest(eventId, person, capacity) {
   const r = reqStore(), b = (r[eventId] ||= { list: [] }); if (b.list.some((q) => q.handle === person.handle)) return null;
-  const q = { id: "r" + mid(), handle: person.handle, name: person.name, at: Date.now(), status: "pending", verified: true }; b.list.push(q); write(REQS, r);
-  if (b.auto && spotsLeft(eventId, capacity) > 0) decideRequest(eventId, q.id, true, capacity); else ping();
+  const full = spotsLeft(eventId, capacity) === 0; // a full plan puts new people on the waiting list, in order
+  const q = { id: "r" + mid(), handle: person.handle, name: person.name, at: Date.now(), status: full ? "waiting" : "pending", verified: true }; b.list.push(q); write(REQS, r);
+  if (b.auto && !full) decideRequest(eventId, q.id, true, capacity); else ping();
   return q;
 }
 /** The planner accepts or declines. Accepting needs a free spot and puts the person into the plan's chat. */
 export function decideRequest(eventId, reqId, accept, capacity) {
-  const r = reqStore(), q = r[eventId]?.list.find((x) => x.id === reqId); if (!q || q.status !== "pending") return false;
+  const r = reqStore(), q = r[eventId]?.list.find((x) => x.id === reqId); if (!q || (q.status !== "pending" && q.status !== "waiting")) return false;
   if (accept && spotsLeft(eventId, capacity) === 0) return false;
   q.status = accept ? "accepted" : "declined"; q.decidedAt = Date.now(); write(REQS, r);
+  if (accept && spotsLeft(eventId, capacity) === 0) { const r2 = reqStore(); r2[eventId].list.forEach((x) => { if (x.status === "pending") x.status = "waiting"; }); write(REQS, r2); } // the last spot is gone: everyone still asking joins the waiting list
   if (accept) { const id = chatIdForHostEvent(eventId), s = store(), c = s[id]; if (c && !c.members.some((m) => m.handle === q.handle)) { c.members.push({ handle: q.handle, name: q.name }); if (!c.audience.some((a) => a.type === "member")) c.audience.push({ type: "member" }); save(s); add(id, { from: "system", role: "system", text: `${q.name} joined the plan.` }); } }
   ping(); return true;
 }
 /** The planner removes someone who was accepted (frees the spot). */
-export function removeFromPlan(eventId, reqId) {
+export function removeFromPlan(eventId, reqId, capacity) {
   const r = reqStore(), q = r[eventId]?.list.find((x) => x.id === reqId); if (!q || q.status !== "accepted") return false;
   q.status = "removed"; write(REQS, r);
   const id = chatIdForHostEvent(eventId), s = store(), c = s[id]; if (c) { c.members = c.members.filter((m) => m.handle !== q.handle); save(s); }
+  if (capacity) promoteWaiting(eventId, capacity);
   ping(); return true;
+}
+/** A spot opened: the first people on the waiting list move up. With auto-approval they join; otherwise they go back to "waiting for your decision". */
+export function promoteWaiting(eventId, capacity) {
+  const waiting = () => planRequests(eventId).filter((q) => q.status === "waiting");
+  if (planAuto(eventId)) { while (spotsLeft(eventId, capacity) > 0 && waiting().length) decideRequest(eventId, waiting()[0].id, true, capacity); return; }
+  const r = reqStore(), open = spotsLeft(eventId, capacity); waiting().slice(0, open).forEach((w) => { r[eventId].list.find((x) => x.id === w.id).status = "pending"; }); write(REQS, r);
 }

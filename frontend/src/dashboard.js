@@ -3,6 +3,7 @@ import { restoreDrafts, backupDrafts } from "./devBackup.js";
 import { renderHostChat, renderCheckIn, syncEventChat } from "./hostChat.js";
 import { welcomeGate, profileForm } from "./welcome.js";
 import { signOut } from "./auth.js";
+import { needVerified, isVerified } from "./verify.js";
 import { shrinkImage, uploadImage, blobToDataUrl, imageMessage, photoLinks, removeImages } from "./images.js";
 import { loadMyEvents, saveEvents, deleteEvents, liftInlineImages, eventPath } from "./eventsStore.js";
 
@@ -2926,6 +2927,8 @@ function route() {
     return;
   }
   const m = location.hash.match(/^#\/create\/(\d)$/);
+  // Making an event or a Sponty plan needs a verified identity; everything else in the dashboard stays open
+  if (m && !isVerified()) { needVerified("host").then((ok) => { if (ok) route(); else location.hash = "#/"; }); return; }
   const ev = location.hash.match(/^#\/event\/([^/]+)\/(coupons|sales|chat|requests|checkin)$/);
   document.querySelector('[data-nav="list"]').classList.toggle("on", !m);
   document.querySelector('[data-nav="profile"]').classList.remove("on");

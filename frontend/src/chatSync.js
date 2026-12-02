@@ -1,0 +1,204 @@
+// Real tickets and group chats for the Spontys app: talks to the server (backend/app/api/routes/events.py, mine.py, chats.py)
+// and keeps this browser's copy of the person's chats (chats.js) in step with it.
+//   - the person's chats are read from the server when For you opens, every 30 seconds while the page is showing, and when the tab is focused again
+//   - taking a ticket, giving it back and reading a chat go to the server
+//   - a host's update (from the dashboard) is posted to the event's real chat
+// Without an account or a connection nothing here fails loudly: the screens keep what they have.
+import { apiReady, currentSession, apiCall } from "./auth.js";
+import { mergeServerChats, mergeServerRequests, mergeServerGuests, setNotifications, hooks } from "./chats.js";
+
+const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
+const at = (h) => (h ? "@" + String(h).replace(/^@/, "") : "@host");
+
+/** One chat from the server (GET /api/chats/<id>), plus its event's dates and city (from /api/me/tickets), in the shape chats.js keeps. */
+export function toLocalChat(c, ticket = {}) {
+  const hostHandle = at(c.host_handle), host = { handle: hostHandle, name: c.host_name || "The host" };
+  const end = ticket.ends_on || ticket.starts_on || "";
+  return {
+    id: "s:" + c.id, server: true, serverId: c.id, eventId: c.event_id, kind: "event",
+    ref: c.title, title: c.title, area: ticket.city || "", when: ticket.starts_on || "", endsOn: end ? String(end).slice(0, 10) : "",
+    cancelled: c.event_status === "cancelled",
+    host, members: [{ handle: "me", name: "You" }, host], count: Number(c.members) || 1, audience: [{ type: "member" }], questions: [], doubts: [],
+    messages: (c.messages || []).map((m) => ({
+      id: "s" + m.id, serverId: m.id, at: ms(m.created_at),
+      from: at(m.sender_handle), role: m.kind === "system" ? "system" : "update", text: m.body,
+    })),
+  };
+}
+
+/** GET /api/me/notifications -> what the bell and Messages draw. A planner's notes open the dashboard, a guest's open the event. */
+export function toLocalNotifications(n) {
+  return {
+    unread: Number(n?.unread) || 0,
+    items: (n?.notifications || []).map((x) => ({
+      id: x.id, kind: x.kind, title: x.body, body: x.event_title || "", read_at: x.read_at, created_at: x.created_at,
+      link: x.kind === "requested" || x.kind === "joined" ? "/dashboard.html" : x.event_id ? `#/e/db-${x.event_id}` : "#/messages",
+    })),
+  };
+}
+
+let running = false;
+/** Reads the person's chats from the server. Resolves true when it worked, false when signed out, offline or the server said no. */
+export async function syncServerChats() {
+  if (!apiReady() || running) return false;
+  running = true;
+  try {
+    const session = await currentSession();
+    if (!session) { mergeServerChats([]); setNotifications(null); return false; } // signed out: nothing of someone else's stays behind
+    const [chats, tickets] = await Promise.all([apiCall(session, "/api/me/chats"), apiCall(session, "/api/me/tickets")]);
+    const byEvent = new Map(tickets.map((t) => [t.event_id, t]));
+    // a chat you run as the host is run from the dashboard, not read here
+    const full = await Promise.all(chats.filter((c) => c.role !== "host").map((c) => apiCall(session, `/api/chats/${c.id}`).catch(() => null)));
+    mergeServerChats(full.filter(Boolean).map((c) => toLocalChat(c, byEvent.get(c.event_id))));
+    apiCall(session, "/api/me/notifications").then((n) => setNotifications(toLocalNotifications(n))).catch(() => {});
+    return true;
+  } catch { return false; } finally { running = false; }
+}
+
+/** Starts the refresh loop (once). Returns nothing; it stops itself being noisy when the page is hidden. */
+let started = false;
+export function startChatSync() {
+  if (started) return;
+  started = true;
+  syncServerChats().then((ok) => { if (ok) listenLive(); });
+  setInterval(() => { if (!document.hidden) syncServerChats(); }, 120000); // a safety net: live delivery (below) is the normal way
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) syncServerChats(); });
+}
+
+/** Live delivery: the database tells this page the moment a chat message or notification for this person is saved (Supabase Realtime;
+ *  it only sends rows this person is allowed to read), and the chats are read again. If it can't connect, the safety-net refresh above still runs. */
+let live = null;
+async function listenLive() {
+  if (live) return;
+  try {
+    const { client } = await import("./auth.js");
+    const sb = await client();
+    let wait;
+    const again = () => { clearTimeout(wait); wait = setTimeout(syncServerChats, 400); }; // several rows at once are read together
+    live = sb.channel("pbj-live")
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "messages" }, again)
+      .on("postgres_changes", { event: "INSERT", schema: "public", table: "notifications" }, again)
+      .subscribe();
+  } catch { live = null; }
+}
+/** Stops live delivery (signing out). */
+export async function stopLive() {
+  try { if (live) { const { client } = await import("./auth.js"); (await client()).removeChannel(live); } } catch { /* nothing to stop */ }
+  live = null;
+}
+
+hooks.onRead = async (id) => {
+  try { const s = await currentSession(); if (s) await apiCall(s, `/api/chats/${id.slice(2)}/read`, { method: "POST" }); } catch { /* read marks are best effort */ }
+};
+hooks.onLeave = async (c) => {
+  try { const s = await currentSession(); if (s && c.eventId) await apiCall(s, `/api/events/${encodeURIComponent(c.eventId)}/ticket`, { method: "DELETE" }); } catch { /* the next refresh brings it back if this failed */ }
+};
+
+/* ---------- Tickets ---------- */
+/** For an event page: spots left, whether asking is open, and my ticket. null when it can't be read. */
+export async function rsvpState(eventId) {
+  if (!apiReady()) return null;
+  try {
+    const s = await currentSession();
+    return await (s ? apiCall(s, `/api/events/${encodeURIComponent(eventId)}/rsvp`) : fetch(`${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}/api/events/${encodeURIComponent(eventId)}/rsvp`).then((r) => (r.ok ? r.json() : null)));
+  } catch { return null; }
+}
+/** Take a ticket (or, for a Sponty event, ask for one). Resolves { ok, status, message }. */
+export async function takeTicket(eventId) {
+  const s = await currentSession().catch(() => null);
+  if (!s) return { ok: false, signedOut: true, message: "Sign in first so your ticket and chat are saved to your account." };
+  try {
+    const r = await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/ticket`, { method: "PUT", body: {} });
+    await syncServerChats();
+    return { ok: true, status: r.status, chatId: r.chat_id ? "s:" + r.chat_id : null };
+  } catch (err) {
+    const d = typeof err.detail === "string" ? err.detail : "";
+    return { ok: false, message: d || "We couldn't get your ticket just now. Try again in a bit." };
+  }
+}
+export async function giveBackTicket(eventId) {
+  const s = await currentSession().catch(() => null);
+  if (!s) return false;
+  try { await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/ticket`, { method: "DELETE" }); await syncServerChats(); return true; } catch { return false; }
+}
+
+/* ---------- Host updates ---------- */
+/** The host posts an update to the event's real chat. Resolves { ok } or { ok: false, message }. The chat opens when the first guest gets in. */
+export async function postServerUpdate(eventId, text) {
+  const s = await currentSession().catch(() => null);
+  if (!s) return { ok: false, message: "Sign in to send updates." };
+  try {
+    const mine = await apiCall(s, "/api/me/chats");
+    const chat = mine.find((c) => c.event_id === eventId && c.role === "host");
+    if (!chat) return { ok: false, message: "Nobody has a ticket yet, so there's no chat to send to. It opens when the first guest gets in." };
+    await apiCall(s, `/api/chats/${chat.id}/updates`, { method: "POST", body: { body: text } });
+    return { ok: true };
+  } catch (err) { return { ok: false, message: typeof err.detail === "string" ? err.detail : "We couldn't send that just now. Try again in a bit." }; }
+}
+
+/* ---------- The host's guest list (a Sponty plan's requests) ---------- */
+/** Reads who asked, who is going and who was declined, and puts it where the Requests tab draws it. Resolves { spotsLeft, capacity } or null. */
+export async function loadGuests(eventId) {
+  const s = await currentSession().catch(() => null);
+  if (!s) return null;
+  try {
+    const g = await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/guests`);
+    mergeServerRequests(eventId, g.guests, g.auto_approve);
+    mergeServerGuests("h:" + eventId, g.guests);
+    return { spotsLeft: g.spots_left, capacity: g.capacity, auto: g.auto_approve };
+  } catch { return null; }
+}
+/** The host accepts, declines or removes one person (action: "accept" | "decline" | "remove"). Resolves { ok } or { ok: false, message }. */
+export async function decideGuest(eventId, ticketId, action) {
+  const s = await currentSession().catch(() => null);
+  if (!s) return { ok: false, message: "Sign in to answer requests." };
+  try {
+    await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(ticketId)}/${action}`, { method: "POST" });
+    await loadGuests(eventId);
+    return { ok: true };
+  } catch (err) {
+    await loadGuests(eventId);
+    return { ok: false, message: typeof err.detail === "string" ? err.detail : "We couldn't do that just now. Try again in a bit." };
+  }
+}
+
+/* ---------- Notifications and the planner's auto-approve switch ---------- */
+/** The person has seen their notifications. */
+let marking = false;
+export async function markNotificationsRead() {
+  if (marking) return;
+  marking = true;
+  try {
+    const s = await currentSession().catch(() => null);
+    if (s) { await apiCall(s, "/api/me/notifications/read", { method: "POST" }); await syncServerChats(); }
+  } catch { /* the badge clears next time */ } finally { marking = false; }
+}
+/** The planner switches first come, first served on or off. Resolves { ok } or { ok: false, message }. */
+export async function setAutoApprove(eventId, on) {
+  const s = await currentSession().catch(() => null);
+  if (!s) return { ok: false, message: "Sign in to change this." };
+  try { await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/auto-approve`, { method: "PUT", body: { on } }); await loadGuests(eventId); return { ok: true }; }
+  catch (err) { return { ok: false, message: typeof err.detail === "string" ? err.detail : "We couldn't change that just now. Try again in a bit." }; }
+}
+
+/* ---------- Door check-in ---------- */
+hooks.onCheckIn = async (c, a, on) => {
+  const eventId = String(c.id).slice(2);
+  try {
+    const s = await currentSession();
+    if (s) await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/guests/${encodeURIComponent(a.ticketId)}/check-in`, { method: on ? "POST" : "DELETE" });
+  } catch { /* the list is read back below, so a failure shows as the tick undoing itself */ }
+  loadGuests(eventId);
+};
+
+/* ---------- Reports ---------- */
+// A report on a real chat goes to the PB&J team's back office list (POST /api/reports). The person is told it was sent; a failure shows up as a second toast.
+hooks.onReport = async (c, reason, note) => {
+  try {
+    const s = await currentSession();
+    if (!s) throw new Error("signed-out");
+    await apiCall(s, "/api/reports", { method: "POST", body: { target_kind: "chat", target_id: c.serverId, reason: String(reason).slice(0, 80), note: String(note || "").trim().slice(0, 1000) || null } });
+  } catch (err) {
+    window.dispatchEvent(new CustomEvent("pbj-report-failed", { detail: err?.status === 429 ? "You've sent a lot of reports today. Our team will look at them; try again tomorrow." : "We couldn't send that report. Please try again in a bit." }));
+  }
+};
