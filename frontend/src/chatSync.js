@@ -17,7 +17,7 @@ export function toLocalChat(c, ticket = {}) {
   return {
     id: "s:" + c.id, server: true, serverId: c.id, eventId: c.event_id, kind: "event",
     ref: c.title, title: c.title, area: ticket.city || "", when: ticket.starts_on || "", endsOn: end ? String(end).slice(0, 10) : "",
-    cancelled: c.event_status === "cancelled",
+    cancelled: c.event_status === "cancelled", code: ticket.status === "going" ? ticket.code || "" : "",
     host, members: [{ handle: "me", name: "You" }, host], count: Number(c.members) || 1, audience: [{ type: "member" }], questions: [], doubts: [],
     messages: (c.messages || []).map((m) => ({
       id: "s" + m.id, serverId: m.id, at: ms(m.created_at),
@@ -95,12 +95,17 @@ hooks.onLeave = async (c) => {
 };
 
 /* ---------- Tickets ---------- */
+/** The code a guest shows at the door, as a card ("" when there is none). The host types it in at check-in; the space is ignored. */
+export const ticketCard = (code) => (/^[0-9A-F]{8}$/.test(code || "") ? `<section class="tk-card" aria-label="Your ticket code"><small>Your ticket code · show it at the door</small><b>${code.slice(0, 4)} ${code.slice(4)}</b></section>` : "");
 /** For an event page: spots left, whether asking is open, and my ticket. null when it can't be read. */
 export async function rsvpState(eventId) {
   if (!apiReady()) return null;
   try {
     const s = await currentSession();
-    return await (s ? apiCall(s, `/api/events/${encodeURIComponent(eventId)}/rsvp`) : fetch(`${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}/api/events/${encodeURIComponent(eventId)}/rsvp`).then((r) => (r.ok ? r.json() : null)));
+    if (!s) return await fetch(`${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}/api/events/${encodeURIComponent(eventId)}/rsvp`).then((r) => (r.ok ? r.json() : null));
+    const st = await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/rsvp`);
+    if (st.me?.ticket === "going") st.me.code = (await apiCall(s, "/api/me/tickets").catch(() => [])).find((t) => t.event_id === eventId)?.code || "";
+    return st;
   } catch { return null; }
 }
 /** Take a ticket (or, for a Sponty event, ask for one). Resolves { ok, status, message }. */

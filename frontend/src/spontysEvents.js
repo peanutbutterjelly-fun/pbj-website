@@ -5,7 +5,7 @@
 import { EVENTS } from "./eventsData.js";
 import { PAST, PEOPLE, BADGES, personBy, isPast, hostOfEvent } from "./people.js";
 import { hasTicket, chatIdForEvent } from "./chats.js";
-import { rsvpState, takeTicket, giveBackTicket } from "./chatSync.js";
+import { rsvpState, takeTicket, giveBackTicket, ticketCard } from "./chatSync.js";
 import { today } from "./assistant.js";
 import { loadMyEvents, eventsOnline } from "./eventsStore.js";
 import { PREFIX, read, write as save, evId, safeImg } from "./spontysStore.js";
@@ -114,6 +114,9 @@ export function initEvents(k) {
       const link = `<a class="btn ghost" href="${esc(e.link)}">Event page</a>`;
       const paintRsvp = (st) => {
         if (!slot.isConnected || !st || st.me?.is_host) return;
+        const acts = slot.closest(".ep-acts");
+        if (acts.nextElementSibling?.matches(".tk-card")) acts.nextElementSibling.remove();
+        if (st.me?.ticket === "going") acts.insertAdjacentHTML("afterend", ticketCard(st.me.code));
         const t = st.me?.ticket;
         if (t === "going") slot.innerHTML = `<a class="btn" href="#/chat/s:${esc(st.me.chat_id || "")}">✓ You're going · open chat</a><button type="button" class="btn ghost" data-giveback>Give back</button>`;
         else if (t === "requested") slot.innerHTML = `<button type="button" class="btn ghost" disabled>Requested · waiting for the host</button><button type="button" class="btn ghost" data-giveback>Withdraw</button>`;

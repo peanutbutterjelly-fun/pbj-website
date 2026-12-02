@@ -762,6 +762,11 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ep-hav .sp-avatar, .ep-who .sp-avatar { width: 3.4em; height: 3.6em; }
 .ep-hav .sp-avatar text, .ep-who .sp-avatar text { font-size: 42px; }
 .ep-acts { display: flex; gap: 0.8em; flex-wrap: wrap; margin: 1.4em 0; align-items: center; }
+.tk-card { display: grid; gap: 0.4em; justify-items: start; margin: 0 0 1.4em; padding: 1.1em 1.4em; border: 2px dashed var(--brown); border-radius: 18px; background: var(--bread); color: var(--brown); }
+.tk-card small { text-transform: uppercase; }
+#ep-rsvp { display: flex; flex-wrap: wrap; align-items: center; gap: 0.9em; }
+.tk-card b { font-family: var(--mono); font-weight: 700; font-size: 2.4em; line-height: 1; letter-spacing: 0.08em; user-select: all; }
+.ch-col .tk-card.tk-card.tk-card b { font-size: 2.4em !important; } /* the chat page sets one text size for everything; the door code stays big */
 .ep-mine { margin-bottom: 1em; padding: 1.4em; display: grid; gap: 0.6em; }
 .ep-mine p { margin: 0; text-transform: uppercase; }
 .ep-h { font-size: calc(var(--h) * 0.4); margin: 1.6em 0 0.6em; text-align: left; }
@@ -1243,6 +1248,12 @@ button.ch-people .ch-see { margin-left: 0.7em; opacity: 0.65; text-decoration: u
   .ch-col > .ch-ro { grid-column: 2; grid-row: 5; margin: 0 0 1em; }
   .ch-col > #ch-compose { grid-column: 2; grid-row: 6; position: sticky; top: calc(var(--hdr, 80px) + 1em); }
   .ch-col .ch-doubt { margin-top: 0; }
+  .ch-col:has(> .tk-card) { grid-template-rows: repeat(6, auto) 1fr; }
+  .ch-col:has(> .tk-card) > .ch-msgs { grid-row: 4 / span 4; }
+  .ch-col > .tk-card { grid-column: 2; grid-row: 4; margin: 0 0 1em; }
+  .ch-col:has(> .tk-card) > .ch-people { grid-row: 5; }
+  .ch-col:has(> .tk-card) > .ch-ro { grid-row: 6; }
+  .ch-col:has(> .tk-card) > #ch-compose { grid-row: 7; }
 }
 @media (max-width: 991px) { .mg-main .fd-h { margin: 1.4em 0 0.7em; } }
 
