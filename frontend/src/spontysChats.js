@@ -108,6 +108,7 @@ export function initChats(k) {
     const compose = app.querySelector("#ch-compose");
     const paintCompose = () => {
       const cur = chatById(id); if (!cur) return;
+      if (cur.cancelled || isClosed(cur)) app.querySelector(".ch-col > .tk-card")?.remove(); // cancelled or closed while the chat is open
       if (cur.server) { compose.innerHTML = cur.cancelled ? `<p class="ch-lock">${ic("chat", "1.2em")}<span>This event was cancelled by the host.</span></p>` : ""; return; } // doubts and quick questions have no server storage yet, so real chats don't offer them
       const inp = compose.querySelector("input"), typing = inp?.value || "", focus = document.activeElement === inp, left = doubtsLeft(cur), mine = myDoubts(cur), who2 = esc(cur.host.name);
       if (isClosed(cur)) { compose.innerHTML = `<p class="ch-lock">${ic("chat", "1.2em")}<span>This chat is closed, so questions and doubts are off. Thanks for coming.</span></p>`; return; }
