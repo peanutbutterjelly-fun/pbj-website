@@ -4,12 +4,14 @@
 //   - pushes your changes to the account a moment after you make them (every Spontys save announces itself in spontysStore.js).
 // Only REAL things can be kept on the account: events hosts published, and people with a profile. The made-up sample events and people
 // stay in this browser only (the server has no such rows, so it answers "not found" and they are left alone).
-import { apiReady, currentSession, apiCall } from "./auth.js";
+import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
+import { PEOPLE } from "./people.js";
 import { EVENTS } from "./eventsData.js";
 import { PREFIX, read, write } from "./spontysStore.js";
 
 const PLACES = PREFIX + "places", FOLLOW = PREFIX + "follow", ATT = PREFIX + "attended";
 const OWNER = PREFIX + "activity-owner"; // whose picks and follows this browser holds
+const SYNCED = PREFIX + "activity-synced"; // what this browser and the account agreed on last time: only these can ever be deleted from the account
 const REACTION_OF = { fav: "love", rec: "like", want: "curious" }, LIST_OF = { love: "fav", like: "rec", curious: "want" };
 const MOOD_UP = { love: "loved", like: "good", meh: "okay" }, MOOD_DOWN = { loved: "love", good: "like", okay: "meh", meh: "meh" };
 const GOING = "Going"; // the name of the account list that holds the events in your "Going" tile
@@ -52,9 +54,12 @@ const quiet = (p) => p.catch(() => {});
 /** Sends the differences from this browser to the account. */
 async function push(s, mine, srv) {
   const jobs = [], known = new Set([...realBy().values()].map((e) => e.eventId)); // only events this page knows can be taken off the account
+  // Something is taken off the account only when this browser once had it and doesn't now. A copy that was cleared (signing out,
+  // another account, wiped site data) has no such record, so it can never empty the account.
+  const was = read(SYNCED, {}), had = (k, id) => Array.isArray(was[k]) && was[k].includes(id);
   for (const [id, kind] of mine.reactions) if (srv.reactions.get(id) !== kind) jobs.push(quiet(apiCall(s, `/api/events/${encodeURIComponent(id)}/reaction`, { method: "PUT", body: { kind } })));
-  for (const id of srv.reactions.keys()) if (!mine.reactions.has(id) && known.has(id)) jobs.push(quiet(apiCall(s, `/api/events/${encodeURIComponent(id)}/reaction`, { method: "DELETE" })));
-  const addGoing = [...mine.going].filter((id) => !srv.going.has(id)), dropGoing = [...srv.going].filter((id) => !mine.going.has(id) && known.has(id));
+  for (const id of srv.reactions.keys()) if (!mine.reactions.has(id) && known.has(id) && had("reactions", id)) jobs.push(quiet(apiCall(s, `/api/events/${encodeURIComponent(id)}/reaction`, { method: "DELETE" })));
+  const addGoing = [...mine.going].filter((id) => !srv.going.has(id)), dropGoing = [...srv.going].filter((id) => !mine.going.has(id) && known.has(id) && had("going", id));
   if (addGoing.length || dropGoing.length) {
     let list = srv.goingList;
     if (!list && addGoing.length) { try { list = await apiCall(s, "/api/me/lists", { method: "POST", body: { name: GOING } }); } catch { list = null; } }
@@ -67,10 +72,22 @@ async function push(s, mine, srv) {
     const old = srv.attended.get(id);
     if (!old || old.mood !== a.mood || (old.note || null) !== a.note) jobs.push(quiet(apiCall(s, `/api/events/${encodeURIComponent(id)}/attendance`, { method: "PUT", body: { mood: a.mood, note: a.note } })));
   }
-  for (const id of srv.attended.keys()) if (!mine.attended.has(id) && known.has(id)) jobs.push(quiet(apiCall(s, `/api/events/${encodeURIComponent(id)}/attendance`, { method: "DELETE" })));
+  for (const id of srv.attended.keys()) if (!mine.attended.has(id) && known.has(id) && had("attended", id)) jobs.push(quiet(apiCall(s, `/api/events/${encodeURIComponent(id)}/attendance`, { method: "DELETE" })));
   for (const h of mine.follows) if (!srv.follows.has(h) && !notFound.has(h)) jobs.push(apiCall(s, `/api/people/${encodeURIComponent(h)}/follow`, { method: "PUT" }).catch((e) => { if (e.status === 404 || e.status === 422) notFound.add(h); }));
-  for (const h of srv.follows) if (!mine.follows.has(h)) jobs.push(quiet(apiCall(s, `/api/people/${encodeURIComponent(h)}/follow`, { method: "DELETE" })));
+  for (const h of srv.follows) if (!mine.follows.has(h) && had("follows", h)) jobs.push(quiet(apiCall(s, `/api/people/${encodeURIComponent(h)}/follow`, { method: "DELETE" })));
   await Promise.all(jobs);
+  write(SYNCED, { reactions: [...mine.reactions.keys()], going: [...mine.going], attended: [...mine.attended.keys()], follows: [...mine.follows] });
+}
+
+/** Takes the REAL picks, "I went" notes and follows out of this browser's copy (the made-up sample ones stay: they never leave it). */
+function dropUnowned() {
+  const real = realBy(), sample = new Set(PEOPLE.map((p) => p.handle.toLowerCase()));
+  applying = true;
+  try {
+    write(PLACES, read(PLACES, []).filter((p) => !(p.src && real.has(p.src))));
+    write(ATT, read(ATT, []).filter((a) => !real.has(a.ref) && !String(a.ref).startsWith("db-")));
+    write(FOLLOW, read(FOLLOW, []).filter((h) => sample.has(String(h).toLowerCase())));
+  } finally { applying = false; }
 }
 
 /** Adds what the account has (and this browser doesn't) to this browser's copy. */
@@ -110,11 +127,14 @@ export async function syncActivity({ pullFirst = false } = {}) {
     if (!s) { pulledFor = null; return false; }
     const srv = await theirs(s); if (!srv) return false;
     // picks and follows left here by a different account are dropped first, so they are never copied onto this one
+    if (savedUserId() !== s.user.id) { again = true; return false; } // the account changed while we were reading: start over
     const owner = read(OWNER, "");
-    if (owner && owner !== s.user.id) [PLACES, FOLLOW, ATT].forEach((k) => { try { localStorage.removeItem(k); } catch { /* storage blocked: nothing was kept */ } });
+    if (!owner) { dropUnowned(); try { localStorage.removeItem(SYNCED); } catch { /* storage blocked */ } } // saved before anyone was recorded as its owner: it could be anyone's, so it never goes onto this account
+    if (owner && owner !== s.user.id) [PLACES, FOLLOW, ATT, SYNCED].forEach((k) => { try { localStorage.removeItem(k); } catch { /* storage blocked: nothing was kept */ } });
     if (owner !== s.user.id) write(OWNER, s.user.id);
     // the first sync for an account always brings its copy in first, so this browser never wipes what the account already has
-    if (pullFirst || pulledFor !== s.user.id) { pull(srv); pulledFor = s.user.id; }
+    if (pullFirst || pulledFor !== s.user.id || !read(SYNCED, null)) { pull(srv); pulledFor = s.user.id; }
+    if (savedUserId() !== s.user.id) { again = true; return false; }
     await push(s, wanted(), srv);
     return true;
   } finally { busy = false; if (again) { again = false; setTimeout(() => syncActivity(), 0); } }
