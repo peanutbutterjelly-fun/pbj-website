@@ -1218,6 +1218,12 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 /* Sign in */
 .sp-acct { background: none; border: 0; border-bottom: 1px solid transparent; color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; padding: 0.6em 0; min-height: 44px; }
 .sp-acct:hover, .sp-acct:focus-visible { border-color: var(--bread); outline: none; }
+/* the sign-in card uses the page's text size throughout; buttons and box stay big enough to tap */
+.wd-back.si .gt-note, .wd-back.si .sp-sub, .wd-back.si .si-f, .wd-back.si .si-msg, .wd-back.si .g-wrap, .wd-back.si .wd-btns .btn { font-size: 0.75em; }
+.wd-back.si .si-f :is(span, input) { font-size: 1em; }
+.wd-back.si .si-f input { height: 3.8em; min-height: 44px; }
+.wd-back.si .wd-btns .btn { height: auto; min-height: 44px; padding-top: 0; padding-bottom: 0; }
+@media (pointer: coarse) { .wd-back.si .si-f input { font-size: max(16px, 1em); } } /* under 16px, iPhones zoom the whole page when you tap the box */
 .si-f { display: grid; gap: 0.5em; }
 .si-f input { height: 3.4em; border: 1px solid var(--ink); border-radius: 999px; background: var(--card); padding: 0 1.3em; text-transform: none; }
 .si-msg { margin: 0; line-height: 1.4; }
@@ -1629,3 +1635,9 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 .fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--bread); box-shadow: none; }
 /* For you: hosts' newest published events (src/realEvents.js) */
 .fd-listed-list { display: grid; gap: 0.8em; margin: 0 0 2em; }
+/* the one screen that asks someone to sign in before using something of their own */
+.sp-gate { display: grid; justify-items: center; gap: 1.4em; max-width: 36em; margin: 3em auto; text-align: center; }
+.sp-gate h1 { margin: 0; font-size: calc(var(--h) * 0.75); }
+.sp-gate p { margin: 0; text-transform: uppercase; line-height: 1.5; }
+.sp-gate .fd-link { text-decoration: underline; text-underline-offset: 4px; }
+.sp-gate .sp-gate-clear { opacity: 0.6; font-size: 0.9em; }

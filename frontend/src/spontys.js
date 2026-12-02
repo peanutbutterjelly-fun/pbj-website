@@ -426,7 +426,35 @@ new MutationObserver(() => { cutLetters.forEach((l) => l.dispose()); cutLetters 
 
 // Edit profile is redrawn with the account's newer copy too (say, a badge just approved), but never once the person has started changing it
 let editTouched = false;
-const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); if (/^#\/(profile|settings)/.test(location.hash) || (location.hash.startsWith("#/edit") && !editTouched)) route(); } });
+const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); if ((OWN.test(location.hash) && !(location.hash.startsWith("#/edit") && editTouched && !account.needsSignIn())) || document.querySelector(".sp-gate")) route(); } });
+
+/* ---------- Browse freely, sign in when it's yours ----------
+   Events, event pages, other people's profiles and search are open to everyone. Your own screens, and anything you do as
+   yourself, ask you to sign in first, and the emailed link brings you back to the same place. */
+const OWN = /^#\/(profile|edit|settings|messages|chat\/|recap)/;
+const GATE_WHY = { messages: "Your chats and updates from hosts live on your account.", recap: "Add what you hosted to your account.", profile: "Your profile is saved to your account, so it's the same on every device." };
+const MINE = [ // buttons that do something as you, and why each one asks
+  ["[data-f]", "Sign in to follow people."], ["[data-rx-open]", "Sign in to save what you love."], ["[data-in]", "Sign in to join a Sponty plan."],
+  ["[data-take], [data-ticket]", "Sign in to get your spot."], ["[data-went], [data-nogo]", "Sign in to keep what you went to."], ["#sp-plus", "Sign in to post, plan or host."],
+];
+function renderGate(h) {
+  const why = GATE_WHY[h.startsWith("#/messages") || h.startsWith("#/chat/") ? "messages" : h.startsWith("#/recap") ? "recap" : "profile"];
+  document.title = "Sign in — PeanutButterJelly.fun";
+  app.innerHTML = `<section class="sp-card sp-gate"><h1 class="cut">Sign in first</h1><p>${why}</p><button type="button" class="btn" data-gate>Sign in</button><a class="fd-link" href="#/">Keep browsing</a>${localStorage.getItem(PROFILE) ? `<button type="button" class="fd-link sp-gate-clear" data-gate-clear>Clear what's saved on this device</button>` : ""}</section>`;
+  app.querySelector("[data-gate]").addEventListener("click", () => account.openSheet()); // the screen behind already says why
+  const wipe = app.querySelector("[data-gate-clear]");
+  wipe?.addEventListener("click", () => {
+    if (!wipe.dataset.sure) { wipe.dataset.sure = "1"; wipe.textContent = "Tap again to clear it"; return; }
+    clearAll(); toast("Cleared from this device"); refreshDock(); route();
+  });
+}
+document.addEventListener("click", (e) => { // caught first, before the button's own work
+  if (!account.needsSignIn()) return;
+  const hit = MINE.find(([sel]) => e.target.closest?.(sel));
+  if (!hit) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  account.openSheet("", hit[1]);
+}, true);
 const screens = initScreens({ showPosts: () => { pview = "posts"; tile = "all"; if (location.hash === "#/" || location.hash === "" || location.hash === "#") { route(); window.scrollTo({ top: 0 }); } else location.hash = "#/"; }, account, cut: cutHeadings, app, esc, svg, toast, bread, places, writePlaces: (v) => write(PLACES, v), newId, enhanceSelects, profile, firstPage });
 
 /* ---------- Bottom bar (For you, Map, Messages, Search, Profile) and the round "+" button ---------- */
@@ -460,6 +488,7 @@ function route() {
   app.classList.toggle("pwide", h.startsWith("#/u/"));
   app.classList.toggle("msgwide", h.startsWith("#/messages")); app.classList.toggle("chwide", h.startsWith("#/chat/"));
   app.classList.toggle("feedwide", !/^#\/(profile|edit|settings|messages|chat\/|search|u\/|e\/|recap|list\/)/.test(h));
+  if (OWN.test(h) && account.needsSignIn()) { renderGate(h); refreshDock(); return; }
   if (h.startsWith("#/edit")) renderEdit();
   else if (h.startsWith("#/settings")) renderSettings();
   else if (h.startsWith("#/profile")) renderProfile();
