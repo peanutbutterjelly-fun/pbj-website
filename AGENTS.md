@@ -2,6 +2,13 @@
 
 Read by every coding agent in this repo (Claude Code loads it through `CLAUDE.md`).
 
+## Local development (use this, every time)
+
+- **All local work runs through `run_local.sh`** (on the owner's computer: `/Users/drish/Documents/pbj-local/run_local.sh`). It starts a local database and sign-in (Supabase in Docker), the server and the website. Nothing in it touches the live services.
+- Never point local development at the live Supabase or Railway, and never add `localhost` to the live server's allowed websites.
+- `./run_local.sh seed` fills it with dummy data. `./run_local.sh check` must pass before opening a PR. `./run_local.sh stop` shuts it down; `./run_local.sh reset` wipes the local database only.
+- Run it in a terminal (the app's browser preview can't open the other folder).
+
 ## Titles (commits and PRs)
 
 - **Format:** `type(scope): short summary`, lowercase, no full stop. The summary after the colon is **5 words at most**.
