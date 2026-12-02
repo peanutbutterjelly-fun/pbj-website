@@ -85,7 +85,7 @@ export const POSTS = [
 ];
 
 export const personBy = (h) => PEOPLE.find((p) => p.handle === h);
-export const isPast = (e) => e.date < today();
+export const isPast = (e) => (e.endDate || e.date) < today();
 /** Find an event by a PAST id or an Events lineup title. */
 export const byRef = (ref) => PAST.find((e) => e.id === ref) || EVENTS.find((e) => e.title === ref);
 /** Everything a person hosted, newest first (past ones and the ones coming up). */

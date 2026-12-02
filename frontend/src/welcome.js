@@ -3,13 +3,14 @@
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { authReady, client, cameFromLink, sendLink, signOut, takeNext, fetchMe, saveMe, deleteAccount, googleButtonHtml, wireGoogle } from "./auth.js";
 
-// The kinds of hosts from PLAN.md (free listings are for everyday people with a spare ticket or a group plan)
+// The same roles as the top bar's "Who are you?" menu on the website (the optional third item is the small tag shown beside a role)
 export const HOST_KINDS = [
-  ["Artist or teacher", "Workshops, gigs, classes"],
-  ["Venue or studio", "A space that hosts nights"],
-  ["Club or group", "Run clubs, book clubs, collectives"],
+  ["PBJ Exclusive Host", "Interested to be", "Interested to be"],
+  ["Host", "Workshops, gigs, classes, nights"],
+  ["Spontaneous Planner", "A spare ticket or a group plan"],
+  ["Venue", "A space that hosts nights"],
   ["Brand", "Pop-ups and sponsored nights"],
-  ["Just me", "A spare ticket or a group plan"],
+  ["Sponsor", "Back events you believe in"],
 ];
 
 // Only show a photo from a normal web address (never javascript: or anything odd saved in the profile)
@@ -41,7 +42,14 @@ export async function welcomeGate(app, after) {
     await problem(app, after, "Couldn't load your profile. Check your connection and try again.");
     return welcomeGate(app, after);
   }
-  if (!me.onboarded_at) me = { ...(await profileForm(app, after, session, me, { first: true })), justOnboarded: true };
+  if (!me.onboarded_at) {
+    // Someone who just filled in "Your PBJ Account" has already told us who they are: save it and skip the welcome form
+    const typed = takePending();
+    if (typed && typed.email === (session.user.email || "").toLowerCase()) {
+      try { me = { ...(await saveMe(session, { full_name: typed.full_name, host_kind: typed.host_kind, phone: typed.phone, link: typed.link, onboarded: true })), justOnboarded: true }; } catch { /* the welcome form below asks again */ }
+    }
+    if (!me.onboarded_at) me = { ...(await profileForm(app, after, session, me, { first: true })), justOnboarded: true };
+  }
   document.documentElement.classList.remove("gated");
   return { session, me };
 }
@@ -55,34 +63,111 @@ function problem(app, after, text) {
   });
 }
 
-// Signed out: one email box. The link brings them straight back here.
+// The little PB&J gang on the left of the sign-up page: toast, a jar-shaped crust, jam and a peanut (flat shapes in the Deep Jam colours)
+const ART = `<svg viewBox="0 0 400 330" role="img" focusable="false">
+  <path d="M95 300V105a48 48 0 0 1 48-48h46a48 48 0 0 1 48 48v195z" fill="#8a4b1e"/>
+  <path d="M107 300V108a38 38 0 0 1 38-38h42a38 38 0 0 1 38 38v192z" fill="#ffe386"/>
+  <circle cx="148" cy="118" r="7" fill="#fff"/><circle cx="148" cy="118" r="3" fill="#463721"/><circle cx="186" cy="118" r="7" fill="#fff"/><circle cx="186" cy="118" r="3" fill="#463721"/>
+  <rect x="164" y="138" width="5" height="22" rx="2" fill="#463721"/>
+  <rect x="205" y="175" width="88" height="125" fill="#463721"/>
+  <circle cx="235" cy="203" r="7" fill="#fff"/><circle cx="235" cy="203" r="3" fill="#463721"/><circle cx="263" cy="203" r="7" fill="#fff"/><circle cx="263" cy="203" r="3" fill="#463721"/>
+  <path d="M20 300a105 105 0 0 1 210 0z" fill="#c2184f"/>
+  <circle cx="92" cy="258" r="7" fill="#463721"/><circle cx="148" cy="258" r="7" fill="#463721"/><path d="M106 276a14 14 0 0 0 28 0z" fill="#463721"/>
+  <path d="M268 300V218a42 42 0 0 1 84 0v82z" fill="#f0a830"/>
+  <circle cx="288" cy="228" r="5" fill="#463721"/><rect x="300" y="248" width="62" height="5" rx="2" fill="#463721"/>
+</svg>`;
+
+// What someone typed into "Your PBJ Account" waits here until their email link brings them back, then fills in their profile for them.
+const PENDING = "pbj-pending-profile";
+const savePending = (d) => { try { localStorage.setItem(PENDING, JSON.stringify(d)); } catch { /* private mode: they fill the details in after signing in instead */ } };
+const takePending = () => { try { const d = JSON.parse(localStorage.getItem(PENDING) || "null"); localStorage.removeItem(PENDING); return d; } catch { return null; } };
+
+// Signed out: a small "Your PBJ Account" pop-up (or "Welcome back" for people who already have one). The link brings them straight back here.
 function signInScreen(app, after, linkError) {
   return new Promise(async (resolve) => {
-    document.title = "Sign in — PeanutButterJelly.vip";
-    app.innerHTML = `<div class="welcome">
-      <div class="create-head"><h1 class="cut">Sign in to list your event</h1>
-        <p>No password. We email you a link, you tap it, and you're in.</p></div>
-      <form class="card welcome-card" novalidate>
+    document.title = "Your PBJ Account — PeanutButterJelly.fun";
+    const kinds = HOST_KINDS.map(([k, , tag]) => `<li><button type="button" role="option" data-v="${esc(k)}" aria-selected="false"><span>${esc(k)}</span>${tag ? `<em class="su-tag">${esc(tag)}</em>` : ""}</button></li>`).join("");
+    app.innerHTML = `<div class="welcome signin-wide"><div class="signin-split">
+      <div class="signin-art" aria-hidden="true">${ART}</div>
+      <div class="signin-panel">
+      <div class="create-head"><h1 class="cut" id="w-title">Your PBJ Account</h1><p class="signin-sub"></p></div>
+      <form class="signin-page" novalidate>
         ${googleButtonHtml()}
-        <div class="field"><label for="w-email">Your email <span class="req">*</span></label>
-          <input id="w-email" class="box" type="email" autocomplete="email" inputmode="email" placeholder="you@example.com" maxlength="200" /></div>
+        <div class="signin-fields">
+          <div class="field su-extra" id="w-f-name"><label for="w-name">Your name <span class="req">*</span></label>
+            <input id="w-name" class="box" type="text" autocomplete="name" maxlength="120" /></div>
+          <div class="field" id="w-f-email"><label for="w-email">Email <span class="req">*</span></label>
+            <input id="w-email" class="box" type="email" autocomplete="email" inputmode="email" maxlength="200" /></div>
+          <div class="field su-extra" id="w-f-kind"><label id="w-kind-lab">Who are you? <span class="req">*</span></label>
+            <div class="su-dd"><input type="hidden" id="w-kind" />
+              <button type="button" class="su-dd-btn" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="w-kind-lab w-kind-val"><span id="w-kind-val" class="su-ph">Pick the closest one</span><svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+              <ul class="su-dd-menu" role="listbox" aria-labelledby="w-kind-lab" hidden>${kinds}</ul></div></div>
+          <div class="field su-extra"><label for="w-phone">Phone / WhatsApp <span class="opt">Optional</span></label>
+            <input id="w-phone" class="box" type="tel" autocomplete="tel" maxlength="40" /></div>
+          <div class="field su-extra"><label for="w-link">Instagram or website <span class="opt">Optional</span></label>
+            <input id="w-link" class="box" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300" placeholder="instagram.com/yourpage" /></div>
+        </div>
+        <button class="signin-submit" type="submit"><span data-go>Create my account</span></button>
         <p class="welcome-msg" role="status" aria-live="polite"></p>
-        <div class="nav single"><button class="btn" type="submit">Email me a link</button></div>
-      </form></div>`;
+        <p class="signin-switch"><span data-q></span> <button type="button" class="signin-link" data-switch></button></p>
+      </form></div></div></div>`;
     after();
-    const form = app.querySelector("form"), input = form.querySelector("input"), go = form.querySelector("button"), msg = form.querySelector(".welcome-msg");
+    const form = app.querySelector("form"), go = form.querySelector(".signin-submit"), msg = form.querySelector(".welcome-msg");
+    const $ = (id) => form.querySelector("#" + id);
     const say = (t, tone = "") => { msg.textContent = t; msg.dataset.tone = tone; };
+    // Same email link either way: a new address makes the account, a known one signs in. Only the words and the extra boxes change.
+    const WORDS = { create: ["Your PBJ Account", "So only you can see and manage your events. No password: we email you a link.", "Create my account", "Already have an account?", "Sign in"],
+                    back: ["Welcome back", "Type your email and we send you a sign-in link. No password.", "Email me a link", "New here?", "Create an account"] };
+    let mode = "create";
+    const words = () => {
+      const [t, sub, btn, q, sw] = WORDS[mode], h = app.querySelector("h1");
+      h.textContent = t; delete h.dataset.cut; h.removeAttribute("aria-label"); after(); // the page's headline lettering is redone for the new words
+      app.querySelector(".signin-sub").textContent = sub; form.querySelector("[data-go]").textContent = btn;
+      form.querySelector("[data-q]").textContent = q; form.querySelector("[data-switch]").textContent = sw;
+      form.querySelectorAll(".su-extra").forEach((f) => { f.hidden = mode === "back"; });
+      form.querySelectorAll(".bad").forEach((f) => f.classList.remove("bad"));
+      document.title = t + " — PeanutButterJelly.fun"; say("");
+    };
+    // The role dropdown, in the website's own style (the top bar's cards): opens on tap, closes on outside tap or Escape
+    const dd = form.querySelector(".su-dd"), ddBtn = dd.querySelector(".su-dd-btn"), ddMenu = dd.querySelector(".su-dd-menu");
+    const ddClose = () => { ddMenu.hidden = true; ddBtn.setAttribute("aria-expanded", "false"); };
+    const ddPick = (v) => {
+      $("w-kind").value = v; $("w-kind-val").textContent = v || "Pick the closest one"; $("w-kind-val").classList.toggle("su-ph", !v);
+      ddMenu.querySelectorAll("button").forEach((b) => { const on = b.dataset.v === v; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
+      $("w-f-kind").classList.remove("bad");
+    };
+    ddBtn.addEventListener("click", (e) => { e.stopPropagation(); const open = ddMenu.hidden; ddMenu.hidden = !open; ddBtn.setAttribute("aria-expanded", open); if (open) (ddMenu.querySelector(".on") || ddMenu.querySelector("button")).focus(); });
+    ddMenu.addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("button[data-v]"); if (!b) return; ddPick(b.dataset.v); ddClose(); ddBtn.focus(); });
+    dd.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { ddClose(); ddBtn.focus(); return; }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault(); if (ddMenu.hidden) { ddBtn.click(); return; }
+        const items = [...ddMenu.querySelectorAll("button")], i = items.indexOf(document.activeElement);
+        items[Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))].focus();
+      }
+    });
+    form.addEventListener("click", ddClose);
+    form.querySelector("[data-switch]").addEventListener("click", () => { mode = mode === "create" ? "back" : "create"; words(); });
+    words();
+    if (!matchMedia("(hover: none)").matches) $("w-name").focus({ preventScroll: true }); // on phones this would pop the keyboard up before they ask for it
     wireGoogle(form, "/dashboard.html", (t) => say(t, "bad"));
     if (linkError) say(linkError.includes("expired") ? "That link has expired. Ask for a new one." : linkError, "bad");
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const address = input.value.trim();
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address)) { say("Type a valid email address.", "bad"); input.focus(); return; }
+      const address = $("w-email").value.trim(), name = $("w-name").value.trim(), kind = $("w-kind").value, creating = mode === "create";
+      $("w-f-name").classList.toggle("bad", creating && !name);
+      $("w-f-kind").classList.toggle("bad", creating && !kind);
+      $("w-f-email").classList.toggle("bad", !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address));
+      if (creating && !name) { $("w-name").focus(); say("Add your name.", "bad"); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(address)) { $("w-email").focus(); say("Type a valid email address.", "bad"); return; }
+      if (creating && !kind) { ddBtn.focus(); say("Pick the one closest to you.", "bad"); return; }
       go.disabled = true; say("Sending…");
+      const blank = (v) => v.trim() || null;
+      if (creating) savePending({ email: address.toLowerCase(), full_name: name, host_kind: kind, phone: blank($("w-phone").value), link: blank($("w-link").value) });
       try {
         const { error } = await sendLink(address, "/dashboard.html");
         if (error) say(error.status === 429 ? "Too many links asked for. Try again in a few minutes." : error.message, "bad");
-        else say(`Check ${address} for your sign-in link. You can close this tab.`, "good");
+        else say(`Check ${address} for your link. Tap it and you're in. You can close this tab.`, "good");
       } catch { say("Couldn't reach the sign-in service. Check your connection and try again.", "bad"); }
       go.disabled = false;
     });
@@ -95,7 +180,10 @@ function signInScreen(app, after, linkError) {
 // "Tell us about you": the first time it leads into the dashboard; later (#/profile) it edits the same details.
 export function profileForm(app, after, session, me, { first = false } = {}) {
   return new Promise((resolve) => {
-    document.title = (first ? "Welcome" : "Your profile") + " — PeanutButterJelly.vip";
+    // roles saved under their old names still count, so an existing host can save the form
+    const OLD_KINDS = { "Artist or teacher": "Host", "Venue or studio": "Venue", "Club or group": "Host", "Just me": "Spontaneous Planner" };
+    me = { ...me, host_kind: OLD_KINDS[me.host_kind] || me.host_kind };
+    document.title = (first ? "Welcome" : "Your profile") + " — PeanutButterJelly.fun";
     const kinds = HOST_KINDS.map(([k, d]) => `<label class="kind"><input type="radio" name="kind" value="${esc(k)}" ${me.host_kind === k ? "checked" : ""} /><span><b>${esc(k)}</b><small>${esc(d)}</small></span></label>`).join("");
     app.innerHTML = `<div class="welcome">
       <div class="create-head"><h1 class="cut">${first ? "Welcome to PB&amp;J" : "Your profile"}</h1>
@@ -212,7 +300,7 @@ function wireDelete(app, session) {
       say("Your account has been deleted. Taking you to the home page…", "good");
       setTimeout(() => location.replace("/"), 2200);
     } catch {
-      say("Couldn't delete your account just now. Check your connection and try again, or email hello@peanutbutterjelly.vip.", "bad");
+      say("Couldn't delete your account just now. Check your connection and try again, or email hello@peanutbutterjelly.fun.", "bad");
       go.disabled = false; word.disabled = false;
     }
   });

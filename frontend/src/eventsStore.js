@@ -109,6 +109,13 @@ export async function liftInlineImages(session, value, uploaded = []) {
 
 // ---- for guests (no sign-in needed) ----
 
+/** A plain public read of another table (e.g. `featured`), with the website key. Throws when the request fails. */
+export async function restTable(table, query) {
+  const res = await fetch(`${SB_URL}/rest/v1/${table}?${query}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } });
+  if (!res.ok) throw new Error(`${table}-${res.status}`);
+  return res.json();
+}
+
 async function rest(query) {
   const res = await fetch(`${SB_URL}/rest/v1/events?${query}`, { headers: { apikey: KEY, Authorization: `Bearer ${KEY}` } });
   if (!res.ok) throw new Error(`events-${res.status}`);

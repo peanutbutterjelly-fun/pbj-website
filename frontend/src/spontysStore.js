@@ -6,7 +6,7 @@ import { EVENTS } from "./eventsData.js";
 export const PREFIX = "pbj-sponty-";
 export const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 /** Saves a value. Returns false when the browser refused (storage full or blocked), so the screen can say so. */
-export const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
+export const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); window.dispatchEvent(new CustomEvent("pbj-sponty-write", { detail: k })); return true; } catch { return false; } }; // the announcement lets activitySync.js send changes to the account
 /** Removes every Spontys key from this browser. `keep` lists keys to leave alone. */
 export const clearAll = (keep = []) => {
   try { Object.keys(localStorage).filter((k) => k.startsWith(PREFIX) && !keep.includes(k)).forEach((k) => localStorage.removeItem(k)); } catch {}

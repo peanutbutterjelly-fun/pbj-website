@@ -278,5 +278,5 @@ export function initAccount({ esc, toast, onProfile }) {
     btn?.addEventListener("pointerenter", () => start().catch(() => {}), { once: true });
   }
 
-  return { isSignedIn: () => Boolean(session), email: () => session?.user.email || "", openSheet, deleteForGood, save, pull, nudge, configured, ready: () => ready };
+  return { session: () => session, isSignedIn: () => Boolean(session), email: () => session?.user.email || "", openSheet, deleteForGood, save, pull, nudge, configured, ready: () => ready };
 }

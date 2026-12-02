@@ -1,0 +1,306 @@
+/* "Create a post" sheet (spontysPost.js) and the post cards on the profile. Deep Jam colours; follows the page's light / dark theme. */
+html.po-lock { overflow: hidden; }
+.po-back { position: fixed; inset: 0; z-index: 150; display: grid; place-items: center; padding: 16px; background: rgba(70, 55, 33, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  opacity: 0; transition: opacity 0.2s; font-family: "Chivo Mono", ui-monospace, monospace; font-size: calc(var(--u, 16px) * 0.75); line-height: 1.2; text-transform: uppercase; color: var(--ink); }
+.po-back.show { opacity: 1; }
+.po-sheet { width: min(540px, 100%); max-height: calc(100dvh - 32px); overflow: auto; background: var(--page); border-radius: 28px; padding: 22px 22px 24px; transform: translateY(16px) scale(0.97); transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); box-shadow: 0 18px 50px rgba(70, 55, 33, 0.3); }
+.po-back.show .po-sheet { transform: none; }
+.po-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.po-title { flex: 1; margin: 0; font-weight: 700; font-size: calc(var(--h, calc(var(--u, 16px) * 3)) * 0.5); line-height: 1.1; letter-spacing: -0.03em; text-transform: none; overflow-wrap: anywhere; }
+.po-x, .po-back-btn { flex: none; width: 40px; height: 40px; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: 26px; line-height: 1; cursor: pointer; display: grid; place-items: center; }
+.po-x:hover, .po-back-btn:hover { background: rgba(127, 110, 80, 0.16); }
+.po-lab { display: block; margin: 0 0 8px; font-size: 1em; opacity: 0.7; }
+.po-lab small { opacity: 0.8; }
+.po-sec { margin-top: 16px; }
+/* step 1 */
+.po-search { display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 18px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); transition: border-color 0.15s, box-shadow 0.15s; }
+.po-search svg { flex: none; color: #c2184f; }
+.po-search:focus-within { border-color: #ffe386; box-shadow: 0 0 0 3px #ffe386; }
+.po-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 1.1em; text-transform: none; }
+.po-search input::placeholder { color: var(--ink); opacity: 0.5; }
+.po-search input::-webkit-search-cancel-button { display: none; }
+#po-lab { margin-top: 20px; }
+.po-list { display: grid; }
+.po-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; text-transform: uppercase; cursor: pointer; border-radius: 12px; }
+.po-row:hover { background: rgba(255, 227, 134, 0.35); }
+.po-pic { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; background: #ffe386; font-size: 24px; }
+.po-rt { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.po-rt b { font-weight: 700; font-size: 1.15em; overflow-wrap: anywhere; }
+.po-rt small { font-size: 1em; opacity: 0.65; }
+.po-add { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--card); box-shadow: 0 2px 8px rgba(70, 55, 33, 0.22); transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.po-row:hover .po-add { transform: scale(1.12) rotate(90deg); }
+.po-row.own .po-pic { background: #c2184f; }
+/* step 2 */
+.po-types { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.po-type { display: grid; justify-items: center; gap: 6px; padding: 12px 4px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--card); color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s; }
+.po-type span { font-size: 22px; line-height: 1; }
+.po-type:hover { transform: translateY(-2px); }
+.po-type.on { background: #ffe386; color: #463721; border-color: transparent; }
+.po-rates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.po-rate { display: grid; justify-items: center; gap: 6px; padding: 12px 4px; border: 1.5px solid var(--line); border-radius: 16px; background: var(--card); color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; }
+.po-rate span { font-size: 22px; line-height: 1; }
+.po-rate.on { background: #ffe386; color: #463721; border-color: transparent; }
+.po-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.po-chip { padding: 9px 12px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--card); color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; }
+span.po-chip { cursor: default; }
+.po-chip.on { background: #ffe386; color: #463721; border-color: transparent; }
+.po-in { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); color: inherit; font: inherit; text-transform: uppercase; resize: vertical; }
+select.po-in { appearance: auto; }
+textarea.po-in { min-height: 7em; line-height: 1.35; }
+.po-in:focus-visible, .po-link input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.po-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.po-two > div { display: grid; gap: 8px; align-content: start; min-width: 0; }
+.po-two .po-lab { margin: 0; }
+.po-datebtn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; box-sizing: border-box; height: 46px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; text-align: left; }
+.po-datebtn .ph { opacity: 0.55; }
+.po-step { display: flex; align-items: center; justify-content: space-between; height: 46px; padding: 0 6px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); }
+.po-step b { font-size: 1.2em; }
+.po-step button { width: 34px; height: 34px; border: 0; border-radius: 50%; background: #ffe386; color: #463721; font: inherit; font-size: 20px; line-height: 1; cursor: pointer; }
+.po-photos { display: flex; flex-wrap: wrap; gap: 10px; }
+.po-ph { position: relative; display: grid; place-items: center; width: 92px; height: 92px; border-radius: 16px; overflow: hidden; }
+.po-ph img { width: 100%; height: 100%; object-fit: cover; }
+.po-ph button { position: absolute; top: 4px; right: 4px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: rgba(70, 55, 33, 0.85); color: #fff; font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+.po-ph.add { align-content: center; gap: 4px; border: 1.5px dashed #b9b29a; background: var(--card); cursor: pointer; text-align: center; transform: rotate(-3deg); transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.po-ph.add:hover { transform: rotate(2deg) scale(1.05); }
+.po-ph.add small { opacity: 0.7; }
+.po-under { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-top: 8px; }
+.po-starts { display: flex; flex-wrap: wrap; gap: 6px; }
+.po-starts button { padding: 6px 10px; border: 1px dashed #b9b29a; border-radius: 999px; background: none; color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; }
+.po-starts button:hover { background: rgba(255, 227, 134, 0.45); }
+.po-under small { flex: none; opacity: 0.6; }
+.po-link { display: flex; align-items: center; gap: 10px; padding: 0 14px; border: 1.5px solid var(--line); border-radius: 14px; background: var(--card); }
+.po-link input { flex: 1; min-width: 0; padding: 12px 0; border: 0; outline: 0; background: none; color: inherit; font: inherit; text-transform: none; }
+.po-msg { margin: 14px 0 0; color: #c2184f; font-size: 1em; }
+.po-msg[hidden] { display: none; }
+.po-save { display: block; width: 100%; margin: 20px 0 5px; min-height: 52px; border: 0; border-radius: 14px; background: #ffe386; color: #463721; font: inherit; font-size: 1.1em; text-transform: uppercase; cursor: pointer; box-shadow: 5px 5px 0 #463721; transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s, background 0.15s; }
+.po-save:hover { background: #ffd95c; }
+.po-save:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 #463721; }
+.po-back :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (max-width: 767px) {
+  .po-back { padding: 0; place-items: end center; }
+  .po-sheet { width: 100%; max-height: 94dvh; padding: 18px 16px 26px; border-radius: 28px 28px 0 0; }
+  .po-title { font-size: calc(var(--u, 16px) * 1.5); }
+  .po-types { grid-template-columns: repeat(2, 1fr); }
+  .po-two { grid-template-columns: 1fr; }
+}
+/* Posts on the profile */
+.mp-list { display: grid; gap: 14px; margin-top: 1.2em; }
+.mp-card { padding: 16px 18px 18px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); }
+.mp-card header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.mp-type { padding: 6px 12px; border-radius: 999px; background: #ffe386; color: #463721; }
+.mp-del { width: 34px; height: 34px; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; font-size: 22px; line-height: 1; cursor: pointer; opacity: 0.6; }
+.mp-del:hover { opacity: 1; background: rgba(127, 110, 80, 0.16); }
+.mp-card h3 { margin: 0; font-size: 1.4em; line-height: 1.15; overflow-wrap: anywhere; }
+.mp-meta { margin: 6px 0 0; opacity: 0.65; }
+.mp-photos { display: grid; gap: 6px; margin-top: 12px; grid-template-columns: repeat(3, 1fr); }
+.mp-photos.n1 { grid-template-columns: 1fr; }
+.mp-photos.n2 { grid-template-columns: 1fr 1fr; }
+.mp-photos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 14px; }
+.mp-photos.n1 img { aspect-ratio: 16 / 10; }
+.mp-text { margin: 12px 0 0; line-height: 1.35; overflow-wrap: anywhere; }
+.mp-tags { margin-top: 12px; }
+.mp-tags .po-chip { padding: 6px 10px; }
+.mp-link { display: inline-block; margin-top: 12px; color: inherit; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .po-back, .po-sheet, .po-type, .po-add, .po-ph.add, .po-save { transition: none; } .po-sheet { transform: none; } .po-ph.add { transform: none; } }
+.po-back .po-search input:focus-visible { outline: 0; }
+
+/* Cut-letter title, same rule as the other pop-ups */
+.po-title { line-height: 1; letter-spacing: -1.44px; text-align: left; }
+.po-title.cut { text-transform: uppercase; }
+.po-types { margin-top: 16px; }
+/* No scrollbar strip hanging outside the rounded corners: the sheet still scrolls */
+.po-sheet { scrollbar-width: none; }
+.po-sheet::-webkit-scrollbar { display: none; }
+/* "what did you think?" box with your picture beside it */
+.po-say { display: grid; grid-template-columns: 52px 1fr; gap: 12px; align-items: end; }
+.po-me .sp-avatar { width: 52px; height: 55px; }
+.po-me .sp-avatar text { font-size: 42px; }
+.po-bubble { background: var(--card); border-radius: 24px; padding: 14px 18px 4px; }
+.po-bubble textarea { display: block; width: 100%; box-sizing: border-box; min-height: 7.5em; padding: 2px 0 8px; border: 0; outline: 0; background: none; color: inherit; font: inherit; font-size: 1.15em; line-height: 1.35; text-transform: none; resize: none; }
+.po-bubble textarea::placeholder { color: var(--ink); opacity: 0.4; }
+.po-bubble .po-link { border: 0; border-top: 1px solid var(--line); border-radius: 0; background: none; padding: 0; gap: 10px; opacity: 0.85; }
+.po-bubble .po-link input { padding: 14px 0; font-size: 1.1em; }
+.po-bubble .po-link input::placeholder { color: var(--ink); opacity: 0.5; }
+.po-bubble .po-link small { flex: none; opacity: 0.5; }
+.po-starts { margin-top: 10px; }
+.po-back .po-bubble textarea:focus-visible, .po-back .po-bubble .po-link input:focus-visible { outline: 0; }
+.po-bubble textarea::placeholder, .po-bubble .po-link input::placeholder { text-transform: none; }
+/* Everything in the sheet is capitals like the rest of the site; only the "what did you think?" box (and what people type) stays as typed / lowercase. */
+/* "what did you think?" box: capitals and bold, like the site's other text */
+.po-bubble textarea, .po-bubble .po-link input { text-transform: uppercase; }
+.po-bubble textarea::placeholder, .po-bubble .po-link input::placeholder { text-transform: uppercase; }
+/* The placeholder is a little darker so it reads clearly (no bold) */
+.po-bubble textarea::placeholder, .po-bubble .po-link input::placeholder { opacity: 0.6; }
+
+/* Date picker: same look as the calendar on the host dashboard */
+.po-cal { margin-top: 10px; padding: 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); text-transform: uppercase; }
+.po-cal[hidden] { display: none; }
+.po-cal-head { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; }
+.po-cal-head select { flex: 1; min-width: 0; height: 2.8em; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; padding: 0 0.6em; cursor: pointer; font: inherit; text-transform: uppercase; }
+.po-cal-head button[data-m] { flex: none; width: 2.8em; height: 2.8em; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit; font-size: 1.3em; cursor: pointer; }
+.po-cal-head button[data-m]:hover:not(:disabled) { background: #fff6d4; }
+.po-cal-head button[data-m]:disabled { opacity: 0.35; cursor: not-allowed; }
+.po-cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 0.35em; text-align: center; }
+.po-cal-grid i { font-style: normal; opacity: 0.55; padding: 0.4em 0; }
+.po-day { aspect-ratio: 1; border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+.po-day:hover:not(:disabled):not(.on) { background: #fff6d4; }
+.po-day.today:not(.on) { box-shadow: inset 0 0 0 1px var(--ink); }
+.po-day.on { background: var(--ink); color: #ffe386; border-color: var(--ink); }
+.po-day:disabled { opacity: 0.3; cursor: not-allowed; }
+.po-cal-range { margin-top: 12px; padding: 0.9em 1em; background: var(--page); border: 1px solid var(--line); border-radius: 4px; }
+.po-cal-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8em; margin-top: 12px; }
+.po-cal-foot button { height: 3em; border: 0; border-radius: 4px; cursor: pointer; font: inherit; text-transform: uppercase; }
+.po-cal-clear { background: var(--page); border: 1px solid var(--line) !important; color: inherit; }
+.po-cal-clear:hover { background: #fff6d4; }
+.po-cal-apply { background: #ffe386; color: #463721; }
+.po-cal-apply:hover { background: #ffd95c; }
+
+/* The site's own dropdown lists inside the sheet (same as the profile) */
+.po-sheet .dd { min-width: 0; }
+.po-cal-head .dd { flex: 1; min-width: 0; }
+.po-cal-head .dd-btn { height: 2.8em; border-radius: 8px; border: 1px solid var(--line); padding: 0 0.7em; text-transform: uppercase; }
+.po-sheet .dd-field .dd-btn { height: 3em; border: 1.5px solid var(--line); border-radius: 14px; text-transform: uppercase; }
+.po-sheet .dd-menu { z-index: 30; }
+.po-sheet .po-cal-head .dd.pill .dd-btn { height: 2.8em; min-height: 0; border-radius: 8px; gap: 0.4em; }
+.po-sheet .dd-field .dd-btn { min-height: 0; }
+.po-sheet .po-cal-head .dd-menu { min-width: 11em; }
+
+/* Dropdown lists look like the dashboard's (Category): white card, thin outline, rounded rows, yellow on hover */
+.po-sheet .dd-menu { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0.4em; box-shadow: none; max-height: 16em; }
+.po-sheet .dd-menu button { min-height: 0; padding: 0.8em 2.6em 0.8em 1em; border-radius: 10px; text-transform: none; transform: none; }
+.po-sheet .dd-menu button:hover, .po-sheet .dd-menu button:focus-visible, .po-sheet .dd-menu button.on { background: var(--bread); color: inherit; transform: none; }
+.po-sheet .dd-btn:hover, .po-sheet .dd.open .dd-btn { background: var(--card); }
+/* Dropdown lists: capitals, and no scrollbar strip (the list still scrolls) */
+.po-sheet .dd-menu button { text-transform: uppercase; }
+.po-sheet .dd-menu { scrollbar-width: none; }
+.po-sheet .dd-menu::-webkit-scrollbar { display: none; }
+/* Dropdown rows: plain, faint yellow only on hover, full yellow for the selected one */
+.po-sheet .dd-menu button { background: none; }
+.po-sheet .dd-menu button:hover, .po-sheet .dd-menu button:focus-visible { background: #fff6d4; }
+.po-sheet .dd-menu button.on, .po-sheet .dd-menu button.on:hover { background: var(--bread); }
+
+/* Step 2: short title, with the event's name on its own line underneath */
+.po-for { display: flex; align-items: center; gap: 12px; margin: -2px 0 6px; padding: 10px 12px; border-radius: 16px; background: var(--card); }
+.po-forpic { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; background: #ffe386; font-size: 20px; }
+.po-for b { font-weight: 700; font-size: 1.15em; overflow-wrap: anywhere; }
+
+/* Step 2 title: one line, rolls past like a ticker when the name is long */
+.po-marq { flex: 1; min-width: 0; overflow: hidden; }
+.po-track { display: flex; width: max-content; }
+.po-marq .po-title { flex: none; white-space: nowrap; margin: 0 3em 0 0; }
+.po-marq.run .po-track { animation: po-roll var(--po-dur, 12s) linear infinite; }
+.po-marq.run:hover .po-track { animation-play-state: paused; }
+@keyframes po-roll { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) { .po-marq.run .po-track { animation: none; } }
+/* Chat-bubble tail on the "what did you think?" card, curving out towards your picture */
+.po-say { gap: 20px; grid-template-columns: 56px minmax(0, 1fr); }
+.po-me { position: relative; z-index: 2; }
+.po-me .sp-avatar { width: 56px; height: 59px; }
+.po-bubble { position: relative; border-bottom-left-radius: 0; }
+.po-bubble::before, .po-bubble::after { content: ""; position: absolute; bottom: 0; height: 46px; }
+.po-bubble::before { left: -18px; width: 42px; background: var(--card); border-bottom-right-radius: 34px 28px; }
+.po-bubble::after { left: -52px; width: 52px; background: var(--page); border-bottom-right-radius: 22px; }
+
+/* Add photos: little tilted polaroids in a row, with a dashed "+" polaroid at the end */
+.po-strip { display: flex; flex-wrap: wrap; gap: 14px; padding: 6px 4px 4px; }
+.po-pol { position: relative; display: block; width: 92px; padding: 6px 6px 18px; box-sizing: border-box; border-radius: 4px; background: #fff; box-shadow: 0 1px 0 var(--line), 0 6px 14px rgba(70, 55, 33, 0.12); transform: rotate(var(--r, 0deg)); transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.po-pol:hover { transform: rotate(0deg) translateY(-3px) scale(1.04); }
+.po-pol img, .po-pol-in { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; }
+.po-pol.add { background: var(--card); border: 1.5px dashed #b9b29a; box-shadow: none; cursor: pointer; }
+.po-pol-in { display: grid; place-items: center; color: #8a4b1e; }
+.po-pol-in svg { width: 30px; height: 30px; stroke-width: 2.4; }
+.po-pol button { position: absolute; top: -8px; right: -8px; width: 26px; height: 26px; border: 0; border-radius: 50%; background: #463721; color: #fff; font: inherit; font-size: 16px; line-height: 1; cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .po-pol { transition: none; } .po-pol:hover { transform: rotate(var(--r, 0deg)); } }
+/* The "+" polaroid: same white frame as a photo, with a soft square inside and a round yellow + button */
+.po-pol.add { background: #fff; border: 0; box-shadow: 0 1px 0 var(--line), 0 6px 14px rgba(70, 55, 33, 0.12); }
+.po-pol.add .po-pol-in { background: #f3f0e2; color: #463721; }
+.po-pol.add .po-pol-in svg { box-sizing: content-box; width: 22px; height: 22px; padding: 8px; border-radius: 50%; background: #ffe386; stroke-width: 2.6; transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.po-pol.add:hover .po-pol-in svg { transform: scale(1.12) rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .po-pol.add .po-pol-in svg { transition: none; } .po-pol.add:hover .po-pol-in svg { transform: none; } }
+/* Remove button on a photo polaroid: the same round yellow button as the "+" ones, tucked inside the corner */
+.po-pol button { top: 12px; right: 12px; width: 30px; height: 30px; background: #ffe386; color: #463721; font-size: 18px; box-shadow: 0 2px 6px rgba(70, 55, 33, 0.3); transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.po-pol:hover button { transform: scale(1.12) rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .po-pol button { transition: none; } .po-pol:hover button { transform: none; } }
+
+/* Your own posts in the For you feed */
+.th-type { margin: 0; opacity: 0.7; }
+.th-own .mp-photos { margin: 4px 0; }
+.th-own .mp-tags { margin: 4px 0; }
+.th-own .fd-ev { margin-top: 4px; }
+.th-you { flex: none; align-self: flex-start; padding: 5px 10px; border: 1px dashed #b9b29a; border-radius: 999px; font-size: 0.9em; opacity: 0.7; }
+.mp-link { display: inline-block; margin-top: 6px; color: inherit; text-decoration: underline; }
+
+/* Edit and delete on a post card */
+.mp-acts { display: flex; align-items: center; gap: 6px; }
+.mp-edit { height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; transition: background 0.15s, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.mp-edit:hover { background: #ffe386; transform: translateY(-1px); }
+/* Edit button: no movement on hover, only a colour change */
+.mp-edit { transition: background 0.15s; }
+.mp-edit:hover { transform: none; }
+
+/* Delete asks twice: the first tap turns the × into a red "Delete?" */
+.mp-del.armed { width: auto; padding: 0 14px; border-radius: 999px; background: #c2184f; color: #fff; opacity: 1; font-size: 1em; text-transform: uppercase; }
+.mp-del.armed:hover { background: #a3123f; }
+
+/* Crop button on a photo polaroid, top-left, same round yellow button as the others */
+.po-pol button.po-crop { right: auto; left: 12px; display: grid; place-items: center; }
+/* One photo in a post shows in its own shape (not forced square) */
+.mp-photos.n1 img { aspect-ratio: auto; height: auto; max-height: 30em; }
+/* Crop and adjust */
+.cr-back { position: fixed; inset: 0; z-index: 170; display: grid; place-items: center; padding: 16px; background: rgba(70, 55, 33, 0.6); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity 0.2s; font-family: "Chivo Mono", ui-monospace, monospace; font-size: calc(var(--u, 16px) * 0.75); line-height: 1.2; text-transform: uppercase; color: var(--ink); }
+.cr-back.show { opacity: 1; }
+.cr-sheet { width: min(420px, 100%); max-height: calc(100dvh - 32px); overflow: auto; scrollbar-width: none; background: var(--page); border-radius: 28px; padding: 20px 20px 22px; }
+.cr-sheet::-webkit-scrollbar { display: none; }
+.cr-stage { position: relative; width: 100%; max-width: 320px; margin: 0 auto; aspect-ratio: var(--r, 1); overflow: hidden; border-radius: 16px; background: #1e1a14; touch-action: none; cursor: grab; }
+.cr-stage:active { cursor: grabbing; }
+.cr-img { position: absolute; left: 50%; top: 50%; max-width: none; user-select: none; -webkit-user-drag: none; will-change: transform; }
+.cr-hint { margin: 10px 0 0; text-align: center; opacity: 0.65; }
+.cr-ratios { justify-content: center; margin-top: 14px; }
+.cr-zoom { display: grid; gap: 6px; margin-top: 16px; }
+.cr-zoom input { width: 100%; accent-color: #463721; }
+.cr-row, .cr-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.cr-btn { height: 3em; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; }
+.cr-btn:hover { background: #fff6d4; }
+.cr-foot .po-save { margin: 0; min-height: 0; height: 3em; font-size: 1em; box-shadow: 4px 4px 0 #463721; }
+.cr-back :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .cr-back { transition: none; } }
+/* Smaller crop and × buttons on the polaroids, and no movement on hover */
+.po-pol button { top: 7px; right: 7px; width: 22px; height: 22px; font-size: 14px; box-shadow: 0 1px 4px rgba(70, 55, 33, 0.3); transition: none; }
+.po-pol button.po-crop { left: 7px; right: auto; }
+.po-pol button.po-crop svg { width: 12px; height: 12px; }
+.po-pol:hover button { transform: none; }
+
+/* Buttons tucked right into the corners, with the icons exactly in the middle of the circles */
+.po-pol button { top: 3px; right: 3px; display: grid; place-items: center; padding: 0; line-height: 0; font-size: 0; }
+.po-pol button.po-crop { left: 3px; right: auto; }
+.po-pol button svg { display: block; width: 12px; height: 12px; }
+
+/* Photo viewer */
+.mp-photos img { cursor: zoom-in; }
+.pv-back { position: fixed; inset: 0; z-index: 180; display: grid; place-items: center; background: rgba(24, 18, 10, 0.93); opacity: 0; transition: opacity 0.2s; font-family: "Chivo Mono", ui-monospace, monospace; color: #f8f8f0; }
+.pv-back.show { opacity: 1; }
+.pv-img { max-width: min(94vw, 1100px); max-height: 88dvh; object-fit: contain; border-radius: 12px; user-select: none; -webkit-user-drag: none; }
+.pv-x, .pv-nav { position: absolute; display: grid; place-items: center; width: 46px; height: 46px; border: 0; border-radius: 50%; background: rgba(248, 248, 240, 0.14); color: #f8f8f0; font: inherit; font-size: 28px; line-height: 1; cursor: pointer; }
+.pv-x:hover, .pv-nav:hover { background: rgba(248, 248, 240, 0.28); }
+.pv-x { top: 16px; right: 16px; }
+.pv-nav { top: 50%; margin-top: -23px; }
+.pv-nav.prev { left: 16px; } .pv-nav.next { right: 16px; }
+.pv-count { position: absolute; bottom: 18px; left: 0; right: 0; margin: 0; text-align: center; font-size: calc(var(--u, 16px) * 0.75); opacity: 0.8; }
+.pv-back :focus-visible { outline: 2px solid #ffe386; outline-offset: 2px; }
+@media (max-width: 767px) { .pv-nav { width: 40px; height: 40px; } .pv-nav.prev { left: 8px; } .pv-nav.next { right: 8px; } }
+@media (prefers-reduced-motion: reduce) { .pv-back { transition: none; } }
+
+/* Step 1 ("Create a post" list): a full-screen frosted page like the people finder, list in the middle, dark search bar at the bottom */
+.po-back.po-find { background: color-mix(in srgb, var(--page) 94%, transparent); padding: 0; place-items: stretch center; }
+.po-find .po-sheet { width: min(40em, 100%); height: 100dvh; max-height: none; padding: 20px 16px calc(18px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; overflow: hidden; background: none; box-shadow: none; border-radius: 0; transform: none; }
+.po-find .po-head, .po-find .po-lab, .po-find .po-search { flex: none; }
+.po-find .po-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; align-content: start; }
+.po-find .po-list::-webkit-scrollbar { display: none; }
+.po-find #po-lab { margin: 6px 0 4px; }
+.po-find .po-search { margin-top: 12px; height: 56px; padding: 0 22px; border: 0; border-radius: 999px; background: #463721; color: #f8f8f0; box-shadow: 0 6px 18px rgba(70, 55, 33, 0.28); }
+.po-find .po-search svg { color: #f8f8f0; }
+.po-find .po-search input::placeholder { color: #f8f8f0; opacity: 0.6; }
+.po-find .po-row { border-bottom: 0; }
+/* No bold in the list */
+.po-rt b { font-weight: 400; }
+@media (max-width: 767px) { .po-back.po-find { place-items: stretch center; } .po-find .po-sheet { border-radius: 0; max-height: none; } }

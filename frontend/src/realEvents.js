@@ -31,7 +31,7 @@ export function asLineupEvent(e) {
     id: "db-" + e.id, real: true, eventId: e.id,
     title: e.title || "Untitled event",
     kind: kindOf(e), category: e.category || "Event",
-    date: e.dateFrom, time: clock(e.start),
+    date: e.dateFrom, endDate: e.dateTo || e.dateFrom, time: clock(e.start),
     area: e.venueStatus === "Decided" && e.venue && !hidePlace ? e.venue : e.city || "Mumbai",
     venue: hidePlace ? "" : e.venue || "",
     price: low ? rupees(Math.round(low)) : "Free",

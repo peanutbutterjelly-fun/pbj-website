@@ -19,6 +19,8 @@ export const client = () =>
 
 const storageKey = () => `sb-${new URL(SB_URL).hostname.split(".")[0]}-auth-token`;
 export const hasSavedSession = () => { if (!authReady()) return false; try { return !!localStorage.getItem(storageKey()); } catch { return false; } };
+/** The signed-in person's id as saved in this browser ("" when signed out). Answers at once, without loading the sign-in library. */
+export const savedUserId = () => { if (!authReady()) return ""; try { return JSON.parse(localStorage.getItem(storageKey()))?.user?.id || ""; } catch { return ""; } };
 export const cameFromLink = () => /access_token=|error_description=/.test(location.hash);
 
 // The signed-in session, or null. Doesn't load the library for people who aren't signed in.
@@ -43,6 +45,9 @@ export function takeNext() {
 
 // scope "local" just forgets the sign-in on this device (used when it has already run out)
 export async function signOut(scope = "global") {
+  // guest names and plan requests read from the server must not stay for the next person on this computer
+  try { localStorage.removeItem("pbj-plan-requests"); localStorage.removeItem("pbj-sponty-identity"); const k = "pbj-sponty-chats", all = JSON.parse(localStorage.getItem(k) || "{}"); for (const id of Object.keys(all)) if (all[id]?.serverGuests || id.startsWith("s:")) delete all[id]; localStorage.setItem(k, JSON.stringify(all)); } catch { /* storage blocked: nothing was kept */ }
+  window.dispatchEvent(new Event("pbj-signout"));
   const sb = await client();
   return sb.auth.signOut({ scope });
 }
@@ -53,6 +58,19 @@ export async function fetchMe(session) {
   const res = await fetch(`${API}/api/me`, { headers: { Authorization: `Bearer ${session.access_token}` } });
   if (!res.ok) throw await problem(res);
   return res.json();
+}
+
+// One call to the backend as the signed-in person. Resolves to the JSON answer ({} when there is none); a failure is an
+// Error "api-<status>" carrying `.status` and the server's `.detail`.
+export async function apiCall(session, path, { method = "GET", body } = {}) {
+  if (!API) throw new Error("no-api");
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: { Authorization: `Bearer ${session.access_token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+  if (!res.ok) { const err = new Error(`api-${res.status}`); err.status = res.status; try { err.detail = (await res.json()).detail; } catch { /* no readable body */ } throw err; }
+  return res.status === 204 ? {} : res.json().catch(() => ({}));
 }
 
 // A failed /api/me answer as an error that also carries the status (409: handle taken, 422: a field the server refused) and its detail.
