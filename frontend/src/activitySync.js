@@ -9,6 +9,7 @@ import { EVENTS } from "./eventsData.js";
 import { PREFIX, read, write } from "./spontysStore.js";
 
 const PLACES = PREFIX + "places", FOLLOW = PREFIX + "follow", ATT = PREFIX + "attended";
+const OWNER = PREFIX + "activity-owner"; // whose picks and follows this browser holds
 const REACTION_OF = { fav: "love", rec: "like", want: "curious" }, LIST_OF = { love: "fav", like: "rec", curious: "want" };
 const MOOD_UP = { love: "loved", like: "good", meh: "okay" }, MOOD_DOWN = { loved: "love", good: "like", okay: "meh", meh: "meh" };
 const GOING = "Going"; // the name of the account list that holds the events in your "Going" tile
@@ -98,19 +99,25 @@ function pull(srv) {
   } finally { applying = false; }
 }
 
-let busy = false, timer;
+let busy = false, again = false, pulledFor = null, timer;
 /** Reads the account's copy, brings it in, and sends the differences back. Safe to call any time; does nothing when signed out. */
 export async function syncActivity({ pullFirst = false } = {}) {
-  if (!apiReady() || busy) return false;
+  if (!apiReady()) return false;
+  if (busy) { again = true; return false; } // a save made while a sync runs is sent right after it
   busy = true;
   try {
     const s = await currentSession().catch(() => null);
-    if (!s) return false;
+    if (!s) { pulledFor = null; return false; }
     const srv = await theirs(s); if (!srv) return false;
-    if (pullFirst) pull(srv);
+    // picks and follows left here by a different account are dropped first, so they are never copied onto this one
+    const owner = read(OWNER, "");
+    if (owner && owner !== s.user.id) [PLACES, FOLLOW, ATT].forEach((k) => { try { localStorage.removeItem(k); } catch { /* storage blocked: nothing was kept */ } });
+    if (owner !== s.user.id) write(OWNER, s.user.id);
+    // the first sync for an account always brings its copy in first, so this browser never wipes what the account already has
+    if (pullFirst || pulledFor !== s.user.id) { pull(srv); pulledFor = s.user.id; }
     await push(s, wanted(), srv);
     return true;
-  } finally { busy = false; }
+  } finally { busy = false; if (again) { again = false; setTimeout(() => syncActivity(), 0); } }
 }
 
 let started = false;
@@ -123,4 +130,7 @@ export function startActivitySync() {
     if (applying || ![PLACES, FOLLOW, ATT].includes(e.detail)) return;
     clearTimeout(timer); timer = setTimeout(() => syncActivity(), 1500);
   });
+  // Signing in or out (here or in another tab) starts over: the next account's copy is brought in before anything is sent
+  window.addEventListener("pbj-signout", () => { pulledFor = null; clearTimeout(timer); });
+  window.addEventListener("storage", (e) => { if (e.key && e.key.endsWith("-auth-token")) { clearTimeout(timer); timer = setTimeout(() => syncActivity(), 800); } });
 }

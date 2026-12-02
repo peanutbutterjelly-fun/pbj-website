@@ -180,6 +180,9 @@ function signInScreen(app, after, linkError) {
 // "Tell us about you": the first time it leads into the dashboard; later (#/profile) it edits the same details.
 export function profileForm(app, after, session, me, { first = false } = {}) {
   return new Promise((resolve) => {
+    // roles saved under their old names still count, so an existing host can save the form
+    const OLD_KINDS = { "Artist or teacher": "Host", "Venue or studio": "Venue", "Club or group": "Host", "Just me": "Spontaneous Planner" };
+    me = { ...me, host_kind: OLD_KINDS[me.host_kind] || me.host_kind };
     document.title = (first ? "Welcome" : "Your profile") + " — PeanutButterJelly.fun";
     const kinds = HOST_KINDS.map(([k, d]) => `<label class="kind"><input type="radio" name="kind" value="${esc(k)}" ${me.host_kind === k ? "checked" : ""} /><span><b>${esc(k)}</b><small>${esc(d)}</small></span></label>`).join("");
     app.innerHTML = `<div class="welcome">

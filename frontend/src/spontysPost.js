@@ -279,7 +279,7 @@ export function openPost(opts) {
       const title = (st.ref ? st.title : ($("#po-name")?.value ?? st.title)).trim();
       const story = text.value.trim(), link = st.link.trim();
       if (!title) { say("Give it a name first."); $("#po-name")?.focus(); return; }
-      if (link && !safeUrl(link)) { say("That link doesn't look right. Start it with https://"); return; }
+      if (link && safeUrl(link) === "#") { say("That link doesn't look right. Start it with https://"); return; }
       if (!story && !st.photos.length && !st.rate && !st.vibes.length) { say("Add a line, a photo or a vibe first."); text.focus(); return; }
       const host = st.type === "host" || st.type === "plan";
       // Only hosting an event or planning a Sponty needs the identity check. Sharing how an event went, or that you are going, does not.

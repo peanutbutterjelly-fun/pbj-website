@@ -51,6 +51,8 @@ export function renderHostChat(k, ev, startTab) {
   const plan = isPlan(ev), cap = capacityOf(ev);
   const tabs = plan ? [["requests", "Requests"], ["updates", "Updates"], ["question", "Question"], ["doubts", "Doubts"], ["guests", "Going"]] : [["updates", "Updates"], ["question", "Question"], ["doubts", "Doubts"], ["guests", "Guests"]];
   if (lastEvent !== ev.id) { tab = plan ? "requests" : "updates"; query = ""; filter = "all"; editing = ""; qText = ""; qNote = false; opts = ["", ""]; lastEvent = ev.id; }
+  // Quick questions and doubts have no server storage yet: with the server connected they would never reach anyone, so they are not offered
+  if (apiReady()) for (let i = tabs.length - 1; i >= 0; i--) if (tabs[i][0] === "question" || tabs[i][0] === "doubts") tabs.splice(i, 1);
   if (startTab && tabs.some((t) => t[0] === startTab)) tab = startTab;
   if (!tabs.some((t) => t[0] === tab)) tab = tabs[0][0];
   const id = ensureHostChat(ev.id, { title: ev.title || "Untitled event", area: ev.city || "", when: dayLine(ev), endsOn: ev.dateTo || ev.dateFrom || "", hostName: (ev.organizers || [])[0]?.holder || "" });
@@ -110,7 +112,7 @@ export function renderHostChat(k, ev, startTab) {
         <form id="hc-upd"><fieldset${lock}><h3 class="hc-lab">Your message</h3><textarea name="t" maxlength="600" placeholder="What does everyone need to know?" aria-label="Your update"></textarea>
         <h3 class="hc-lab">Who gets it</h3>${reachStrip(c)}
         <div class="hc-row"><small><span id="hc-un">0</span>/600</small><button type="submit" class="btn small">Send update</button></div></fieldset></form></section>
-        <section class="card hc-card"><h2>Your updates</h2><p class="hc-sub">What you've sent. Pin, edit or withdraw any of it.</p>${mine.length ? `<ul class="hc-log">${(logAll ? mine : mine.slice(0, 4)).map((m) => logRow(c, m)).join("")}</ul>${mine.length > 4 ? `<button type="button" class="hc-link hc-toggle" data-logmore>${logAll ? "Show fewer" : `Show ${mine.length - 4} earlier`}</button>` : ""}` : `<p class="hc-none">Nothing sent yet. Your first update starts the conversation.</p>`}
+        <section class="card hc-card"><h2>Your updates</h2><p class="hc-sub">What you've sent. ${apiReady() ? "" : "Pin, edit or withdraw any of it."}</p>${mine.length ? `<ul class="hc-log">${(logAll ? mine : mine.slice(0, 4)).map((m) => logRow(c, m)).join("")}</ul>${mine.length > 4 ? `<button type="button" class="hc-link hc-toggle" data-logmore>${logAll ? "Show fewer" : `Show ${mine.length - 4} earlier`}</button>` : ""}` : `<p class="hc-none">Nothing sent yet. Your first update starts the conversation.</p>`}
         ${auto.length ? `<button type="button" class="hc-link hc-toggle" data-auto aria-expanded="${showAuto}">${showAuto ? "Hide" : "Show"} automatic activity (${auto.length})</button>${showAuto ? `<p class="hc-sub hc-sub-s">Posted by PB&J, not by you. These can't be edited.</p><ul class="hc-auto">${auto.map((m) => `<li><span>${esc(m.text)}</span><small>${ago(m.at)}</small></li>`).join("")}</ul>` : ""}` : ""}</section>
         </div>`;
     },
@@ -148,7 +150,7 @@ export function renderHostChat(k, ev, startTab) {
       const list = planRequests(ev.id), pend = list.filter((q) => q.status === "pending"), acc = list.filter((q) => q.status === "accepted"), wait = list.filter((q) => q.status === "waiting"), dec = list.filter((q) => q.status === "declined").length, left = spotsLeft(ev.id, cap), auto = planAuto(ev.id);
       const initials = (n) => esc(initialsOf(n));
       const who = (q, sub, acts) => `<li class="hc-req"><span class="hc-av" aria-hidden="true">${initials(q.name)}</span><div class="hc-who"><b>${esc(q.name)}</b><span>${esc(q.handle)}</span>${sub ? `<small>${sub}</small>` : ""}</div>${acts}</li>`;
-      return `<section class="card hc-card"><div class="hc-head"><div><h2>Requests to join</h2><p class="hc-sub">You decide who joins. Everyone here has passed the identity check (marked by hand for now).</p></div>
+      return `<section class="card hc-card"><div class="hc-head"><div><h2>Requests to join</h2><p class="hc-sub">You decide who joins.${apiReady() ? "" : " Everyone here has passed the identity check (marked by hand for now)."}</p></div>
         ${`<label class="hc-sw"><input type="checkbox" id="hc-auto" ${auto ? "checked" : ""}${lock} /><span class="hc-sw-ui" aria-hidden="true"></span><span><b>Auto-approve</b><small>${auto ? "On: people join as they ask, while spots last." : "Off: you approve each person."}</small></span></label>`}</div>
         ${cap ? `<div class="hc-meter"><div class="hc-meter-top"><b>${acc.length} of ${cap} spots filled</b><span>${left} left</span></div><div class="hc-prog" role="img" aria-label="${acc.length} of ${cap} spots filled"><span style="width:${Math.min(100, Math.round((acc.length / cap) * 100))}%"></span></div></div>` : `<p class="hc-banner">Set the number of spots in the Tickets step first. Accept is off until then.</p>`}
         <div class="hc-cols">
@@ -166,7 +168,7 @@ export function renderHostChat(k, ev, startTab) {
     if (editing === m.id) return `<li class="update"><form data-edit="${esc(m.id)}"><textarea name="e" maxlength="600" aria-label="Edit your update">${esc(m.text)}</textarea><div class="hc-row"><small>${plan ? "Members may have already read it." : "Email and text already sent can't be recalled."}</small><span class="hc-acts"><button type="button" class="hc-link" data-ecancel>Cancel</button><button type="submit" class="btn small">Save</button></span></div></form></li>`;
     if (m.retracted) return `<li class="hc-msg gone"><div class="hc-bub"><p>${tidy(m.text)}</p><small>Withdrawn · ${ago(m.at)}</small></div></li>`;
     const upd = m.role === "update";
-    const menu = upd && !closed ? `<span class="hc-mw"><button type="button" class="hc-dots" data-menu aria-label="Options for this update" aria-haspopup="menu" aria-expanded="false">${ic("dots", "1.2em")}</button><div class="hc-menu" role="menu" hidden><button type="button" role="menuitem" data-pin="${esc(m.id)}">${c.pinned === m.id ? "Unpin" : "Pin to top"}</button>${canEdit(m) ? `<button type="button" role="menuitem" data-edit-start="${esc(m.id)}">Edit (${EDIT_WINDOW_MIN} min)</button>` : ""}<button type="button" role="menuitem" class="bad" data-retract="${esc(m.id)}">Withdraw</button></div></span>` : "";
+    const menu = upd && !closed && !apiReady() ? `<span class="hc-mw"><button type="button" class="hc-dots" data-menu aria-label="Options for this update" aria-haspopup="menu" aria-expanded="false">${ic("dots", "1.2em")}</button><div class="hc-menu" role="menu" hidden><button type="button" role="menuitem" data-pin="${esc(m.id)}">${c.pinned === m.id ? "Unpin" : "Pin to top"}</button>${canEdit(m) ? `<button type="button" role="menuitem" data-edit-start="${esc(m.id)}">Edit (${EDIT_WINDOW_MIN} min)</button>` : ""}<button type="button" role="menuitem" class="bad" data-retract="${esc(m.id)}">Withdraw</button></div></span>` : "";
     return `<li class="hc-msg ${m.role}"><div class="hc-bub"><p>${m.role === "question" ? `<span class="hc-mark">Question:</span> ` : ""}${tidy(m.text)}</p><small>${c.pinned === m.id ? `<span class="hc-kind pin">Pinned</span> ` : ""}${ago(m.at)}${m.edited ? " · edited" : ""}</small></div>${menu}</li>`;
   }
 
@@ -185,7 +187,7 @@ export function renderHostChat(k, ev, startTab) {
         const t = upd.t.value; upd.t.value = "";
         // With the server connected the update goes to the event's real chat first, and only shows here once it was sent
         if (apiReady()) { const r = await postServerUpdate(ev.id, t.trim().slice(0, 600)); if (!r.ok) { toast(r.message); upd.t.value = t; sync(); return; } }
-        if (postUpdate(id, t)) toast("Update sent"); paint(true);
+        if (apiReady()) { await loadGuests(ev.id); toast("Update sent"); } else if (postUpdate(id, t)) toast("Update sent"); paint(true);
       });
     }
     body.querySelectorAll("[data-menu]").forEach((b) => b.addEventListener("click", () => {
@@ -289,7 +291,7 @@ export function renderCheckIn(k, ev) {
       <section class="card hc-card"><h2>Check a guest in</h2><p>Scan the QR on their ticket, or type the code printed under it.</p>
         <button type="button" class="btn small ghost ci-scan" data-scan>Scan QR with camera</button>
         <div class="ci-cam" hidden><video playsinline muted></video><p class="hc-note">Hold the ticket's QR in front of the camera.</p><button type="button" class="btn small ghost" data-scan-stop>Stop scanning</button></div>
-        <form id="ci-form" autocomplete="off"><div class="hc-o"><input name="c" class="ci-code" placeholder="PBJ-XXXXXX" aria-label="Ticket code" autocapitalize="characters" /><button type="submit" class="btn small">Check in</button></div></form>
+        <form id="ci-form" autocomplete="off"><div class="hc-o"><input name="c" class="ci-code" placeholder="Ticket code" aria-label="Ticket code" autocapitalize="characters" /><button type="submit" class="btn small">Check in</button></div></form>
         <div id="ci-result" class="ci-result" role="status" aria-live="polite"></div>
 </section>
       <section class="card hc-card"><h2>Guests</h2><div id="ci-prog"></div>
@@ -329,4 +331,6 @@ export function renderCheckIn(k, ev) {
   cam.querySelector("[data-scan-stop]").addEventListener("click", stop);
   live = () => { if (!document.body.contains(listEl)) { live = null; return; } draw(); };
   draw(); form.c.focus();
+  // The door list lives on the server: read it now and every 15 seconds while this screen is open
+  if (apiReady()) { const load = () => loadGuests(ev.id).then(() => { if (listEl.isConnected) draw(); }); load(); const poll = setInterval(() => { if (!listEl.isConnected) clearInterval(poll); else if (!document.hidden) load(); }, 15000); }
 }

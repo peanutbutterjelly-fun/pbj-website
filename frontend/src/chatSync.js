@@ -5,7 +5,7 @@
 //   - a host's update (from the dashboard) is posted to the event's real chat
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
 import { apiReady, currentSession, apiCall } from "./auth.js";
-import { mergeServerChats, mergeServerRequests, mergeServerGuests, setNotifications, hooks } from "./chats.js";
+import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, setNotifications, hooks } from "./chats.js";
 
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
 const at = (h) => (h ? "@" + String(h).replace(/^@/, "") : "@host");
@@ -145,6 +145,7 @@ export async function loadGuests(eventId) {
     const g = await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/guests`);
     mergeServerRequests(eventId, g.guests, g.auto_approve);
     mergeServerGuests("h:" + eventId, g.guests);
+    if (g.chat_id) await apiCall(s, `/api/chats/${g.chat_id}`).then((c) => mergeServerHistory("h:" + eventId, c.messages)).catch(() => {});
     return { spotsLeft: g.spots_left, capacity: g.capacity, auto: g.auto_approve };
   } catch { return null; }
 }

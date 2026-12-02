@@ -19,6 +19,8 @@ export const client = () =>
 
 const storageKey = () => `sb-${new URL(SB_URL).hostname.split(".")[0]}-auth-token`;
 export const hasSavedSession = () => { if (!authReady()) return false; try { return !!localStorage.getItem(storageKey()); } catch { return false; } };
+/** The signed-in person's id as saved in this browser ("" when signed out). Answers at once, without loading the sign-in library. */
+export const savedUserId = () => { if (!authReady()) return ""; try { return JSON.parse(localStorage.getItem(storageKey()))?.user?.id || ""; } catch { return ""; } };
 export const cameFromLink = () => /access_token=|error_description=/.test(location.hash);
 
 // The signed-in session, or null. Doesn't load the library for people who aren't signed in.
@@ -43,6 +45,9 @@ export function takeNext() {
 
 // scope "local" just forgets the sign-in on this device (used when it has already run out)
 export async function signOut(scope = "global") {
+  // guest names and plan requests read from the server must not stay for the next person on this computer
+  try { localStorage.removeItem("pbj-plan-requests"); localStorage.removeItem("pbj-sponty-identity"); const k = "pbj-sponty-chats", all = JSON.parse(localStorage.getItem(k) || "{}"); for (const id of Object.keys(all)) if (all[id]?.serverGuests || id.startsWith("s:")) delete all[id]; localStorage.setItem(k, JSON.stringify(all)); } catch { /* storage blocked: nothing was kept */ }
+  window.dispatchEvent(new Event("pbj-signout"));
   const sb = await client();
   return sb.auth.signOut({ scope });
 }

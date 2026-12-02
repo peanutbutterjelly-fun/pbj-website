@@ -10,12 +10,14 @@
 // (DEMO_AUTO_VERIFY) and the two photos are NOT kept or sent anywhere. When a real service is chosen, replace `runCheck`.
 // The answer is kept in this browser under a Spontys key, so it is shared by both pages and cleared when the member signs out.
 import "./verify.css";
+import { savedUserId } from "./auth.js";
 import { createCutLetter } from "./cutword.js";
 import { PREFIX, read, write, esc } from "./spontysStore.js";
 
 const KEY = PREFIX + "identity";
 const DEMO_AUTO_VERIFY = true;
-export const idStatus = () => (read(KEY, null)?.status === "verified" ? "verified" : "none");
+// The answer belongs to the account that gave it: someone else signing in on this browser is asked again
+export const idStatus = () => { const v = read(KEY, null); return v?.status === "verified" && (v.uid || "") === savedUserId() ? "verified" : "none"; };
 export const isVerified = () => idStatus() === "verified";
 export const verifiedInfo = () => read(KEY, null);
 
@@ -35,7 +37,7 @@ const CAM = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke=
 const runCheck = async ({ idType }) => {
   await new Promise((r) => setTimeout(r, 1300));
   if (!DEMO_AUTO_VERIFY) return false;
-  return write(KEY, { status: "verified", at: Date.now(), idType }) || true;
+  return write(KEY, { status: "verified", at: Date.now(), idType, uid: savedUserId() }) || true;
 };
 
 // The title is cut paper letters, like the site's headlines. The letters are let go when the pop-up closes.
@@ -53,9 +55,12 @@ const cutTitle = (h, letters) => {
 };
 
 let open = null;
+/** True on the live site while there is no real ID service: nobody is asked, and nobody is shown as verified. */
+export const checkOff = DEMO_AUTO_VERIFY && !import.meta.env.DEV;
+
 export function needVerified(reason = "post") {
   // The pretend check is only for trying things out on this computer: the live site never shows a pop-up that asks for ID photos it can't check
-  if (isVerified() || (DEMO_AUTO_VERIFY && !import.meta.env.DEV)) return Promise.resolve(true);
+  if (isVerified() || checkOff) return Promise.resolve(true);
   if (open) return open;
   open = new Promise((resolve) => {
     const prev = document.activeElement;

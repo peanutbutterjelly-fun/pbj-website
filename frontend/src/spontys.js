@@ -5,7 +5,7 @@ import { BADGES, BADGE_ORDER, badgeOf } from "./people.js";
 import { createCutLetter } from "./cutword.js";
 import { unreadCount } from "./chats.js";
 import { myPosts, removePost, postCard, openPhotos } from "./spontysPost.js";
-import { needVerified, isVerified, ICON as SHIELD } from "./verify.js";
+import { needVerified, isVerified, checkOff, ICON as SHIELD } from "./verify.js";
 import { initAccount } from "./spontysAccount.js";
 import { loadRealEvents } from "./realEvents.js";
 import { loadFeatured } from "./featured.js";
@@ -194,7 +194,7 @@ function renderProfile() {
         ${complete ? "" : `<div class="sp-nudge"><a class="btn" href="#/edit">Complete your profile</a></div>`}
       </div>
     </section>
-    ${isVerified() ? "" : `<section class="sp-card sp-verify"><span class="sp-verify-i">${SHIELD}</span><div class="sp-verify-tx"><b class="sp-verify-t">Verify your identity</b><p>Needed to host events, plan a Sponty or join one. Skip it while you browse.</p></div><button type="button" class="btn small" id="sp-verify">Verify now</button></section>`}
+    ${isVerified() || checkOff ? "" : `<section class="sp-card sp-verify"><span class="sp-verify-i">${SHIELD}</span><div class="sp-verify-tx"><b class="sp-verify-t">Verify your identity</b><p>Needed to host events, plan a Sponty or join one. Skip it while you browse.</p></div><button type="button" class="btn small" id="sp-verify">Verify now</button></section>`}
     <div class="pe-seg" role="tablist">${[["saved", "Saved", list.length], ["attended", "Attended", screens.ev.counts().attended], ["hosted", "Hosted", screens.ev.counts().hosted], ["posts", "Posts", myPosts().length]].map(([k, l, n]) => `<button type="button" role="tab" class="${pview === k ? "on" : ""}" data-pv="${k}" aria-selected="${pview === k}">${l} <b>${n}</b></button>`).join("")}</div>
     ${pview === "saved" ? "" : pview === "posts" ? ownPosts() : screens.ev.ownTab(pview)}
     <div class="sp-tiles" role="tablist" ${pview === "saved" ? "" : "hidden"}>${TILES.map(([k, label, ico]) => `<button type="button" class="sp-tile ${tile === k ? "on" : ""}" data-tile="${k}" role="tab" aria-selected="${tile === k}">${svg(I[ico])}<b>${count(k)}</b><span>${label}</span></button>`).join("")}</div>
