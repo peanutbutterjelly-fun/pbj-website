@@ -1,5 +1,7 @@
 // Spontys dashboard (first slice): profile, six list tiles, edit profile and settings, in the style of Corner's profile (see INSPIRATION.md).
 // Nothing is sent anywhere yet: everything is kept in this browser (localStorage) until accounts and a database exist.
+import { HOST_KINDS, KIND_ICON } from "./hostKinds.js";
+import { DIAL_CODES, splitPhone, joinPhone, canRing, NEED_NUMBER } from "./phone.js";
 import { initScreens, ICONS } from "./spontysScreens.js";
 import { BADGES, BADGE_ORDER, badgeOf } from "./people.js";
 import { createCutLetter } from "./cutword.js";
@@ -242,18 +244,27 @@ function renderEdit() {
   const p = profile();
   const field = (name, label, ph = "", type = "text") => `<label>${label}<input name="${name}" type="${type}" value="${esc(p[name])}" placeholder="${ph}" autocomplete="off" /></label>`;
   app.innerHTML = `<a class="back" href="#/profile">← Back to profile</a><div class="sp-bar"><h1 class="cut">Edit profile</h1></div>
-    <form class="sp-card sp-form" id="sp-edit">
+    <form class="sp-card sp-form" id="sp-edit" novalidate>
+      <p class="sp-sub">Your name, photo, bio, areas, badge and socials show on your public profile.</p>
       <div class="sp-photo"><label>${bread(p, "sp-pre")}<span class="pen">${svg(I.pen)}</span><input type="file" accept="image/*" id="sp-file" /></label></div>
       ${field("name", "Name", "Your name")}${field("handle", "@", "handle")}${field("cities", "Areas", "Mumbai, Bandra…")}
-      <label>Bio<textarea name="bio" maxlength="200" placeholder="A line about you">${esc(p.bio)}</textarea></label><p class="sp-count" id="sp-cnt">${p.bio.length}/200</p>
-      <fieldset class="bd-pick"><legend>Your badge</legend><p class="sp-sub">Pick the one that fits you. It shows next to your name everywhere.</p>
-        ${(account.configured() ? BADGE_ORDER.filter((k) => ["vibes", "sponty", "newbie"].includes(k) || p.badge === k) : BADGE_ORDER).map((k) => `<label class="bd-opt ${p.badge === k ? "on" : ""}"><input type="radio" name="badge" value="${k}" ${p.badge === k ? "checked" : ""} /><span class="bd bd-${k}">${esc(BADGES[k].label)}</span><small>${esc(BADGES[k].blurb)}</small></label>`).join("")}</fieldset>
+      <label>Bio<textarea name="bio" maxlength="600" placeholder="A line about you">${esc(p.bio)}</textarea></label><p class="sp-count" id="sp-cnt">${p.bio.length}/600</p>
+      <fieldset class="bd-pick" aria-labelledby="bd-title"><div class="hs-head"><h2 id="bd-title">Your badge</h2></div><p class="sp-sub">Pick the one that fits you. It shows next to your name everywhere.</p>
+        ${BADGE_ORDER.map((k) => { const locked = account.configured() && k === "exclusive" && p.badge !== k; // "exclusive" opens up once the PB&J team gives it
+          return `<label class="bd-opt ${p.badge === k ? "on" : ""} ${locked ? "locked" : ""}"><input type="radio" name="badge" value="${k}" ${p.badge === k ? "checked" : ""} ${locked ? "disabled" : ""} /><span class="bd bd-${k}">${esc(BADGES[k].label)}</span><small>${esc(BADGES[k].blurb)}</small>${locked ? `<small class="bd-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Needs approval</small>` : ""}</label>`; }).join("")}</fieldset>
       ${field("instagram", "Instagram", "@")}${field("youtube", "YouTube", "@")}${field("x", "X", "@")}
+      <section class="sp-host" id="sp-host" aria-labelledby="hs-title" hidden>
+        <div class="hs-head"><h2 id="hs-title">Hosting with PB&amp;J</h2><span class="hs-private" title="Never shown on your public profile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Private<span class="hs-sr">, never shown on your public profile</span></span></div>
+        <p class="hs-why">Needed before your first event.</p>
+        <div id="sp-host-body"><p class="sp-sub">Spreading the jam…</p></div></section>
       <p class="rf-err sp-err" id="sp-err" role="alert" hidden></p>
-      <div class="sp-save"><button class="btn dark" type="submit">Save</button></div></form>`;
+      <div class="sp-save"><button class="btn dark" type="submit">Save</button></div>
+      <p class="hs-go" id="hs-go" hidden><a href="/dashboard.html">Events dashboard →</a></p></form>`;
+  editTouched = false;
+  for (const ev of ["input", "change", "click"]) app.querySelector("#sp-edit").addEventListener(ev, (e) => { if (!e.target.closest?.("#hs-go")) editTouched = true; }, true); // caught on the way down, so menus that stop their own taps still count
   app.querySelectorAll(".bd-opt input").forEach((r) => r.addEventListener("change", () => app.querySelectorAll(".bd-opt").forEach((l) => l.classList.toggle("on", l.contains(r) && r.checked))));
   const bioEl = app.querySelector("textarea");
-  bioEl.addEventListener("input", () => { app.querySelector("#sp-cnt").textContent = bioEl.value.length + "/200"; });
+  bioEl.addEventListener("input", () => { app.querySelector("#sp-cnt").textContent = bioEl.value.length + "/600"; });
   let photo = p.photo;
   app.querySelector("#sp-file").addEventListener("change", (e) => {
     const file = e.target.files[0]; if (!file) return;
@@ -269,19 +280,82 @@ function renderEdit() {
     img.onerror = () => { URL.revokeObjectURL(url); toast("That file couldn't be opened as a picture"); };
     img.src = url;
   });
+  const host = hostingFields(app.querySelector("#sp-host"), app.querySelector("#hs-go"));
+  // Leaving for the dashboard with unsaved changes: say so once, and go on the second tap
+  let warned = false;
+  app.querySelector("#hs-go a").addEventListener("click", (e) => { if (!editTouched || warned) return; e.preventDefault(); warned = true; toast("Press Save first, or tap again to leave without saving"); });
   app.querySelector("#sp-edit").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target)), err = app.querySelector("#sp-err"), btn = e.target.querySelector("[type=submit]");
     f.handle = String(f.handle).toLowerCase().replace(/[^a-z0-9_.]/g, "");
+    if (host.check()) return; // nothing is saved until the call has a number to ring (or the call is switched off)
+    const hosting = host.read(), asking = host.newCall(); // private fields: kept out of the profile saved in this browser
+    for (const k of Object.keys(f)) if (k.startsWith("host_")) delete f[k];
     const next = { ...profile(), ...f, badge: badgeOf(f.badge) || profile().badge, photo };
     if (!write(PROFILE, next)) return; // always kept on this device first (the photo stays picked, so they can try a smaller one)
     // then on the account when signed in (it waits for a sign-in still being restored, and retries a photo that hasn't made it yet)
     btn.disabled = true; err.hidden = true;
-    const r = await account.save(next);
+    let r = await account.save(next);
+    if (r.ok && hosting) r = await account.saveHosting(hosting);
     btn.disabled = false;
     if (!r.ok) { err.textContent = r.message; err.hidden = false; err.scrollIntoView({ block: "center" }); return; }
-    toast("Saved"); location.hash = "#/profile";
+    toast(asking ? "Saved. We'll reach out within 2 working days." : "Saved"); location.hash = "#/profile";
   });
+}
+
+/* Hosting details inside Edit profile (signed in only). read() gives what to save, or null when they never loaded, so a failed load can't wipe them. */
+const CALL_SAYS = { new: "Call requested. We'll reach out within 2 working days.", contacted: "We've reached out to you.", booked: "Your call is booked.", done: "Your call is done. To ask again, switch it off, save, then switch it on." };
+function hostingFields(box, go) {
+  let loaded = false, asked = false; // asked: a call request is already saved
+  const body = box.querySelector("#sp-host-body");
+  const draw = (d) => {
+    const LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.600 1.600M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.600-1.600"/></svg>';
+    const field = (name, label, value, extra, icon = "") => `<label class="hs-field"><span>${label} <i>optional</i></span><em class="hs-box${icon ? " with-icon" : ""}">${icon}<input name="${name}" value="${esc(value)}" ${extra} /></em></label>`; // no example text: an empty box stays empty
+    const phone = splitPhone(d.phone);
+    const phoneField = `<div class="hs-field" role="group" aria-labelledby="hs-phone-l"><span id="hs-phone-l">Phone / WhatsApp <i data-need>optional</i></span><div class="hs-phone"><em class="hs-code"><select name="host_code" aria-label="Country code">${DIAL_CODES.map(([c, n]) => `<option value="${c}" ${phone.code === c ? "selected" : ""}>${n} ${c}</option>`).join("")}<option value="" ${phone.code ? "" : "selected"}>Other</option></select></em><input name="host_phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="32" aria-label="Phone number" value="${esc(phone.number)}" /></div><p class="hs-err" id="hs-phone-err" role="alert" hidden></p><p class="hs-small" data-call-only>Only used to arrange this call and about your events.</p></div>`;
+    const aboutOf = (k) => (k === "PBJ Exclusive Host" ? "Interested in becoming one" : HOST_KINDS.find(([n]) => n === k)?.[1] || ""); // one short line, only for the picked role
+    body.innerHTML = `<div class="hs-group"><fieldset class="hs-kinds"><legend>I'm hosting as</legend>${HOST_KINDS.map(([k]) => `<label class="hs-kind"><input type="radio" name="host_kind" value="${esc(k)}" ${d.host_kind === k ? "checked" : ""} /><svg viewBox="0 0 24 24" aria-hidden="true">${KIND_ICON[k] || ""}</svg><b>${esc(k)}</b><span class="hs-sr">: ${esc(aboutOf(k))}</span></label>`).join("")}</fieldset>
+      <p class="hs-about" aria-hidden="true">${esc(aboutOf(d.host_kind))}</p></div>
+      <div class="hs-fields">${phoneField}${field("host_link", "Instagram or website", d.link, 'type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300"', LINK)}</div>
+      <div class="hs-callbox"><div class="hs-call"><b id="hs-call-t">Book me a pilot host call</b><button type="button" class="sp-switch" role="switch" aria-checked="${Boolean(d.wants_call)}" aria-labelledby="hs-call-t" data-call></button></div>
+      <fieldset class="hs-when" data-call-only><legend>Best time <i>optional</i></legend>${[["evening", "Weekday evening"], ["weekend", "Weekend"]].map(([v, l]) => `<label class="hs-time"><input type="radio" name="host_when" value="${v}" ${d.call_when === v ? "checked" : ""} /><span>${l}</span></label>`).join("")}</fieldset>
+      ${d.wants_call ? `<div class="hs-asked" data-asked><p role="status">${CALL_SAYS[d.call_status] || CALL_SAYS.new}</p><button type="button" class="fd-link" data-cancel-call>Cancel request</button></div>` : ""}</div>`;
+    body.querySelectorAll("[name=host_kind]").forEach((r) => r.addEventListener("change", () => { body.querySelector(".hs-about").textContent = aboutOf(r.value); }));
+    enhanceSelects(body); // the country code opens in the website's own menu, not the computer's
+    const call = body.querySelector("[data-call]");
+    // A pilot call needs a number: the box says so as soon as the switch is on
+    const num = body.querySelector("[name=host_phone]"), err = body.querySelector("#hs-phone-err");
+    const needs = () => {
+      const on = call.getAttribute("aria-checked") === "true";
+      body.querySelector("[data-need]").textContent = on ? "needed for booking pilot host call" : "optional";
+      num.required = on;
+      body.querySelectorAll("[data-call-only]").forEach((e) => { e.hidden = !on; });
+      if (!on || canRing(num.value)) { err.hidden = true; num.removeAttribute("aria-invalid"); num.removeAttribute("aria-describedby"); }
+    };
+    call.addEventListener("click", () => { call.setAttribute("aria-checked", String(call.getAttribute("aria-checked") !== "true")); needs(); });
+    num.addEventListener("input", needs);
+    needs();
+    body.querySelector("[data-cancel-call]")?.addEventListener("click", async (e) => {
+      const b = e.currentTarget; b.disabled = true;
+      const r = await account.cancelCall();
+      if (!r.ok) { b.disabled = false; toast(r.message); return; }
+      asked = false; body.querySelector("[data-asked]").remove(); call.setAttribute("aria-checked", "false"); needs(); toast("Call request cancelled");
+    });
+    asked = Boolean(d.wants_call);
+    loaded = true;
+  };
+  if (account.configured()) account.hosting().then((d) => { if (!box.isConnected || !d) return; box.hidden = false; go.hidden = false; draw(d); })
+    .catch(() => { if (!box.isConnected) return; box.hidden = false; body.innerHTML = `<p class="sp-sub">Couldn't load these just now. They stay as they were.</p>`; });
+  /* Why this can't be saved yet (and takes the person to the box), or "" when all is well */
+  const check = () => {
+    const call = body.querySelector("[data-call]"), num = body.querySelector("[name=host_phone]");
+    if (!loaded || call.getAttribute("aria-checked") !== "true" || canRing(num.value)) return "";
+    const err = body.querySelector("#hs-phone-err");
+    err.textContent = NEED_NUMBER; err.hidden = false; num.setAttribute("aria-invalid", "true"); num.setAttribute("aria-describedby", err.id);
+    num.focus({ preventScroll: true }); num.scrollIntoView({ block: "center" });
+    return NEED_NUMBER;
+  };
+  return { check, newCall: () => loaded && !asked && body.querySelector("[data-call]").getAttribute("aria-checked") === "true", read: () => (loaded ? { host_kind: body.querySelector("[name=host_kind]:checked")?.value || "", phone: joinPhone(body.querySelector("[name=host_code]").value, body.querySelector("[name=host_phone]").value), link: body.querySelector("[name=host_link]").value, wants_call: body.querySelector("[data-call]").getAttribute("aria-checked") === "true", call_when: body.querySelector("[name=host_when]:checked")?.value || "" } : null) };
 }
 
 /* ---------- Settings ---------- */
@@ -291,6 +365,7 @@ function renderSettings() {
   const sw = (k, label, sub) => `<div class="sp-row"><div><b>${label}</b><p class="sp-sub">${sub}</p></div><button type="button" class="sp-switch" role="switch" aria-checked="${pr[k]}" aria-label="${label}" data-pref="${k}"></button></div>`;
   app.innerHTML = `<div class="sp-bar"><h1 class="cut">Settings</h1></div><div class="sp-list">
     <a class="sp-link" href="#/edit">Edit profile</a>
+    <a class="sp-link" href="/dashboard.html">Events dashboard</a>
     <div class="sp-row"><div><small>Birthday</small><input id="sp-bday" class="sp-in" type="date" value="${esc(p.birthday)}" aria-label="Birthday" /></div></div>
     <h2 class="sp-group cut">Notifications</h2>
     ${sw("pushes", "Event alerts", "New events near you in Mumbai")}${sw("reminders", "Reminders", "A nudge before events you're going to")}${sw("friends", "Friends activity", "When people you follow save or go to something")}
@@ -349,7 +424,9 @@ function cutHeadings(root = app) {
 // Whenever a screen replaces the page's content, the old letters are let go and the new headings are cut
 new MutationObserver(() => { cutLetters.forEach((l) => l.dispose()); cutLetters = []; cutHeadings(app); }).observe(app, { childList: true });
 
-const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); if (/^#\/(profile|settings)/.test(location.hash)) route(); } });
+// Edit profile is redrawn with the account's newer copy too (say, a badge just approved), but never once the person has started changing it
+let editTouched = false;
+const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); if (/^#\/(profile|settings)/.test(location.hash) || (location.hash.startsWith("#/edit") && !editTouched)) route(); } });
 const screens = initScreens({ showPosts: () => { pview = "posts"; tile = "all"; if (location.hash === "#/" || location.hash === "" || location.hash === "#") { route(); window.scrollTo({ top: 0 }); } else location.hash = "#/"; }, account, cut: cutHeadings, app, esc, svg, toast, bread, places, writePlaces: (v) => write(PLACES, v), newId, enhanceSelects, profile, firstPage });
 
 /* ---------- Bottom bar (For you, Map, Messages, Search, Profile) and the round "+" button ---------- */

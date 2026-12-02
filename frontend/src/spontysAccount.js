@@ -10,9 +10,10 @@
 import { authReady, apiReady, client, hasSavedSession, cameFromLink, sendLink, signOut, takeNext, fetchMe, saveMe, onAuthChange, deleteAccount, googleButtonHtml, wireGoogle } from "./auth.js";
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { PREFIX, read, write, clearAll } from "./spontysStore.js";
+import { currentKind } from "./hostKinds.js";
 
 const KEY = PREFIX + "profile", DIRTY = PREFIX + "profile-dirty", OWNER = PREFIX + "profile-owner";
-const BIO_MAX = 200; // the screen's limit; the server allows up to 600
+const BIO_MAX = 600; // the same as the server's limit, so a longer "about you" is never cut short
 const SB_URL = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
 const local = () => read(KEY, {});
 const isDirty = () => read(DIRTY, false) === true;
@@ -24,8 +25,8 @@ const toRemote = (p) => ({
   full_name: clean(p.name), city: clean(p.cities), about: clean(String(p.bio ?? "").slice(0, BIO_MAX)), birthday: clean(p.birthday),
   instagram: clean(String(p.instagram || "").replace(/^@/, "")), youtube: clean(String(p.youtube || "").replace(/\s/g, "")),
   x_handle: clean(String(p.x || "").replace(/^@/, "")),
-  // People pick vibes, sponty or newbie themselves; the host badges "pro" and "exclusive" are given by the team, so they are never sent
-  ...(["vibes", "sponty", "newbie"].includes(p.badge) ? { badge: p.badge } : {}),
+  // People pick their badge themselves, except "exclusive": that one is given by the team, so it is never sent
+  ...(["vibes", "sponty", "newbie", "pro"].includes(p.badge) ? { badge: p.badge } : {}),
   ...(p.handle ? { handle: String(p.handle).toLowerCase() } : {}),
 });
 const fromRemote = (me) => ({ name: me.full_name || "", handle: me.handle || "", cities: me.city || "Mumbai", bio: me.about || "", instagram: me.instagram || "", youtube: me.youtube || "", x: me.x_handle || "", birthday: me.birthday || "", photo: me.avatar_url || "", badge: me.badge || "vibes" });
@@ -89,6 +90,26 @@ export function initAccount({ esc, toast, onProfile }) {
     } catch (err) { return problem(err); }
   }
   let lastPhoto = null; // the photo the server has now, so it can be removed once a new one replaces it
+
+  /* ---------- Hosting details: private, so they are read and saved straight from the server and never kept in this browser ---------- */
+  /** { host_kind, phone, link, wants_call }, or null when signed out. Throws when the server can't be read. */
+  async function hosting() {
+    if (!readyDone) await ready;
+    if (!session) return null;
+    const me = await fetchMe(session);
+    return { host_kind: currentKind(me.host_kind), phone: me.phone || "", link: me.link || "", wants_call: Boolean(me.wants_call), call_when: me.call_when || "", call_status: me.call_status || "" };
+  }
+  async function saveHosting(d) {
+    if (!session) return { ok: false, message: "Sign in to save your hosting details." };
+    try { await saveMe(session, { ...(d.host_kind ? { host_kind: d.host_kind } : {}), phone: clean(d.phone), link: clean(d.link), wants_call: Boolean(d.wants_call), call_when: d.wants_call ? clean(d.call_when) : null }); return { ok: true }; }
+    catch (err) { return problem(err); }
+  }
+
+  async function cancelCall() {
+    if (!session) return { ok: false, message: "Sign in to change this." };
+    try { await saveMe(session, { wants_call: false, call_when: null }); return { ok: true }; }
+    catch (err) { return problem(err); }
+  }
 
   /** Gives an account without a handle one (the one typed before, or one made from the name or email), trying a few numbers if taken.
    *  `taken` skips straight to the numbered tries (the plain one was just refused). */
@@ -234,6 +255,7 @@ export function initAccount({ esc, toast, onProfile }) {
       go.disabled = true; f.word.disabled = true; m.hidden = false; m.dataset.tone = ""; m.textContent = "Deleting your account…";
       try {
         await deleteAccount(session);
+        try { localStorage.removeItem("pbj-host-events"); } catch { /* nothing kept */ }
         forget(); close(); toast("Your account has been deleted");
       } catch {
         m.dataset.tone = "bad"; m.textContent = "Couldn't delete your account just now. Check your connection and try again.";
@@ -278,5 +300,5 @@ export function initAccount({ esc, toast, onProfile }) {
     btn?.addEventListener("pointerenter", () => start().catch(() => {}), { once: true });
   }
 
-  return { session: () => session, isSignedIn: () => Boolean(session), email: () => session?.user.email || "", openSheet, deleteForGood, save, pull, nudge, configured, ready: () => ready };
+  return { session: () => session, isSignedIn: () => Boolean(session), email: () => session?.user.email || "", openSheet, deleteForGood, save, hosting, saveHosting, cancelCall, pull, nudge, configured, ready: () => ready };
 }
