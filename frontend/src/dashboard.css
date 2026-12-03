@@ -2679,6 +2679,13 @@ label .info-btn, .section-sub .info-btn { vertical-align: -0.2em; margin-left: 0
 .dash-out { font: inherit; color: inherit; text-transform: inherit; background: none; border: 0; border-bottom: 2px solid transparent; padding: 0.6em 0; cursor: pointer; }
 .dash-out:hover { border-color: var(--bread); }
 .gated [data-nav="list"] { display: none; }
+/* Phones: the four links don't fit beside the logo, so they get their own row, each on one line */
+@media (max-width: 767px) {
+  .dash-top:has(.dash-out:not([hidden])) { flex-wrap: wrap; row-gap: 0.2em; padding-bottom: 0.3em; }
+  .dash-top:has(.dash-out:not([hidden])) .dash-nav { width: 100%; gap: 1.4em; }
+  .dash-top:has(.dash-out:not([hidden])) .dash-nav :is(a, button) { position: relative; white-space: nowrap; border-bottom-width: 1px; line-height: 1.2; }
+  .dash-top:has(.dash-out:not([hidden])) .dash-nav :is(a, button)::after { content: ""; position: absolute; inset: -9px -4px; } /* easier to tap; the underline stays by the word */
+}
 /* Sign-in pop-up */
 .signin-back { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 16px; background: rgba(70, 55, 33, 0.35); backdrop-filter: blur(3px); }
 .signin-pop { width: min(32em, 100%); max-height: calc(100dvh - 32px); overflow-y: auto; display: grid; gap: 0.9em; padding: 1.6em; border: 1px solid var(--line); border-radius: 28px; background: color-mix(in srgb, var(--cream) 94%, var(--bread)); box-shadow: 0 18px 50px rgba(70, 55, 33, 0.28); animation: signin-in 0.35s cubic-bezier(0.34, 1.56, 0.64, 1); }
