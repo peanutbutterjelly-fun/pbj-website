@@ -16,7 +16,7 @@ const isPlan = (ev) => ev.type === "guestlist";
 const appPeople = (c, plan) => attendees(c).filter((a) => !plan || a.via === "In the app");
 const initialsOf = (n) => { const w = String(n).split(/\s+/).filter((x) => /[a-z0-9]/i.test(x)); return (n.includes("@") || /^\+?\d/.test(n) ? "G" : w.slice(0, 2).map((x) => x[0]).join("")).toUpperCase(); };
 // One person per card, the same everywhere: avatar, name, small details, and an action on the right
-const personRow = (esc, a, label, extra = "") => `<li class="hc-req one"><span class="hc-av" aria-hidden="true">${esc(initialsOf(a.name))}</span><div class="hc-who"><b>${esc(a.name)}</b><span>${esc(a.via)}</span>${a.via !== "Guest login" && a.contact && a.contact !== a.name ? `<span>${esc(a.contact)}</span>` : ""}<small class="hc-codes">${a.checkedIn ? `<em class="hc-in hc-in-who">✓ Checked in</em>` : ""}<code>${esc(a.code)}</code></small></div><span class="hc-acts">${a.checkedIn ? `<em class="hc-in hc-in-act">✓ Checked in</em>` : ""}<button type="button" class="btn small ${a.checkedIn ? "ghost" : ""}" data-ci="${esc(a.key)}" data-on="${a.checkedIn ? 0 : 1}">${label}</button></span></li>`;
+const personRow = (esc, a, label, extra = "") => `<li class="hc-req one"><span class="hc-av" aria-hidden="true">${esc(initialsOf(a.name))}</span><div class="hc-who"><b>${esc(a.name)}</b><span>${esc(a.via)}</span>${a.via !== "Guest login" && a.contact && a.contact !== a.name ? `<span>${esc(a.contact)}</span>` : ""}<small class="hc-codes">${a.checkedIn ? `<em class="hc-in hc-in-who">✓ Checked in</em>` : ""}${a.code ? `<code>${esc(a.code)}</code>` : ""}</small></div><span class="hc-acts">${a.checkedIn ? `<em class="hc-in hc-in-act">✓ Checked in</em>` : ""}<button type="button" class="btn small ${a.checkedIn ? "ghost" : ""}" data-ci="${esc(a.key)}" data-on="${a.checkedIn ? 0 : 1}">${label}</button></span></li>`;
 // The spots. With the server connected, count what it counts: free tickets that are switched on and live.
 const capacityOf = (ev) => (ev.tickets || []).filter((t) => !apiReady() || (!t.paid && t.enabled !== false && (t.status || "Live") === "Live")).reduce((n, t) => n + (+t.qty || 0), 0);
 const templates = (ev) => [
@@ -99,7 +99,7 @@ export function renderHostChat(k, ev, startTab) {
   const guestRows = (c) => {
     const all = appPeople(c, plan), q = query.trim().toLowerCase();
     const list = all.filter((a) => (filter === "all" || (filter === "in" ? a.checkedIn : !a.checkedIn)) && (!q || [a.name, a.contact, a.code].join(" ").toLowerCase().includes(q)));
-    return list.length ? `<ul class="hc-reqs">${list.map((a) => personRow(esc, a, a.checkedIn ? "Undo" : "Check in")).join("")}</ul>` : `<p class="hc-none">${all.length ? "No one matches." : "Nobody yet."}</p>`;
+    return list.length ? `<ul class="hc-reqs">${list.map((a) => personRow(esc, plan ? { ...a, code: "" } : a, a.checkedIn ? "Undo" : "Check in")).join("")}</ul>` : `<p class="hc-none">${all.length ? "No one matches." : "Nobody yet."}</p>`;
   };
   const progress = (c) => { const all = appPeople(c, plan), n = all.filter((a) => a.checkedIn).length; return meter(n, all.length, "checked in", "to go"); };
 
@@ -291,14 +291,14 @@ export function renderCheckIn(k, ev) {
       <span class="pill ${badge[1]} big">${badge[0]}</span>
     </div>
     <div class="hc-body">
-      <section class="card hc-card"><h2>Check a guest in</h2><p>${apiReady() ? "Type the code on their ticket, or find their name in the list." : "Scan the QR on their ticket, or type the code printed under it."}</p>
-        <button type="button" class="btn small ghost ci-scan" data-scan ${apiReady() ? "hidden" : ""}>Scan QR with camera</button>
+      <section class="card hc-card"><h2>Check a guest in</h2><p>${isPlan(ev) ? "Find their name in the list and tap Check in." : "Scan the QR on their ticket, type the code under it, or find their name in the list."}</p>
+        <div ${isPlan(ev) ? "hidden" : ""}><button type="button" class="btn small ghost ci-scan" data-scan>Scan QR with camera</button>
         <div class="ci-cam" hidden><video playsinline muted></video><p class="hc-note">Hold the ticket's QR in front of the camera.</p><button type="button" class="btn small ghost" data-scan-stop>Stop scanning</button></div>
-        <form id="ci-form" autocomplete="off"><div class="hc-o"><input name="c" class="ci-code" placeholder="Ticket code" aria-label="Ticket code" autocapitalize="characters" /><button type="submit" class="btn small">Check in</button></div></form>
+        <form id="ci-form" autocomplete="off"><div class="hc-o"><input name="c" class="ci-code" placeholder="Ticket code" aria-label="Ticket code" autocapitalize="characters" /><button type="submit" class="btn small">Check in</button></div></form></div>
         <div id="ci-result" class="ci-result" role="status" aria-live="polite"></div>
 </section>
       <section class="card hc-card"><h2>Guests</h2><div id="ci-prog"></div>
-        <div class="hc-tools"><input id="ci-search" type="search" placeholder="Search name, contact or code" aria-label="Search guests" /></div><div id="ci-list"></div></section>
+        <div class="hc-tools"><input id="ci-search" type="search" placeholder="${isPlan(ev) ? "Search name or contact" : "Search name, contact or code"}" aria-label="Search guests" /></div><div id="ci-list"></div></section>
     </div>`;
   app.querySelector("[data-back]").addEventListener("click", () => { location.hash = "#/event/" + ev.id + "/chat"; });
   const res = app.querySelector("#ci-result"), listEl = app.querySelector("#ci-list"), form = app.querySelector("#ci-form"), search = app.querySelector("#ci-search");
@@ -306,7 +306,7 @@ export function renderCheckIn(k, ev) {
     const c = chatById(id), all = appPeople(c, isPlan(ev)), n = all.filter((a) => a.checkedIn).length, q = search.value.trim().toLowerCase();
     app.querySelector("#ci-prog").innerHTML = `<div class="hc-meter"><div class="hc-meter-top"><b>${n} of ${all.length} checked in</b><span>${all.length - n} still to come</span></div><div class="hc-prog" role="img" aria-label="${n} of ${all.length} checked in"><span style="width:${all.length ? Math.round((n / all.length) * 100) : 0}%"></span></div></div>`;
     const rows = all.filter((a) => !q || [a.name, a.contact, a.code].join(" ").toLowerCase().includes(q)).sort((a, b) => (a.checkedIn ? 1 : 0) - (b.checkedIn ? 1 : 0) || a.name.localeCompare(b.name));
-    listEl.innerHTML = rows.length ? `<ul class="hc-reqs">${rows.map((a) => personRow(esc, a, a.checkedIn ? "Undo" : "Check in")).join("")}</ul>` : `<p class="hc-none">${all.length ? "No one matches." : "No guests yet. Guests appear here once they have tickets."}</p>`;
+    listEl.innerHTML = rows.length ? `<ul class="hc-reqs">${rows.map((a) => personRow(esc, isPlan(ev) ? { ...a, code: "" } : a, a.checkedIn ? "Undo" : "Check in")).join("")}</ul>` : `<p class="hc-none">${all.length ? "No one matches." : "No guests yet. Guests appear here once they have tickets."}</p>`;
   };
   const say = (cls, text) => { res.className = "ci-result " + cls; res.textContent = text; };
   form.addEventListener("submit", (e) => { e.preventDefault(); const v = form.c.value.trim(); if (!v) { form.c.focus(); return; }
@@ -335,7 +335,7 @@ export function renderCheckIn(k, ev) {
         else { cv.width = vid.videoWidth; cv.height = vid.videoHeight; cx.drawImage(vid, 0, 0); const q = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height); if (q) handle(q.data); } } catch {} }, 300); });
   cam.querySelector("[data-scan-stop]").addEventListener("click", stop);
   live = () => { if (!document.body.contains(listEl)) { live = null; return; } draw(); };
-  draw(); form.c.focus();
+  draw(); if (!isPlan(ev)) form.c.focus();
   // The door list lives on the server: read it now and every 15 seconds while this screen is open
   if (apiReady()) { const load = () => loadGuests(ev.id).then(() => { if (listEl.isConnected) draw(); }); load(); const poll = setInterval(() => { if (!listEl.isConnected) clearInterval(poll); else if (!document.hidden) load(); }, 15000); }
 }
