@@ -186,6 +186,14 @@ def test_giving_a_ticket_back_leaves_the_chat(api):
     assert c.get(f"/api/chats/{chat_id}", headers=token(host)).json()["members"] == 1  # the host stays
 
 
+def test_my_tickets_say_which_are_plans(api):
+    c, pg = api
+    host, fan = person(pg, "host_kind"), person(pg, "fan_kind")
+    plan = event(pg, host, kind="guestlist")
+    c.put(f"/api/events/{plan}/ticket", headers=token(fan))
+    assert c.get("/api/me/tickets", headers=token(fan)).json()[0]["event_type"] == "guestlist"
+
+
 def test_nobody_reads_another_persons_tickets(api):
     c, pg = api
     host, fan, other = person(pg, "host7"), person(pg, "fan7"), person(pg, "other7")
