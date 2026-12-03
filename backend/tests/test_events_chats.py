@@ -194,7 +194,7 @@ def test_my_tickets_say_which_are_plans(api):
     assert c.get("/api/me/tickets", headers=token(fan)).json()[0]["event_type"] == "guestlist"
 
 
-def test_people_going_see_first_names_unless_hidden(api):
+def test_people_going_see_only_first_names_people_chose_to_show(api):
     c, pg = api
     host, a, b, stranger = (person(pg, n) for n in ("host_who", "who_a", "who_b", "who_x"))
     with psycopg.connect(pg, autocommit=True) as conn:
@@ -205,10 +205,13 @@ def test_people_going_see_first_names_unless_hidden(api):
     chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(a)).json()["chat_id"]
     c.put(f"/api/events/{eid}/ticket", headers=token(b))
     seen = lambda who: c.get(f"/api/chats/{chat_id}", headers=token(who)).json()  # noqa: E731
-    assert seen(a)["people"] == [{"name": "Bela", "avatar": photo}] and seen(a)["hidden"] is False  # no surname
+    assert seen(a)["people"] == [] and seen(b)["people"] == [] and seen(a)["hidden"] is True  # nobody is shown until they choose to be
     hide = lambda who, on: c.put(f"/api/chats/{chat_id}/hidden", json={"hidden": on}, headers=token(who))  # noqa: E731
     assert hide(stranger, True).status_code == 404 and c.put(f"/api/chats/{chat_id}/hidden", json={"hidden": True}).status_code == 401
-    assert hide(b, True).status_code == 200
+    assert hide(b, False).status_code == 200 and seen(b)["hidden"] is False
+    assert seen(a)["people"] == [{"name": "Bela"}]  # no surname, and no photo (its link holds the account id)
+    assert str(b) not in json.dumps(seen(a)) and seen(b)["people"] == []
+    assert hide(a, False).status_code == 200 and hide(b, True).status_code == 200
     assert seen(a)["people"] == [] and seen(a)["members"] == 3 and seen(b)["hidden"] is True
     assert [p["name"] for p in seen(b)["people"]] == ["Asha"]
     assert [p["name"] for p in seen(host)["people"]] == ["Asha", "Bela"] and len(guests(c, host, eid)) == 2  # the host still sees everyone
@@ -230,7 +233,7 @@ def test_people_going_see_first_names_unless_hidden(api):
     plan_chat = c.get("/api/me/tickets", headers=token(a)).json()
     plan_chat = next(t["chat_id"] for t in plan_chat if t["event_id"] == plan)
     assert c.get(f"/api/chats/{plan_chat}", headers=token(a)).json()["people"] == []
-    assert c.get(f"/api/chats/{plan_chat}", headers=token(host)).json()["people"] == [{"name": "Asha", "avatar": None}]
+    assert c.get(f"/api/chats/{plan_chat}", headers=token(host)).json()["people"] == [{"name": "Asha"}]
 
 
 def test_nobody_reads_another_persons_tickets(api):
