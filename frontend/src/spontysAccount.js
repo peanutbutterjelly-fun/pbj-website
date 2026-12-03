@@ -12,6 +12,9 @@ import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.j
 import { PREFIX, read, write, clearAll } from "./spontysStore.js";
 import { currentKind } from "./hostKinds.js";
 
+const AFTER = "pbj-return-to"; // the screen someone was on when asked to sign in, so the emailed link brings them back to it
+const rememberPlace = () => { try { localStorage.setItem(AFTER, JSON.stringify({ at: Date.now(), hash: location.hash || "#/" })); } catch { /* private mode: they land on their profile */ } };
+const takePlace = () => { try { const p = JSON.parse(localStorage.getItem(AFTER) || "null"); localStorage.removeItem(AFTER); return p && Date.now() - p.at < 3600e3 && String(p.hash).startsWith("#/") ? p.hash : ""; } catch { return ""; } };
 const KEY = PREFIX + "profile", DIRTY = PREFIX + "profile-dirty", OWNER = PREFIX + "profile-owner";
 const BIO_MAX = 600; // the same as the server's limit, so a longer "about you" is never cut short
 const SB_URL = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
@@ -193,15 +196,16 @@ export function initAccount({ esc, toast, onProfile }) {
   const label = () => { if (btn) btn.textContent = session ? "Account" : "Sign in"; };
 
   let draws = new Set(); // open sign-in cards redraw when the session changes
-  function openSheet(msg = "") {
+  function openSheet(msg = "", why = "") {
     if (!configured()) { toast("Sign-in isn't connected yet"); return; }
+    if (!session) rememberPlace();
     start();
     document.querySelector(".wd-back.si")?.remove();
     const back = document.createElement("div"); back.className = "wd-back si";
     const draw = () => {
       back.innerHTML = session
         ? `<div class="wd-card" role="dialog" aria-modal="true" aria-label="Your account"><h2>Signed in</h2><p class="sp-sub">${esc(session.user.email || "")}</p><p class="gt-note">Your profile is saved to your account, so it is the same on every device. Signing out clears it from this device.</p><p class="si-msg" id="si-msg" role="status" hidden></p><div class="wd-btns"><button type="button" class="btn small ghost" data-close>Close</button><button type="button" class="btn small" data-out>Sign out</button></div></div>`
-        : `<form class="wd-card" role="dialog" aria-modal="true" aria-label="Sign in" novalidate><h2>Sign in</h2><p class="gt-note">We'll email you a link. Tap it and you're in. No password to remember.</p>
+        : `<form class="wd-card" role="dialog" aria-modal="true" aria-label="Sign in" novalidate><h2>Sign in</h2><p class="gt-note">${why ? esc(why) + " " : ""}We'll email you a link. No password.</p>
             ${googleButtonHtml()}
             <label class="si-f"><span>Email</span><input name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required /></label>
             <p class="si-msg" id="si-msg" role="status" ${msg ? "" : "hidden"}>${esc(msg)}</p>
@@ -288,7 +292,7 @@ export function initAccount({ esc, toast, onProfile }) {
       if (s && (event === "SIGNED_IN" || event === "INITIAL_SESSION")) setTimeout(pull, 0);
       else if (event !== "TOKEN_REFRESHED") setTimeout(() => onProfile?.(), 0); // the nudge and Settings follow the change
       if (event === "INITIAL_SESSION") markReady();
-    }).catch((err) => { started = null; markReady(); throw err; }));
+    }).catch((err) => { started = null; markReady(); onProfile?.(); throw err; }));
   }
   if (configured()) {
     // Coming back from the email link: finish signing in, tidy the address bar and land on the profile
@@ -296,7 +300,7 @@ export function initAccount({ esc, toast, onProfile }) {
       const err = linkError();
       start().then(() => client()).then((sb) => sb.auth.getSession()).then(() => {
         takeNext(); // this page is where the link was meant to land
-        history.replaceState(history.state, "", location.pathname + location.search + "#/profile");
+        history.replaceState(history.state, "", location.pathname + location.search + (takePlace() || "#/profile")); // back to where they were
         window.dispatchEvent(new HashChangeEvent("hashchange"));
         if (err) openSheet(err.includes("expired") ? "That link has expired. Ask for a new one." : "That link didn't work. Ask for a new one.");
         else toast("You're signed in");
@@ -306,5 +310,8 @@ export function initAccount({ esc, toast, onProfile }) {
     btn?.addEventListener("pointerenter", () => start().catch(() => {}), { once: true });
   }
 
-  return { session: () => session, isSignedIn: () => Boolean(session), email: () => session?.user.email || "", openSheet, deleteForGood, save, hosting, saveHosting, cancelCall, pull, nudge, configured, ready: () => ready };
+  /** Should this person be asked to sign in before using something of their own? Not while a saved sign-in is still being restored. */
+  const needsSignIn = () => configured() && !session && !(!readyDone && (hasSavedSession() || cameFromLink()));
+
+  return { needsSignIn, session: () => session, isSignedIn: () => Boolean(session), email: () => session?.user.email || "", openSheet, deleteForGood, save, hosting, saveHosting, cancelCall, pull, nudge, configured, ready: () => ready };
 }
