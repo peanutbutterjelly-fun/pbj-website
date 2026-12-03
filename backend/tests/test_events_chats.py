@@ -186,6 +186,31 @@ def test_giving_a_ticket_back_leaves_the_chat(api):
     assert c.get(f"/api/chats/{chat_id}", headers=token(host)).json()["members"] == 1  # the host stays
 
 
+def test_people_going_see_first_names_unless_hidden(api):
+    c, pg = api
+    host, a, b, stranger = (person(pg, n) for n in ("host_who", "who_a", "who_b", "who_x"))
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.profiles set full_name = 'Asha Rao' where id = %s", (a,))
+        conn.execute("update public.profiles set full_name = 'Bela Shah' where id = %s", (b,))
+    eid = event(pg, host)
+    chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(a)).json()["chat_id"]
+    c.put(f"/api/events/{eid}/ticket", headers=token(b))
+    seen = lambda who: c.get(f"/api/chats/{chat_id}", headers=token(who)).json()  # noqa: E731
+    assert seen(a)["people"] == [{"name": "Bela", "avatar": seen(a)["people"][0]["avatar"]}] and seen(a)["hidden"] is False
+    hide = lambda who, on: c.put(f"/api/chats/{chat_id}/hidden", json={"hidden": on}, headers=token(who))  # noqa: E731
+    assert hide(stranger, True).status_code == 404 and c.put(f"/api/chats/{chat_id}/hidden", json={"hidden": True}).status_code == 401
+    assert hide(b, True).status_code == 200
+    assert seen(a)["people"] == [] and seen(a)["members"] == 3 and seen(b)["hidden"] is True
+    assert [p["name"] for p in seen(b)["people"]] == ["Asha"]
+    assert len(guests(c, host, eid)) == 2  # the host still sees everyone
+    c.delete(f"/api/events/{eid}/ticket", headers=token(b))
+    assert seen(a)["people"] == []
+    c.put(f"/api/events/{eid}/ticket", headers=token(b))
+    assert seen(a)["people"] == [] and seen(b)["hidden"] is True  # still hidden after asking again
+    assert hide(b, False).status_code == 200 and [p["name"] for p in seen(a)["people"]] == ["Bela"]
+    assert hide(host, True).status_code == 404  # the host has no ticket to hide
+
+
 def test_nobody_reads_another_persons_tickets(api):
     c, pg = api
     host, fan, other = person(pg, "host7"), person(pg, "fan7"), person(pg, "other7")
