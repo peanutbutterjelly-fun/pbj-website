@@ -462,8 +462,9 @@ def test_every_part_of_a_place_or_time_is_told_once(api):
         assert save(venue="Bandstand", venueAddress="1 Sea Road", venueLat=19.1, venueLon=72.8) == ["The place is now set: Bandstand."]
         assert save() == []
         assert save(showEnd=False, end={"h": "23", "m": "00"}) == []  # guests don't see this end time
-        assert save(start={"h": "21", "m": "30"}, showEnd=True)[0].endswith(" · 21:30 to 23:00.")
-        assert save(end={"h": "23", "m": "45"})[0].endswith(" · 21:30 to 23:45.")
+        for changes, ending in (({"start": {"h": "21", "m": "30"}, "showEnd": True}, "23:00"), ({"end": {"h": "23", "m": "45"}}, "23:45")):
+            told = save(**changes)
+            assert len(told) == 1 and told[0].endswith(f" · 21:30 to {ending}.")
         assert save(city="Thane") == ["The place changed: Bandstand, Thane."]
         assert save(venueAddress="2 Sea Road") == ["The address changed: Bandstand, 2 Sea Road."]
         assert len(save(venueLat=19.2)) == 1
@@ -478,6 +479,12 @@ def test_every_part_of_a_place_or_time_is_told_once(api):
         # no longer decided, then set again
         assert save(hideLocation=False) == []
         assert save(venue="", venueAddress="", venueLat=None, venueLon=None) == ["The place is no longer set. The host will share the new one."]
+        assert save(city="") == ["The place is no longer set. The host will share the new one."]
         assert save(venue="Bandstand") == ["The place is now set: Bandstand."]
         with pytest.raises(psycopg.errors.InsufficientPrivilege):  # it holds hidden addresses
             conn.execute("select * from public.event_told")
+        # a listed event whose date wasn't known gets its first one
+        conn.execute("reset role")
+        conn.execute("update public.event_told set timing = timing || %s::jsonb where event_id = %s", (json.dumps({"from": None, "to": None}), eid))
+        told = save()
+        assert len(told) == 1 and told[0].startswith("The date is now set: ")

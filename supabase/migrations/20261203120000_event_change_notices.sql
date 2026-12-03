@@ -93,8 +93,8 @@ begin
     line := case when now_at->>'venue' = '' and was_at->>'venue' <> '' then 'The place is no longer set. The host will share the new one.'
                  else 'The place changed. Open the event to see the new one.' end;
   elsif now_at->>'venue' = '' then
-    line := case when was_at->>'venue' <> '' then 'The place is no longer set. The host will share the new one.'
-                 when now_at->>'city' <> '' then 'The place changed: ' || (now_at->>'city') || '.' end;
+    line := case when was_at->>'venue' <> '' or now_at->>'city' = '' then 'The place is no longer set. The host will share the new one.'
+                 else 'The place changed: ' || (now_at->>'city') || '.' end;
   elsif was_at->>'venue' = '' then
     line := 'The place is now set: ' || (now_at->>'venue') || '.';
   elsif now_at->>'city' <> was_at->>'city' then
@@ -104,9 +104,7 @@ begin
   else
     line := 'The address changed: ' || concat_ws(', ', now_at->>'venue', nullif(now_at->>'address', '')) || '.';
   end if;
-  if line is not null then
-    perform public.say_in_event_chat(ev.id, ev.host_id, line);
-  end if;
+  perform public.say_in_event_chat(ev.id, ev.host_id, line);
 end;
 $$;
 revoke execute on function public.tell_place(public.events, jsonb) from public, anon, authenticated;
@@ -126,12 +124,11 @@ begin
     select t.timing into was_on from public.event_told t where t.event_id = new.id for update;
     if was_on is distinct from now_on then
       update public.event_told set timing = now_on where event_id = new.id;
-      if was_on->>'from' is not null then
-        perform public.say_in_event_chat(new.id, new.host_id, 'The date or time changed: ' || to_char(new.starts_on, 'Dy, FMDD Mon YYYY')
+      perform public.say_in_event_chat(new.id, new.host_id,
+        case when was_on->>'from' is null then 'The date is now set: ' else 'The date or time changed: ' end || to_char(new.starts_on, 'Dy, FMDD Mon YYYY')
           || case when new.ends_on > new.starts_on then ' to ' || to_char(new.ends_on, 'FMDD Mon YYYY') else '' end
           || case when now_on->>'start' <> '' then ' · ' || (now_on->>'start')
                || case when now_on->>'end' <> '' then ' to ' || (now_on->>'end') else '' end else '' end || '.');
-      end if;
     end if;
   end if;
   -- A hidden place is compared when the host-only half is saved (below), right after this
