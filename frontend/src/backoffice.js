@@ -113,7 +113,7 @@ function ask({ title, text = "", field = null, confirm = "OK", danger = false })
 
 function signedOut(message = "") {
   login = null;
-  if (!message) unsavedNotes.clear(); // signed out on purpose
+  unsavedNotes.clear(); // the next person to sign in here never sees them
   try { sessionStorage.removeItem(KEY); } catch { /* nothing kept */ }
   $("#app").hidden = true;
   $("#login").hidden = false;
