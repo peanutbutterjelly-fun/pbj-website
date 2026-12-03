@@ -18,7 +18,7 @@ MUMBAI = timezone(timedelta(hours=5, minutes=30))  # India has one time zone and
 
 COLUMNS = (
     "id, full_name, avatar_url, city, role, phone, host_kind, link, about, wants_call, onboarded_at,"
-    " handle, instagram, youtube, x_handle, badge, birthday, attended_visibility, created_at, updated_at"
+    " handle, instagram, youtube, x_handle, badge, birthday, attended_visibility, created_at, updated_at, call_when"
 )
 
 
@@ -31,6 +31,7 @@ class ProfileUpdate(BaseModel):
     link: str | None = Field(default=None, max_length=300)
     about: str | None = Field(default=None, max_length=600)  # the one short "about me" text, shown on the public profile too
     wants_call: bool | None = None
+    call_when: Literal["evening", "weekend"] | None = None  # when they'd like the pilot host call
     onboarded: bool | None = None  # true marks the welcome steps as done (the first time only)
     # Letters, numbers, dots and underscores, 3 to 30 characters. Always saved in lowercase.
     handle: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.]{3,30}$")
@@ -66,7 +67,10 @@ class ProfileUpdate(BaseModel):
 
 @router.get("")
 def read_me(user: LoggedIn, db: Db) -> dict:
-    row = db.execute(f"select {COLUMNS} from public.profiles where id = %s", (user.id,)).fetchone()
+    # call_status: where their pilot host call stands (the team's note stays out)
+    row = db.execute(f"""select {COLUMNS}, call_status from public.profiles
+                         left join lateral (select status as call_status from public.call_requests where user_id = profiles.id) c on true
+                         where id = %s""", (user.id,)).fetchone()
     if row is None:
         raise HTTPException(404, "Profile not found")
     return {**row, "email": user.email}

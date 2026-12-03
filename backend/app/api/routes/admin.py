@@ -4,6 +4,7 @@ Every route here needs the back office login (admin_auth.py); anyone else gets 4
   - overview: the numbers on the first screen
   - events: every event (drafts too), mark one reviewed, hide it from the site (with a reason) or bring it back, delete it
   - people: find anyone, make them a host, give a badge, mark them identity-verified by hand
+  - calls: people who asked for a pilot host call, where each one stands, and a private note
   - leads: the List Your Event sign-ups and forms
   - reports: what members flagged, and marking them done
   - featured: the "What you missed" highlights and "Lists for you" on Spontys
@@ -54,6 +55,8 @@ def overview(db: Db) -> dict:
              (select count(*) from public.profiles) as people,
              (select count(*) from public.profiles where role = 'host') as hosts,
              (select count(*) from public.profiles where verified_at is not null) as verified,
+             (select count(*) from public.profiles p join public.call_requests c on c.user_id = p.id
+              where p.wants_call and c.status = 'new') as calls_waiting,
              (select count(*) from public.events) as events,
              (select count(*) from public.events where status in ('published', 'coming', 'soldout') and hidden_at is null) as live_events,
              (select count(*) from public.events where reviewed_at is null and status <> 'draft') as to_review,
@@ -176,6 +179,40 @@ def change_person(person_id: UUID, body: PersonChange, db: Db) -> dict:
         raise HTTPException(422, "Nothing to change")
     return one(db.execute(f"update public.profiles set {', '.join(sets)} where id = %(id)s returning id, role, badge, verified_at",
                           args).fetchone(), "Person")
+
+
+# ---- pilot host calls ----
+
+@router.get("/calls")
+def list_calls(db: Db, show: Literal["open", "new", "contacted", "booked", "done", "all"] = "open", limit: Limit = 200) -> list[dict]:
+    """Who is waiting for a call, longest wait first. Someone who switched the request off drops off the list."""
+    where = {"open": "c.status <> 'done'", "all": "true"}.get(show, "c.status = %(show)s")
+    return db.execute(
+        f"""select p.id, p.full_name, p.handle, p.host_kind, p.link, p.phone, p.call_when, u.email,
+                   c.requested_at, c.status, c.note, c.updated_at
+            from public.call_requests c join public.profiles p on p.id = c.user_id left join auth.users u on u.id = p.id
+            where p.wants_call and {where} order by c.requested_at, p.id limit %(limit)s""",
+        {"show": show, "limit": limit},
+    ).fetchall()
+
+
+class CallChange(BaseModel):
+    status: Literal["new", "contacted", "booked", "done"] | None = None
+    note: str | None = Field(default=None, max_length=500)  # for the team only
+
+
+@router.patch("/calls/{person_id}")
+def change_call(person_id: UUID, body: CallChange, db: Db) -> dict:
+    changes = body.model_dump(exclude_unset=True)
+    if "status" in changes and changes["status"] is None:
+        del changes["status"]
+    if "note" in changes:
+        changes["note"] = (changes["note"] or "").strip() or None
+    if not changes:
+        raise HTTPException(422, "Nothing to change")
+    sets = ", ".join(f"{name} = %({name})s" for name in changes)  # names come from the model, not the user
+    return one(db.execute(f"update public.call_requests set {sets}, updated_at = now() where user_id = %(id)s returning status, note",
+                          {**changes, "id": person_id}).fetchone(), "Call request")
 
 
 # ---- leads ----
