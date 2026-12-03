@@ -157,3 +157,5 @@ a.bo-stat:hover { transform: translateY(-3px) rotate(-0.4deg); }
   .bo-table td.actions { text-align: left; white-space: normal; display: flex; flex-wrap: wrap; gap: 0.4em; padding-top: 0.8em; }
   .bo-table td.actions .bo-btn + .bo-btn { margin-left: 0; }
 }
+/* pilot host calls: the note box fills its cell */
+.bo-table textarea[data-call-note] { display: block; width: 100%; min-width: 14em; margin-bottom: 0.5em; padding: 0.6em 0.8em; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; font: inherit; resize: vertical; }
