@@ -2,7 +2,7 @@
 // The rules (who can post, who gets updates, how "I'm in" works) are written at the top of chats.js.
 import { EVENTS } from "./eventsData.js";
 import { personBy } from "./people.js";
-import { markNotificationsRead, loadOlderNotifications, ticketCard } from "./chatSync.js";
+import { markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden } from "./chatSync.js";
 import { savedUserId } from "./auth.js";
 import { notifications, seenAt, waitingDoubts, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
@@ -174,10 +174,26 @@ export function initChats(k) {
   }
   function openGoing(id) {
     const c = chatById(id); if (!c) return;
-    sheet(`<h2 class="cut">Who's going</h2><p class="sp-sub">${esc(c.title)} · ${c.count ?? c.members.length} ${(c.count ?? c.members.length) === 1 ? "person" : "people"}</p>
-      <ul class="ch-whos">${c.members.map((m) => `<li><span class="ch-pav">${bread({ name: m.name })}</span><b>${esc(m.handle === "me" ? "You" : m.name)}</b>${m.handle === "me" ? "" : `<small>${esc(m.handle)}</small>`}</li>`).join("")}${c.count > c.members.length ? `<li><b>+ ${c.count - c.members.length} more</b></li>` : ""}</ul>
+    const total = c.count ?? c.members.length;
+    // a real chat knows who is going by first name, if they chose to show it; everyone else is only counted
+    const list = (cur) => {
+      const rest = total - cur.members.length;
+      return cur.members.map((m) => `<li><span class="ch-pav">${bread({ name: m.name })}</span><b>${esc(m.handle === "me" ? "You" : m.name)}</b>${m.handle === "me" ? (cur.server && cur.hidden !== false ? "<small>Name hidden</small>" : "") : cur.server ? "" : `<small>${esc(m.handle)}</small>`}</li>`).join("") + (rest > 0 ? `<li><b>+ ${rest} more</b></li>` : "");
+    };
+    sheet(`<h2 class="cut">Who's going</h2><p class="sp-sub">${esc(c.title)} · ${total} ${total === 1 ? "person" : "people"}</p>
+      <ul class="ch-whos">${list(c)}</ul>
+      ${c.server ? `<div class="ch-show"><div><b id="ch-show-t">Show my name</b><small id="ch-show-n">When on, others going see your first name. The ${asker(c)} always sees you.</small></div><button type="button" class="sp-switch" role="switch" aria-checked="${c.hidden === false}" aria-labelledby="ch-show-t" aria-describedby="ch-show-n" data-show></button></div>` : ""}
       <p class="gt-note">Only the ${asker(c)} writes in this chat. Everyone going can read it.</p>
-      <div class="wd-btns"><button type="button" class="btn small" data-cancel>Done</button></div>`, () => {});
+      <div class="wd-btns"><button type="button" class="btn small" data-cancel>Done</button></div>`, (back) => {
+      back.querySelector("[data-show]")?.addEventListener("click", async (e) => {
+        const sw = e.currentTarget, on = sw.getAttribute("aria-checked") !== "true";
+        sw.disabled = true; sw.setAttribute("aria-checked", on);
+        const ok = await saveHidden(c, !on);
+        sw.disabled = false;
+        if (!ok) { sw.setAttribute("aria-checked", !on); toast("Couldn't save that just now. Try again in a bit."); return; }
+        back.querySelector(".ch-whos").innerHTML = list({ ...(chatById(id) || c), hidden: !on });
+      });
+    });
   }
   function openLeave(id) {
     const c = chatById(id); if (!c) return;

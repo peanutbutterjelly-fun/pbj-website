@@ -6,7 +6,7 @@
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
 import { qrSvg } from "./qr.js";
-import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, setNotifications, notifications, hooks } from "./chats.js";
+import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, setNotifications, setHidden, notifications, hooks } from "./chats.js";
 
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
 const at = (h) => (h ? "@" + String(h).replace(/^@/, "") : "@host");
@@ -22,7 +22,8 @@ export function toLocalChat(c, ticket = {}) {
     id: "s:" + c.id, server: true, serverId: c.id, eventId: c.event_id, kind: "event",
     ref: c.title, title: c.title, area: ticket.city || "", when: ticket.starts_on || "", endsOn: end ? String(end).slice(0, 10) : "",
     cancelled: c.event_status === "cancelled", readAt: ms(c.last_read_at), code: doorCode(ticket),
-    host, members: [{ handle: "me", name: "You" }], count: Math.max(1, (Number(c.members) || 0) - 1), // the server counts the host too
+    host, hidden: c.hidden !== false, count: Math.max(1, (Number(c.members) || 0) - 1), // the server counts the host too
+    members: [{ handle: "me", name: "You" }, ...(c.people || []).map((p, i) => ({ handle: "going" + i, name: p.name }))],
     audience: [{ type: "member" }], questions: [], doubts: [],
     messages: (c.messages || []).map((m) => ({
       id: "s" + m.id, serverId: m.id, at: ms(m.created_at),
@@ -151,6 +152,17 @@ hooks.onLeave = async (c) => {
     return true;
   } catch { return false; }
 };
+
+/** Shows or hides my first name in who's going (hidden until I choose to show it). true when the server saved it. */
+export async function saveHidden(c, hidden) {
+  try {
+    const s = await currentSession();
+    if (!s) return false;
+    await apiCall(s, `/api/chats/${c.serverId}/hidden`, { method: "PUT", body: { hidden } });
+    setHidden(c.id, hidden); syncServerChats();
+    return true;
+  } catch { return false; }
+}
 
 /* ---------- Tickets ---------- */
 /** A guest's ticket for the door: one line that opens to a QR code, with the code under it in case a camera can't read it ("" when there is none). */
