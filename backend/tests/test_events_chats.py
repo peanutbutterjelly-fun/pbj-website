@@ -186,6 +186,14 @@ def test_giving_a_ticket_back_leaves_the_chat(api):
     assert c.get(f"/api/chats/{chat_id}", headers=token(host)).json()["members"] == 1  # the host stays
 
 
+def test_my_tickets_say_which_are_plans(api):
+    c, pg = api
+    host, fan = person(pg, "host_kind"), person(pg, "fan_kind")
+    plan = event(pg, host, kind="guestlist")
+    c.put(f"/api/events/{plan}/ticket", headers=token(fan))
+    assert c.get("/api/me/tickets", headers=token(fan)).json()[0]["event_type"] == "guestlist"
+
+
 def test_nobody_reads_another_persons_tickets(api):
     c, pg = api
     host, fan, other = person(pg, "host7"), person(pg, "fan7"), person(pg, "other7")
@@ -320,6 +328,33 @@ def test_unread_updates_are_counted_until_read(api):
     assert c.get("/api/me/chats", headers=token(host)).json()[0]["unread"] == 0  # my own posts never count
 
 
+def test_the_host_withdraws_an_update_and_members_cant_read_it(api):
+    c, pg = api
+    host, fan, stranger = person(pg, "host16"), person(pg, "fan16"), person(pg, "stranger16")
+    eid = event(pg, host)
+    chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(fan)).json()["chat_id"]
+    mid = c.post(f"/api/chats/{chat_id}/updates", json={"body": "Wrong time: 4am"}, headers=token(host)).json()["id"]
+    drop = lambda who, m=mid: c.delete(f"/api/chats/{chat_id}/updates/{m}", headers=token(who))  # noqa: E731
+    assert drop(fan).status_code == 403 and drop(stranger).status_code == 404
+    welcome = c.get(f"/api/chats/{chat_id}", headers=token(fan)).json()["messages"][0]
+    assert drop(host, welcome["id"]).status_code == 404 and drop(host, 999999).status_code == 404  # only updates
+    other_chat = c.put(f"/api/events/{event(pg, host)}/ticket", headers=token(fan)).json()["chat_id"]
+    assert c.delete(f"/api/chats/{other_chat}/updates/{mid}", headers=token(host)).status_code == 404
+    assert drop(host).json() == {"withdrawn": True} and drop(host).status_code == 200  # safe to repeat
+    seen = c.get(f"/api/chats/{chat_id}", headers=token(fan)).json()["messages"][-1]
+    assert seen["retracted_at"] and "4am" not in seen["body"]
+    assert next(m for m in c.get("/api/me/chats", headers=token(fan)).json() if m["id"] == chat_id)["unread"] == 0
+    with psycopg.connect(pg, autocommit=True) as conn:
+        assert conn.execute("select body from public.withdrawn_messages where message_id = %s", (mid,)).fetchone()[0] == "Wrong time: 4am"
+        try:
+            as_person(conn, fan)  # the website's own connection can't reach the original either
+            assert "4am" not in conn.execute("select body from public.messages where id = %s", (mid,)).fetchone()[0]
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute("select body from public.withdrawn_messages")
+        finally:
+            conn.execute("reset role")
+
+
 # ---- the database itself (what the website's own Supabase connection can do) ----
 
 def test_the_database_keeps_tickets_and_chats_private_and_read_only(api):
@@ -356,3 +391,100 @@ def test_the_database_keeps_tickets_and_chats_private_and_read_only(api):
                     conn.execute(f"select 1 from public.{table}")
         finally:
             conn.execute("reset role")
+
+
+def test_a_changed_date_or_place_is_told_to_the_chat(api):
+    c, pg = api
+    host, fan = person(pg, "host17"), person(pg, "fan17")
+    eid = event(pg, host)
+    chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(fan)).json()["chat_id"]
+    said = lambda: [m["body"] for m in c.get(f"/api/chats/{chat_id}", headers=token(fan)).json()["messages"]][1:]  # noqa: E731
+    with psycopg.connect(pg, autocommit=True) as conn:
+        as_person(conn, host)  # the way the dashboard saves
+        change = lambda sql, *args: conn.execute(f"update public.events set {sql} where id = %s", (*args, eid))  # noqa: E731
+        change("""data = data || '{"description": "new words"}'""")
+        assert said() == []  # other edits stay quiet
+        change("""data = data || '{"venue": "Carter Road", "city": "Mumbai"}'""")
+        change("""data = data || '{"venue": "Bandstand"}'""")
+        assert said()[-1] == "The place changed: Bandstand."
+        n = len(said())
+        change("starts_on = starts_on + 1, ends_on = ends_on + 1")
+        assert len(said()) == n + 1 and said()[-1].startswith("The date or time changed: ")
+        change("""data = data || '{"start": {"h": "21", "m": "30"}}'""")
+        assert said()[-1].endswith("21:30.")
+        # a hidden address is never written into the chat
+        change("""data = data || '{"hideLocation": true, "venue": "Secret flat 4"}'""")
+        n = len(said())
+        change("""data = data || '{"venue": "Secret flat 9"}'""")
+        assert all("Secret" not in line for line in said())
+        assert said()[n:] == ["The place changed. Open the event to see the new one."]
+        # while it's a draft or cancelled nothing is said about dates; a draft's change is told once it's listed again
+        n = len(said())
+        change("status = 'draft'")
+        change("starts_on = starts_on + 1, ends_on = ends_on + 1")
+        assert len(said()) == n
+        change("status = 'published'")
+        assert len(said()) == n + 1 and said()[-1].startswith("The date or time changed: ")
+        change("status = 'draft'")
+        change("status = 'published'")
+        assert len(said()) == n + 1  # listed again with nothing changed
+        change("status = 'cancelled'")
+        n = len(said())
+        change("starts_on = starts_on + 1, ends_on = ends_on + 1")
+        assert len(said()) == n
+
+
+def test_every_part_of_a_place_or_time_is_told_once(api):
+    c, pg = api
+    host, fan = person(pg, "host18"), person(pg, "fan18")
+    eid = event(pg, host)
+    chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(fan)).json()["chat_id"]
+    said = lambda: [m["body"] for m in c.get(f"/api/chats/{chat_id}", headers=token(fan)).json()["messages"]]  # noqa: E731
+    with psycopg.connect(pg, autocommit=True) as conn:
+        as_person(conn, host)
+        saved = conn.execute("select data from public.events where id = %s", (eid,)).fetchone()[0]
+
+        def save(**changes) -> list[str]:
+            """Saves both halves the way the dashboard does (splitEvent in eventsStore.js). Returns what the chat was told."""
+            n = len(said())
+            saved.update(changes)
+            public, private = dict(saved), {"organizers": []}
+            if saved.get("hideLocation") or saved.get("womenOnly"):
+                private["venue"] = {k: public.pop(k) for k in ("venue", "venueAddress", "venueLat", "venueLon") if k in public}
+            conn.execute("insert into public.events (id, status, starts_on, ends_on, data) select id, status, starts_on, ends_on, %s::jsonb "
+                         "from public.events where id = %s on conflict (id) do update set data = excluded.data, status = excluded.status",
+                         (json.dumps(public), eid))
+            conn.execute("insert into public.event_private (event_id, data) values (%s, %s::jsonb) "
+                         "on conflict (event_id) do update set data = excluded.data", (eid, json.dumps(private)))
+            return said()[n:]
+
+        moved = ["The place changed. Open the event to see the new one."]
+        assert save(venue="Bandstand", venueAddress="1 Sea Road", venueLat=19.1, venueLon=72.8) == ["The place is now set: Bandstand."]
+        assert save() == []
+        assert save(showEnd=False, end={"h": "23", "m": "00"}) == []  # guests don't see this end time
+        for changes, ending in (({"start": {"h": "21", "m": "30"}, "showEnd": True}, "23:00"), ({"end": {"h": "23", "m": "45"}}, "23:45")):
+            told = save(**changes)
+            assert len(told) == 1 and told[0].endswith(f" · 21:30 to {ending}.")
+        assert save(city="Thane") == ["The place changed: Bandstand, Thane."]
+        assert save(venueAddress="2 Sea Road") == ["The address changed: Bandstand, 2 Sea Road."]
+        assert len(save(venueLat=19.2)) == 1
+        # hiding or showing the same place says nothing; moving a hidden one never names it
+        assert save(hideLocation=True) == [] and save() == []
+        assert save(venueAddress="Flat 9, Secret Lane") == moved
+        assert save(venue="Secret flat") == moved
+        assert save(hideLocation=False) == []
+        # hiding and moving in one save, after an older hidden place, is told once
+        assert save(hideLocation=True, venue="Secret terrace") == moved
+        assert not any("Secret" in line for line in said())
+        # no longer decided, then set again
+        assert save(hideLocation=False) == []
+        assert save(venue="", venueAddress="", venueLat=None, venueLon=None) == ["The place is no longer set. The host will share the new one."]
+        assert save(city="") == ["The place is no longer set. The host will share the new one."]
+        assert save(venue="Bandstand") == ["The place is now set: Bandstand."]
+        with pytest.raises(psycopg.errors.InsufficientPrivilege):  # it holds hidden addresses
+            conn.execute("select * from public.event_told")
+        # a listed event whose date wasn't known gets its first one
+        conn.execute("reset role")
+        conn.execute("update public.event_told set timing = timing || %s::jsonb where event_id = %s", (json.dumps({"from": None, "to": None}), eid))
+        told = save()
+        assert len(told) == 1 and told[0].startswith("The date is now set: ")
