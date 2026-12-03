@@ -16,11 +16,11 @@ Db = Annotated[Connection, Depends(get_db)]
 @router.get("/tickets")
 def my_tickets(user: LoggedIn, db: Db) -> list[dict]:
     """My tickets, requests and waiting-list spots, soonest first, with the group chat for each and, once I'm going, the
-    code to show at the door. Cancelled events stay here (with their status) so people find out; tickets the person gave
+    code to show at the door. `event_type` is 'guestlist' for a Sponty plan. Cancelled events stay here (with their status) so people find out; tickets the person gave
     back or the host declined don't."""
     return db.execute(
         """select e.id as event_id, e.status as event_status, e.starts_on, e.ends_on, e.data->>'title' as title,
-                  e.data->>'city' as city, t.status, c.id as chat_id, t.checked_in_at,
+                  e.data->>'type' as event_type, e.data->>'city' as city, t.status, c.id as chat_id, t.checked_in_at,
                   case when t.status = 'going' then upper(left(replace(t.id::text, '-', ''), 8)) end as code
            from public.tickets t join public.events e on e.id = t.event_id
            left join public.chats c on c.event_id = e.id
