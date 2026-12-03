@@ -22,8 +22,8 @@ export function toLocalChat(c, ticket = {}) {
     id: "s:" + c.id, server: true, serverId: c.id, eventId: c.event_id, kind: "event",
     ref: c.title, title: c.title, area: ticket.city || "", when: ticket.starts_on || "", endsOn: end ? String(end).slice(0, 10) : "",
     cancelled: c.event_status === "cancelled", readAt: ms(c.last_read_at), code: doorCode(ticket),
-    host, hidden: Boolean(c.hidden), count: Math.max(1, (Number(c.members) || 0) - 1), // the server counts the host too
-    members: [{ handle: "me", name: "You" }, ...(c.people || []).map((p, i) => ({ handle: "going" + i, name: p.name, photo: p.avatar || "" }))],
+    host, hidden: c.hidden !== false, count: Math.max(1, (Number(c.members) || 0) - 1), // the server counts the host too
+    members: [{ handle: "me", name: "You" }, ...(c.people || []).map((p, i) => ({ handle: "going" + i, name: p.name }))],
     audience: [{ type: "member" }], questions: [], doubts: [],
     messages: (c.messages || []).map((m) => ({
       id: "s" + m.id, serverId: m.id, at: ms(m.created_at),
@@ -153,8 +153,8 @@ hooks.onLeave = async (c) => {
   } catch { return false; }
 };
 
-/** "Hide my name" in who's going. true when the server saved it. */
-export async function hideMyName(c, hidden) {
+/** Shows or hides my first name in who's going (hidden until I choose to show it). true when the server saved it. */
+export async function saveHidden(c, hidden) {
   try {
     const s = await currentSession();
     if (!s) return false;

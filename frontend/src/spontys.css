@@ -1322,8 +1322,8 @@ button.ch-people .ch-see { margin-left: 0.7em; opacity: 0.65; text-decoration: u
 .ch-whos .ch-pav .sp-avatar { width: 1.8em; height: 1.95em; }
 .ch-whos small { opacity: 0.7; }
 .wd-card.ch-sheet .ch-whos { max-height: 40vh; overflow-y: auto; scrollbar-width: none; }
-.ch-hide { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-top: 1em; padding-top: 0.9em; border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
-.ch-hide small { display: block; margin-top: 0.3em; opacity: 0.7; font-size: 0.9em; }
+.ch-show { display: flex; align-items: center; justify-content: space-between; gap: 1em; margin-top: 1em; padding-top: 0.9em; border-top: 1px solid color-mix(in srgb, var(--ink) 16%, transparent); }
+.ch-show small { display: block; margin-top: 0.3em; opacity: 0.7; font-size: 0.9em; }
 .ch-leave { color: var(--strawberry); }
 .wd-card .btn.ch-leave, .wd-card .ch-opts-list .ch-leave { color: var(--strawberry); }
 
