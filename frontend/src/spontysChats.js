@@ -2,7 +2,7 @@
 // The rules (who can post, who gets updates, how "I'm in" works) are written at the top of chats.js.
 import { EVENTS } from "./eventsData.js";
 import { personBy } from "./people.js";
-import { markNotificationsRead, loadOlderNotifications } from "./chatSync.js";
+import { markNotificationsRead, loadOlderNotifications, ticketCard } from "./chatSync.js";
 import { savedUserId } from "./auth.js";
 import { notifications, seenAt, waitingDoubts, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
@@ -89,6 +89,7 @@ export function initChats(k) {
     app.innerHTML = `<div class="ch-col"><a class="back" href="#/messages">← Messages</a>
       <header class="ch-head">${tile(c)}<div><h1 class="cut">${esc(c.title)}</h1><p class="sp-sub">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${c.area ? esc(c.area) + " · " : ""}${asker(c) === "host" ? "Host" : "Planner"}: ${esc(c.host.name)}</p></div><button type="button" class="sp-ico ch-more" data-more aria-label="Chat options" aria-haspopup="dialog">${ic("dots", "1.3em")}</button></header>
       <p class="ch-off" id="ch-off" role="status" hidden>You're offline. You can read the chat, but you can't send until you're back online.</p>
+      ${c.server && !c.cancelled && !isClosed(c) ? ticketCard(c.code) : ""}
       <button type="button" class="ch-people" data-going aria-label="${c.count ?? c.members.length} people going. See who is going" aria-haspopup="dialog">${c.members.slice(0, 5).map((m) => `<span class="ch-pav" title="${esc(m.name)}">${bread({ name: m.name })}</span>`).join("")}<span class="ch-going">${c.count ?? c.members.length} going</span><span class="ch-see">See who</span></button>
       <p class="ch-ro">${ic("chat", "1.2em")}<span>${isClosed(c) ? `This chat closed on ${closesAt(c).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} (${CHAT_LIFE_DAYS} days after the event). You can still read it.` : `Only ${esc(c.host.name)} posts here. Updates arrive the moment they are sent.${closesAt(c) ? ` It closes on ${closesAt(c).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}.` : ""}`}</span></p>
       <div class="ch-msgs" id="ch-msgs" role="log" aria-live="polite" aria-label="Group chat messages"></div>
@@ -120,6 +121,7 @@ export function initChats(k) {
     const compose = app.querySelector("#ch-compose");
     const paintCompose = () => {
       const cur = chatById(id); if (!cur) return;
+      if (cur.cancelled || isClosed(cur)) app.querySelector(".ch-col > .tk-card")?.remove(); // cancelled or closed while the chat is open
       if (cur.server) { compose.innerHTML = cur.cancelled ? `<p class="ch-lock">${ic("chat", "1.2em")}<span>This event was cancelled by the host.</span></p>` : ""; return; } // doubts and quick questions have no server storage yet, so real chats don't offer them
       const inp = compose.querySelector("input"), typing = inp?.value || "", focus = document.activeElement === inp, left = doubtsLeft(cur), mine = myDoubts(cur), who2 = esc(cur.host.name);
       if (isClosed(cur)) { compose.innerHTML = `<p class="ch-lock">${ic("chat", "1.2em")}<span>This chat is closed, so questions and doubts are off. Thanks for coming.</span></p>`; return; }

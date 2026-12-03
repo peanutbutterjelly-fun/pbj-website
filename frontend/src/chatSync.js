@@ -5,10 +5,14 @@
 //   - a host's update (from the dashboard) is posted to the event's real chat
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
+import { qrSvg } from "./qr.js";
 import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, setNotifications, notifications, hooks } from "./chats.js";
 
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
 const at = (h) => (h ? "@" + String(h).replace(/^@/, "") : "@host");
+
+/** The code for the door: only for an event you're going to. A Sponty plan has no ticket; the planner ticks people off by name. */
+const doorCode = (t) => (t?.status === "going" && t.event_type && t.event_type !== "guestlist" && t.event_status !== "cancelled" ? t.code || "" : "");
 
 /** One chat from the server (GET /api/chats/<id>), plus its event's dates and city (from /api/me/tickets), in the shape chats.js keeps. */
 export function toLocalChat(c, ticket = {}) {
@@ -17,7 +21,7 @@ export function toLocalChat(c, ticket = {}) {
   return {
     id: "s:" + c.id, server: true, serverId: c.id, eventId: c.event_id, kind: "event",
     ref: c.title, title: c.title, area: ticket.city || "", when: ticket.starts_on || "", endsOn: end ? String(end).slice(0, 10) : "",
-    cancelled: c.event_status === "cancelled", readAt: ms(c.last_read_at),
+    cancelled: c.event_status === "cancelled", readAt: ms(c.last_read_at), code: doorCode(ticket),
     host, members: [{ handle: "me", name: "You" }], count: Math.max(1, (Number(c.members) || 0) - 1), // the server counts the host too
     audience: [{ type: "member" }], questions: [], doubts: [],
     messages: (c.messages || []).map((m) => ({
@@ -149,12 +153,20 @@ hooks.onLeave = async (c) => {
 };
 
 /* ---------- Tickets ---------- */
+/** A guest's ticket for the door: one line that opens to a QR code, with the code under it in case a camera can't read it ("" when there is none). */
+export const ticketCard = (code) => (/^[0-9A-F]{8}$/.test(code || "") ? `<details class="tk-card"><summary>Show ticket</summary><div class="tk-in">${qrSvg(code, "Your ticket as a QR code")}<small>Show this at the door</small><b>${code.slice(0, 4)} ${code.slice(4)}</b></div></details>` : "");
 /** For an event page: spots left, whether asking is open, and my ticket. null when it can't be read. */
 export async function rsvpState(eventId) {
   if (!apiReady()) return null;
   try {
     const s = await currentSession();
-    return await (s ? apiCall(s, `/api/events/${encodeURIComponent(eventId)}/rsvp`) : fetch(`${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}/api/events/${encodeURIComponent(eventId)}/rsvp`).then((r) => (r.ok ? r.json() : null)));
+    if (!s) return await fetch(`${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}/api/events/${encodeURIComponent(eventId)}/rsvp`).then((r) => (r.ok ? r.json() : null));
+    const st = await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/rsvp`);
+    if (st.me?.ticket === "going") {
+      const mine = (await apiCall(s, "/api/me/tickets").catch(() => [])).find((t) => t.event_id === eventId);
+      st.me.code = doorCode(mine);
+    }
+    return st;
   } catch { return null; }
 }
 /** Take a ticket (or, for a Sponty event, ask for one). Resolves { ok, status, message }. */
