@@ -330,6 +330,7 @@ export function postSystem(chatId, text, suggest = "") {
   if (suggest) { const s = store(); s[chatId].suggest = suggest; save(s); }
   return m;
 }
+export function setHidden(chatId, hidden) { const s = store(); if (s[chatId]) { s[chatId].hidden = hidden; save(s); } }
 export function clearSuggestion(chatId) { const s = store(); if (s[chatId]) { delete s[chatId].suggest; save(s); } }
 export const EDIT_WINDOW_MIN = 15;
 export const canEdit = (m) => m?.role === "update" && !m.retracted && Date.now() - m.at < EDIT_WINDOW_MIN * 60000;
