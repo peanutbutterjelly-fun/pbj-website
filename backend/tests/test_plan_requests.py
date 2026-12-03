@@ -175,3 +175,21 @@ def test_nobody_reads_another_persons_notifications(api):
         # nor can a host switch on auto-approve for someone else's plan straight through Supabase
         as_person(conn, other)
         assert conn.execute("update public.events set auto_approve = true where id = %s", (eid,)).rowcount == 0
+
+
+def test_older_notifications_come_a_page_at_a_time(api):
+    c, pg = api
+    me, other = person(pg, "pager1"), person(pg, "pager2")
+    with psycopg.connect(pg, autocommit=True) as conn:
+        for who, n in ((me, 5), (other, 2)):
+            for i in range(n):
+                conn.execute("insert into public.notifications (user_id, kind, body) values (%s, 'accepted', %s)", (who, f"note {i}"))
+    read = lambda q: c.get(f"/api/me/notifications{q}", headers=token(me)).json()  # noqa: E731
+    first = read("?limit=2")
+    assert [n["body"] for n in first["notifications"]] == ["note 4", "note 3"] and first["unread"] == 5
+    second = read(f"?limit=2&before={first['notifications'][-1]['id']}")
+    assert [n["body"] for n in second["notifications"]] == ["note 2", "note 1"] and second["unread"] == 5
+    last = read(f"?limit=2&before={second['notifications'][-1]['id']}")
+    assert [n["body"] for n in last["notifications"]] == ["note 0"]  # never anyone else's
+    assert c.get("/api/me/notifications?before=0", headers=token(me)).status_code == 422
+    assert c.get(f"/api/me/notifications?before={2**63}", headers=token(me)).status_code == 422  # too big for the database
