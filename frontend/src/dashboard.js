@@ -1,7 +1,7 @@
 import { createCutLetter } from "./cutword.js";
 import { restoreDrafts, backupDrafts } from "./devBackup.js";
 import { renderHostChat, renderCheckIn, syncEventChat } from "./hostChat.js";
-import { welcomeGate, profileForm } from "./welcome.js";
+import { welcomeGate } from "./welcome.js";
 import { signOut } from "./auth.js";
 import { needVerified, isVerified, checkOff } from "./verify.js";
 import { shrinkImage, uploadImage, blobToDataUrl, imageMessage, photoLinks, removeImages } from "./images.js";
@@ -261,7 +261,7 @@ const iconSvg = {
 };
 const ic = (name, size = "1.3em") => svg(iconSvg[name], size);
 
-// A stand-in for the guest check-in QR code: three corner squares and scattered dots. It can't be scanned; the real code gets embedded later.
+// A picture of a guest's door QR for the ticket preview, stamped "Sample" so nobody tries to scan it: each guest has their own code.
 function qrPlaceholder(seed) {
   let h = 2166136261; for (const c of String(seed)) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0;
   const rnd = () => ((h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0), (h & 1023) / 1023);
@@ -269,7 +269,7 @@ function qrPlaceholder(seed) {
   const finder = (x0, y0) => { for (let y = 0; y < 7; y++) for (let x = 0; x < 7; x++) if (x === 0 || y === 0 || x === 6 || y === 6 || (x > 1 && x < 5 && y > 1 && y < 5)) cells.push([x0 + x, y0 + y]); };
   finder(0, 0); finder(N - 7, 0); finder(0, N - 7);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const inF = (x < 8 && y < 8) || (x > N - 9 && y < 8) || (x < 8 && y > N - 9); if (!inF && rnd() > 0.52) cells.push([x, y]); }
-  return `<svg class="qr" viewBox="0 0 ${N} ${N}" role="img" aria-label="QR code placeholder">${cells.map(([x, y]) => `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>`).join("")}</svg>`;
+  return `<svg class="qr" viewBox="0 0 ${N} ${N}" role="img" aria-label="Sample QR code, not a real one">${cells.map(([x, y]) => `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>`).join("")}</svg>`;
 }
 
 function renderList() {
@@ -294,7 +294,7 @@ function renderList() {
     const no = `PBJ-${String(e.id).replace(/\W/g, "").slice(-6).toUpperCase()}`;
     return `<article class="ev-card ticket ${past ? "past" : ""} ${flipped.has(e.id) ? "flipped" : ""}" data-id="${e.id}"><div class="tk">
       <div class="tk-face front"><div class="tk-bgw"><div class="tk-edge"></div><div class="tk-bg"></div></div>
-      <div class="tk-stub img" ${img ? `style="background-image:url(${img});${e.focus?.[imgKey(img)] ? `background-position:${e.focus[imgKey(img)]}` : ""}"` : ""}>${img ? "" : `<span>${esc((e.title || "?").trim().slice(0, 1).toUpperCase())}</span>`}${past ? '<i class="ev-past">Past</i>' : ""}<button type="button" class="flip" data-act="flip" aria-label="Turn the ticket over to see its QR code" title="Show QR code">${ic("flip", "1.2em")}</button></div>
+      <div class="tk-stub img" ${img ? `style="background-image:url(${img});${e.focus?.[imgKey(img)] ? `background-position:${e.focus[imgKey(img)]}` : ""}"` : ""}>${img ? "" : `<span>${esc((e.title || "?").trim().slice(0, 1).toUpperCase())}</span>`}${past ? '<i class="ev-past">Past</i>' : ""}${e.type === "guestlist" ? "" : `<button type="button" class="flip" data-act="flip" aria-label="Turn the ticket over to see a sample guest QR code" title="Show sample QR code">${ic("flip", "1.2em")}</button>`}</div>
       <div class="ev-main">
         <div class="ev-top"><div><h3>${esc(e.title || "Untitled event")}</h3><p class="ev-date">${ic("cal", "1.1em")}${dayLine(e)}</p></div>
           <div class="ev-ctl">
@@ -318,9 +318,9 @@ function renderList() {
           ${past || e.type === "guestlist" ? "" : `<button type="button" class="act" data-act="coupons">${ic("tag")}Coupons</button>`}
         </div></div></div>
       <div class="tk-face tk-back"><div class="tk-bgw"><div class="tk-edge"></div><div class="tk-bg dark"></div></div>
-        <div class="tk-stub qrside">${qrPlaceholder(e.id)}<span class="qr-cap">Admit one</span><small>QR code coming soon</small></div>
+        <div class="tk-stub qrside"><span class="qr-sample">${qrPlaceholder(e.id)}<b aria-hidden="true">Sample</b></span><span class="qr-cap">Admit one</span><small>Not a real code</small></div>
         <div class="ev-main bk"><span class="bk-cap">PB&amp;J · Admit one</span><h3 class="bk-title">${esc(e.title || "Untitled event")}</h3>
-          <p class="bk-text">Guests will show this code at the door to check in.</p><span class="bk-no">Ticket no. ${no}</span>
+          <p class="bk-text">Each guest gets their own QR code to show at the door.</p><span class="bk-no">Ticket no. ${no}</span>
           ${done ? `<div class="ev-link light">${ic("link", "1.1em")}<span>${eventLink(e)}</span><button type="button" data-act="copy">${ic("copy", "1.1em")}Copy</button></div>` : ""}
           <div class="ev-actions"><button type="button" class="act flipback" data-act="flip">${ic("flip")}Flip back</button></div></div></div>
       </div></article>`;
@@ -2918,20 +2918,13 @@ function renderChat(id, startTab = "", door = false) {
 function route() {
   cutLetters.forEach((l) => l.dispose());
   cutLetters = [];
-  if (location.hash === "#/profile" && account.session) {
-    draft = null;
-    document.querySelector('[data-nav="list"]').classList.remove("on");
-    document.querySelector('[data-nav="profile"]').classList.add("on");
-    profileForm(app, cutHeadings, account.session, account.me).then((me) => { account.me = me; toast("Profile saved"); location.hash = "#/"; });
-    window.scrollTo({ top: 0 });
-    return;
-  }
+  // A person has one profile, in For You: old links to the dashboard's profile page go there
+  if (location.hash === "#/profile" && account.session) { location.replace("/spontys.html#/profile"); return; }
   const m = location.hash.match(/^#\/create\/(\d)$/);
   // Making an event or a Sponty plan needs a verified identity; everything else in the dashboard stays open
   if (m && !isVerified() && !checkOff) { needVerified("host").then((ok) => { if (ok) route(); else location.hash = "#/"; }); return; }
   const ev = location.hash.match(/^#\/event\/([^/]+)\/(coupons|sales|chat|requests|checkin)$/);
   document.querySelector('[data-nav="list"]').classList.toggle("on", !m);
-  document.querySelector('[data-nav="profile"]').classList.remove("on");
   if (ev) {
     draft = null;
     // Sponty plans are free, so they have no sales or coupons page: send people to the plan's requests instead

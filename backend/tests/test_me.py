@@ -32,7 +32,7 @@ class FakeDb:
                         "phone": "+91 98200 00000", "host_kind": None, "link": None, "about": None, "wants_call": False,
                         "onboarded_at": None, "handle": None, "instagram": None, "youtube": None, "x_handle": None,
                         "badge": "vibes", "birthday": "2002-09-21", "attended_visibility": "followers", "email": "private@example.com",
-                        "created_at": None, "updated_at": None}
+                        "created_at": None, "updated_at": None, "call_when": None, "call_status": None}
         self.last = None
         self.updates = []
         self.fail_with = None  # an error the next update raises, like the database would
@@ -167,9 +167,12 @@ def test_me_rejects_bad_values(client):
         assert r.status_code == 422 or (r.status_code == 200 and db.updates == []), bad  # unknown fields change nothing
 
 
-def test_host_badges_are_not_self_service(client):
+def test_only_the_exclusive_badge_is_not_self_service(client):
     c, _ = client
-    for badge in ("pro", "exclusive", "admin"):
+    for badge in ("vibes", "sponty", "newbie", "pro"):
+        r = c.patch("/api/me", json={"badge": badge}, headers=auth_header())
+        assert r.status_code == 200 and r.json()["badge"] == badge
+    for badge in ("exclusive", "admin"):
         assert c.patch("/api/me", json={"badge": badge}, headers=auth_header()).status_code == 422
 
 
