@@ -191,24 +191,38 @@ def test_people_going_see_first_names_unless_hidden(api):
     host, a, b, stranger = (person(pg, n) for n in ("host_who", "who_a", "who_b", "who_x"))
     with psycopg.connect(pg, autocommit=True) as conn:
         conn.execute("update public.profiles set full_name = 'Asha Rao' where id = %s", (a,))
-        conn.execute("update public.profiles set full_name = 'Bela Shah' where id = %s", (b,))
+        photo = f"https://x.test/storage/v1/object/public/images/{b}/profile/bela.jpg"  # their own photo, as the database requires
+        conn.execute("update public.profiles set full_name = %s, avatar_url = %s where id = %s", ("Bela\tShah", photo, b))
     eid = event(pg, host)
     chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(a)).json()["chat_id"]
     c.put(f"/api/events/{eid}/ticket", headers=token(b))
     seen = lambda who: c.get(f"/api/chats/{chat_id}", headers=token(who)).json()  # noqa: E731
-    assert seen(a)["people"] == [{"name": "Bela", "avatar": seen(a)["people"][0]["avatar"]}] and seen(a)["hidden"] is False
+    assert seen(a)["people"] == [{"name": "Bela", "avatar": photo}] and seen(a)["hidden"] is False  # no surname
     hide = lambda who, on: c.put(f"/api/chats/{chat_id}/hidden", json={"hidden": on}, headers=token(who))  # noqa: E731
     assert hide(stranger, True).status_code == 404 and c.put(f"/api/chats/{chat_id}/hidden", json={"hidden": True}).status_code == 401
     assert hide(b, True).status_code == 200
     assert seen(a)["people"] == [] and seen(a)["members"] == 3 and seen(b)["hidden"] is True
     assert [p["name"] for p in seen(b)["people"]] == ["Asha"]
-    assert len(guests(c, host, eid)) == 2  # the host still sees everyone
+    assert [p["name"] for p in seen(host)["people"]] == ["Asha", "Bela"] and len(guests(c, host, eid)) == 2  # the host still sees everyone
     c.delete(f"/api/events/{eid}/ticket", headers=token(b))
     assert seen(a)["people"] == []
     c.put(f"/api/events/{eid}/ticket", headers=token(b))
     assert seen(a)["people"] == [] and seen(b)["hidden"] is True  # still hidden after asking again
     assert hide(b, False).status_code == 200 and [p["name"] for p in seen(a)["people"]] == ["Bela"]
     assert hide(host, True).status_code == 404  # the host has no ticket to hide
+    with psycopg.connect(pg, autocommit=True) as conn:  # other kinds of space don't leak a surname either
+        conn.execute("update public.profiles set full_name = %s where id = %s", ("\u00a0Bela\u00a0Shah", b))
+    assert [p["name"] for p in seen(a)["people"]] == ["Bela"]
+    # only confirmed guests are listed: someone still waiting for an answer isn't
+    plan, asking = event(pg, host, kind="guestlist"), person(pg, "who_waiting")
+    for who in (a, asking):
+        assert c.put(f"/api/events/{plan}/ticket", headers=token(who)).json()["status"] == "requested"
+    first = next(g for g in guests(c, host, plan) if g["handle"] == "who_a")
+    c.post(f"/api/events/{plan}/guests/{first['ticket_id']}/accept", headers=token(host))
+    plan_chat = c.get("/api/me/tickets", headers=token(a)).json()
+    plan_chat = next(t["chat_id"] for t in plan_chat if t["event_id"] == plan)
+    assert c.get(f"/api/chats/{plan_chat}", headers=token(a)).json()["people"] == []
+    assert c.get(f"/api/chats/{plan_chat}", headers=token(host)).json()["people"] == [{"name": "Asha", "avatar": None}]
 
 
 def test_nobody_reads_another_persons_tickets(api):

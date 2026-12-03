@@ -41,7 +41,8 @@ def membership(db: Connection, chat_id: UUID, user: CurrentUser) -> dict:
 @router.get("/{chat_id}")
 def read_chat(chat_id: UUID, user: LoggedIn, db: Db, after: int | None = None) -> dict:
     """The chat and its messages (the latest 100, oldest first). Send `after` (a message id) to get only newer ones.
-    `people` is who else is going, by first name and photo, without anyone who hid their name; `hidden` is my own choice."""
+    `people` is who else is going, by first name and photo; guests don't get anyone who hid their name, the host gets everyone.
+    `hidden` is my own choice."""
     me = membership(db, chat_id, user)
     chat = db.execute(
         """select c.id, c.title, c.event_id, e.status as event_status, hp.full_name as host_name, hp.handle as host_handle,
@@ -57,13 +58,15 @@ def read_chat(chat_id: UUID, user: LoggedIn, db: Db, after: int | None = None) -
     else:
         rows = db.execute(base + " and m.id > %s order by m.id limit 100", (chat_id, after)).fetchall()
     people = db.execute(
-        """select coalesce(nullif(split_part(btrim(p.full_name), ' ', 1), ''), 'Someone') as name, p.avatar_url as avatar
+        """select p.full_name, p.avatar_url as avatar
            from public.chat_members m join public.profiles p on p.id = m.user_id
            join public.tickets t on t.event_id = %s and t.user_id = m.user_id
-           where m.chat_id = %s and m.role = 'member' and m.user_id <> %s and t.status = 'going' and not t.hidden_from_going
+           where m.chat_id = %s and m.role = 'member' and m.user_id <> %s and t.status = 'going' and (%s or not t.hidden_from_going)
            order by m.joined_at, m.user_id limit 100""",
-        (chat["event_id"], chat_id, user.id),
+        (chat["event_id"], chat_id, user.id, me["role"] == "host"),
     ).fetchall()
+    # first name only: split() cuts at any kind of space (tabs and non-breaking ones too), so a surname never slips through
+    people = [{"name": next(iter((p["full_name"] or "").split()), "Someone"), "avatar": p["avatar"]} for p in people]
     mine = db.execute("select hidden_from_going from public.tickets where event_id = %s and user_id = %s", (chat["event_id"], user.id)).fetchone()
     return {**chat, "role": me["role"], "last_read_at": me["last_read_at"], "messages": rows,
             "people": people, "hidden": bool(mine and mine["hidden_from_going"])}
