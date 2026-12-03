@@ -38,7 +38,7 @@ def my_chats(user: LoggedIn, db: Db) -> list[dict]:
                   (select count(*) from public.chat_members x where x.chat_id = c.id) as members,
                   lm.body as last_body, lm.kind as last_kind, lm.created_at as last_at,
                   (select count(*) from public.messages u where u.chat_id = c.id and u.kind = 'update'
-                     and u.sender_id <> m.user_id and u.created_at > m.last_read_at) as unread
+                     and u.retracted_at is null and u.sender_id <> m.user_id and u.created_at > m.last_read_at) as unread
            from public.chat_members m join public.chats c on c.id = m.chat_id
            left join lateral (select body, kind, created_at from public.messages where chat_id = c.id order by id desc limit 1) lm on true
            where m.user_id = %s order by coalesce(lm.created_at, c.created_at) desc""",
