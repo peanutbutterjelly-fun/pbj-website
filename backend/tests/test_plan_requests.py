@@ -98,7 +98,9 @@ def test_the_host_checks_people_in_by_tick_or_code(api):
     host, a, b, waiting = (person(pg, n) for n in ("planner4", "pr4a", "pr4b", "pr4w"))
     eid = event(pg, host, qty=2)
     ask(c, eid, a), ask(c, eid, b)
-    code_a = c.get("/api/me/tickets", headers=token(a)).json()[0]["code"]
+    mine_a = c.get("/api/me/tickets", headers=token(a)).json()[0]
+    assert mine_a["event_type"] == "open"  # an ordinary event: the website shows its door ticket (not for a "guestlist" plan)
+    code_a = mine_a["code"]
     g = by_handle(c, host, eid)
     assert g["pr4a"]["code"] == code_a and len(code_a) == 8
     # by tick, and untick
