@@ -162,3 +162,34 @@ def test_broadcasts_are_saved_and_chat_messages_can_be_removed(admin):
     assert "Something nasty" not in json.dumps(c.get(f"/api/chats/{chat_id}", headers=token(fan)).json())
     sent = c.post("/api/admin/broadcasts", json={"title": "Welcome", "body": "PB&J is live in Mumbai"}, headers=login()).json()
     assert sent["audience"] == "everyone" and sent["id"] in [b["id"] for b in c.get("/api/admin/broadcasts", headers=login()).json()]
+
+
+def test_pilot_calls_are_queued_followed_up_and_cancelled(admin):
+    c, pg = admin
+    first, second = person(pg, "caller1"), person(pg, "caller2")
+    ask = lambda who, **body: c.patch("/api/me", json=body, headers=token(who))  # noqa: E731
+    assert ask(first, wants_call=True, phone="+91 98200 00001", call_when="weekend").status_code == 200
+    assert ask(second, wants_call=True, phone="+91 98200 00002").status_code == 200
+    assert ask(second, call_when="midnight").status_code == 422
+    queue = lambda show="open": [r for r in c.get(f"/api/admin/calls?show={show}", headers=login()).json() if r["handle"].startswith("caller")]  # noqa: E731
+    assert [(r["handle"], r["status"], r["call_when"]) for r in queue()] == [("caller1", "new", "weekend"), ("caller2", "new", None)]
+    assert c.get("/api/admin/overview", headers=login()).json()["calls_waiting"] >= 2
+    uid = queue()[0]["id"]
+    assert c.patch(f"/api/admin/calls/{uid}", json={"status": "contacted", "note": " Prefers Hindi "}, headers=login()).json() == {"status": "contacted", "note": "Prefers Hindi"}
+    assert c.patch(f"/api/admin/calls/{uid}", json={}, headers=login()).status_code == 422
+    assert c.patch(f"/api/admin/calls/{uid}", json={"status": "contacted"}, headers=token(first)).status_code == 401
+    mine = c.get("/api/me", headers=token(first)).json()
+    assert mine["call_status"] == "contacted" and "Hindi" not in json.dumps(mine)  # the note stays with the team
+    with psycopg.connect(pg, autocommit=True) as conn:
+        try:
+            as_person(conn, first)
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute("select * from public.call_requests")
+        finally:
+            conn.execute("reset role")
+    ask(first, wants_call=False)
+    assert [r["handle"] for r in queue()] == ["caller2"]  # cancelled
+    ask(first, wants_call=True)
+    assert [(r["handle"], r["status"], r["note"]) for r in queue()] == [("caller2", "new", None), ("caller1", "new", "Prefers Hindi")]
+    c.patch(f"/api/admin/calls/{uid}", json={"status": "done"}, headers=login())
+    assert [r["handle"] for r in queue()] == ["caller2"] and [r["handle"] for r in queue("done")] == ["caller1"]
