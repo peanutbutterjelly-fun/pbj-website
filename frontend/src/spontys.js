@@ -341,7 +341,9 @@ function hostingFields(box, go) {
       body.querySelector("[data-need]").textContent = on ? "needed for booking pilot host call" : "optional";
       num.required = on;
       body.querySelectorAll("[data-call-only]").forEach((e) => { e.hidden = !on; });
-      if (!phoneProblem()) { err.hidden = true; num.removeAttribute("aria-invalid"); num.removeAttribute("aria-describedby"); }
+      const wrong = phoneProblem();
+      if (!wrong) { err.hidden = true; num.removeAttribute("aria-invalid"); num.removeAttribute("aria-describedby"); }
+      else if (!err.hidden) err.textContent = wrong; // already showing: keep the words up to date
     };
     call.addEventListener("click", () => { call.setAttribute("aria-checked", String(call.getAttribute("aria-checked") !== "true")); needs(); });
     num.addEventListener("input", needs);
