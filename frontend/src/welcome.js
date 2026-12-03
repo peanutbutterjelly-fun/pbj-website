@@ -1,17 +1,10 @@
 // The door to the host dashboard: sign in with an email link, then (the first time only) tell us who you are.
-// welcomeGate() resolves with { session, me } once both are done. The profile page (#/profile) reuses the same form.
+// welcomeGate() resolves with { session, me } once both are done. A person has one profile, edited in For You (spontys.html#/profile).
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
-import { authReady, client, cameFromLink, sendLink, signOut, takeNext, fetchMe, saveMe, deleteAccount, googleButtonHtml, wireGoogle } from "./auth.js";
+import { authReady, client, cameFromLink, sendLink, signOut, takeNext, fetchMe, saveMe, googleButtonHtml, wireGoogle } from "./auth.js";
 
-// The same roles as the top bar's "Who are you?" menu on the website (the optional third item is the small tag shown beside a role)
-export const HOST_KINDS = [
-  ["PBJ Exclusive Host", "Interested to be", "Interested to be"],
-  ["Host", "Workshops, gigs, classes, nights"],
-  ["Spontaneous Planner", "A spare ticket or a group plan"],
-  ["Venue", "A space that hosts nights"],
-  ["Brand", "Pop-ups and sponsored nights"],
-  ["Sponsor", "Back events you believe in"],
-];
+import { HOST_KINDS, currentKind } from "./hostKinds.js";
+import { canRing, NEED_NUMBER } from "./phone.js";
 
 // Only show a photo from a normal web address (never javascript: or anything odd saved in the profile)
 const safeImg = (u) => (/^https:\/\/[^\s'"()<>]+$/.test(u || "") ? u : "");
@@ -48,7 +41,8 @@ export async function welcomeGate(app, after) {
     if (typed && typed.email === (session.user.email || "").toLowerCase()) {
       try { me = { ...(await saveMe(session, { full_name: typed.full_name, host_kind: typed.host_kind, phone: typed.phone, link: typed.link, onboarded: true })), justOnboarded: true }; } catch { /* the welcome form below asks again */ }
     }
-    if (!me.onboarded_at) me = { ...(await profileForm(app, after, session, me, { first: true })), justOnboarded: true };
+    if (!me.onboarded_at && me.full_name && me.host_kind) { try { me = { ...(await saveMe(session, { onboarded: true })), justOnboarded: true }; } catch { /* the welcome form below asks again */ } }
+    if (!me.onboarded_at) me = { ...(await profileForm(app, after, session, me)), justOnboarded: true };
   }
   document.documentElement.classList.remove("gated");
   return { session, me };
@@ -178,56 +172,45 @@ function signInScreen(app, after, linkError) {
 }
 
 // "Tell us about you": the first time it leads into the dashboard; later (#/profile) it edits the same details.
-export function profileForm(app, after, session, me, { first = false } = {}) {
+export function profileForm(app, after, session, me) {
   return new Promise((resolve) => {
-    // roles saved under their old names still count, so an existing host can save the form
-    const OLD_KINDS = { "Artist or teacher": "Host", "Venue or studio": "Venue", "Club or group": "Host", "Just me": "Spontaneous Planner" };
-    me = { ...me, host_kind: OLD_KINDS[me.host_kind] || me.host_kind };
-    document.title = (first ? "Welcome" : "Your profile") + " — PeanutButterJelly.fun";
-    const kinds = HOST_KINDS.map(([k, d]) => `<label class="kind"><input type="radio" name="kind" value="${esc(k)}" ${me.host_kind === k ? "checked" : ""} /><span><b>${esc(k)}</b><small>${esc(d)}</small></span></label>`).join("");
+    me = { ...me, host_kind: currentKind(me.host_kind) };
+    document.title = "Welcome — PeanutButterJelly.fun";
+    // Anything already on their profile (made in For You) isn't asked again
+    const need = { photo: !me.avatar_url && !me.full_name, name: !me.full_name, kind: !me.host_kind, phone: !canRing(me.phone), link: !me.link, about: !me.about };
+    const kinds = HOST_KINDS.map(([k, d]) => `<label class="kind"><input type="radio" name="kind" value="${esc(k)}" /><span><b>${esc(k)}</b><small>${esc(d)}</small></span></label>`).join("");
     app.innerHTML = `<div class="welcome">
-      <div class="create-head"><h1 class="cut">${first ? "Welcome to PB&amp;J" : "Your profile"}</h1>
-        <p>${first ? "A few quick things about you, then you can list your first event." : "This is how we know you. Guests don't see it."}</p></div>
+      <div class="create-head"><h1 class="cut">Welcome to PB&amp;J</h1>
+        <p>${me.full_name ? "Just the hosting details we don't have yet. The rest comes from your profile." : "A few quick things about you, then you can list your first event."}</p></div>
       <form class="card welcome-card" novalidate>
         <p class="welcome-who">Signed in as <b>${esc(session.user.email)}</b></p>
-        <div class="field w-photo"><span class="lab">Your photo <span class="opt">Optional</span></span>
-          <div class="w-photo-row"><span class="w-avatar" ${safeImg(me.avatar_url) ? `style="background-image:url('${esc(safeImg(me.avatar_url))}')"` : ""}>${safeImg(me.avatar_url) ? "" : esc((me.full_name || session.user.email || "?").trim().slice(0, 1).toUpperCase())}</span>
-            <label class="btn ghost small w-pick">${me.avatar_url ? "Change photo" : "Add photo"}<input type="file" accept="image/jpeg,image/png,image/webp" hidden /></label>
-            <button type="button" class="btn ghost small w-unpick" ${me.avatar_url ? "" : "hidden"}>Remove photo</button></div></div>
-        <div class="field" id="w-f-name"><label for="w-name">Your name <span class="req">*</span></label>
-          <input id="w-name" class="box" type="text" autocomplete="name" maxlength="120" value="${esc(me.full_name)}" placeholder="e.g. Asha Kulkarni" />
-          <p class="err">Please add your name.</p></div>
-        <div class="field" id="w-f-kind"><span class="lab">Who are you? <span class="req">*</span></span>
+        ${need.photo ? `<div class="field w-photo"><span class="lab">Your photo <span class="opt">Optional</span></span>
+          <div class="w-photo-row"><span class="w-avatar">${esc((session.user.email || "?").trim().slice(0, 1).toUpperCase())}</span>
+            <label class="btn ghost small w-pick">Add photo<input type="file" accept="image/jpeg,image/png,image/webp" hidden /></label>
+            <button type="button" class="btn ghost small w-unpick" hidden>Remove photo</button></div></div>` : ""}
+        ${need.name ? `<div class="field" id="w-f-name"><label for="w-name">Your name <span class="req">*</span></label>
+          <input id="w-name" class="box" type="text" autocomplete="name" maxlength="120" placeholder="e.g. Asha Kulkarni" />
+          <p class="err">Please add your name.</p></div>` : ""}
+        ${need.kind ? `<div class="field" id="w-f-kind"><span class="lab">Who are you? <span class="req">*</span></span>
           <div class="kinds">${kinds}</div>
-          <p class="err">Pick the one closest to you.</p></div>
-        <div class="field"><label for="w-phone">Phone / WhatsApp <span class="opt">Optional</span></label>
-          <input id="w-phone" class="box" type="tel" autocomplete="tel" maxlength="40" value="${esc(me.phone)}" placeholder="+91 98200 00000" /></div>
-        <div class="field"><label for="w-link">Instagram or website <span class="opt">Optional</span></label>
-          <input id="w-link" class="box" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300" value="${esc(me.link)}" placeholder="instagram.com/yourpage" /></div>
-        <div class="field"><label for="w-about">Tell us about you <span class="opt">Optional</span></label>
-          <textarea id="w-about" class="box" rows="3" maxlength="600" placeholder="What do you host, and where in Mumbai?">${esc(me.about)}</textarea></div>
-        <label class="check"><input type="checkbox" id="w-call" ${me.wants_call ? "checked" : ""} /><span>I'm keen to be a PB&amp;J pilot host. Book me a quick call.</span></label>
+          <p class="err">Pick the one closest to you.</p></div>` : ""}
+        ${need.phone ? `<div class="field"><label for="w-phone">Phone / WhatsApp <span class="opt">Optional · private</span></label>
+          <input id="w-phone" class="box" type="tel" autocomplete="tel" maxlength="40" value="${esc(me.phone)}" /></div>` : ""}
+        ${need.link ? `<div class="field"><label for="w-link">Instagram or website <span class="opt">Optional · private</span></label>
+          <input id="w-link" class="box" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300" /></div>` : ""}
+        ${need.about ? `<div class="field"><label for="w-about">Tell us about you <span class="opt">Optional · on your public profile</span></label>
+          <textarea id="w-about" class="box" rows="3" maxlength="600" placeholder="What do you host, and where in Mumbai?"></textarea></div>` : ""}
+        <label class="check"><input type="checkbox" id="w-call" ${me.wants_call ? "checked" : ""} /><span>I'm keen to be a PB&amp;J pilot host. Book me a quick call: we'll reach out within 2 working days. Your number is only used for this call and your events.</span></label>
         <p class="welcome-msg" role="status" aria-live="polite"></p>
-        <div class="nav">${first ? `<button class="btn ghost" type="button" data-out>Sign out</button>` : `<a class="btn ghost" href="#/">Back</a>`}<button class="btn" type="submit">${first ? "Take me to my dashboard" : "Save"}</button></div>
-      </form>
-      ${first ? "" : `<section class="card welcome-card w-danger">
-        <h2>Delete my account</h2>
-        <p>This deletes your account for good: your profile and photo, the events you host (with their guest lists and chats), your tickets and anything you sent us while signed in. It can't be undone.</p>
-        <button type="button" class="btn ghost" data-del-open>Delete my account</button>
-        <div class="w-del" hidden>
-          <div class="field"><label for="w-del-word">Type DELETE to confirm</label><input id="w-del-word" class="box" autocomplete="off" autocapitalize="characters" spellcheck="false" /></div>
-          <p class="welcome-msg" role="status" aria-live="polite"></p>
-          <div class="nav"><button type="button" class="btn ghost" data-del-cancel>Keep my account</button><button type="button" class="btn w-del-go" data-del-go disabled>Delete for good</button></div>
-        </div>
-      </section>`}</div>`;
+        <div class="nav"><button class="btn ghost" type="button" data-out>Sign out</button><button class="btn" type="submit">Take me to my dashboard</button></div>
+      </form></div>`;
     after();
-    wireDelete(app, session);
     const form = app.querySelector("form"), msg = form.querySelector(".welcome-msg"), go = form.querySelector("[type=submit]");
     const $ = (id) => form.querySelector("#" + id);
     // The photo: uploading locks the picker (so two uploads can't race), and photos that end up unused are deleted
     const original = me.avatar_url || null;
     let avatar = original, uploading = false;
-    const pic = form.querySelector(".w-photo input"), face = form.querySelector(".w-avatar");
+    const pic = form.querySelector(".w-photo input"), face = form.querySelector(".w-avatar"); // only there when there is no photo yet
     const pick = form.querySelector(".w-pick"), unpick = form.querySelector(".w-unpick");
     const initial = () => esc((name0() || session.user.email || "?").trim().slice(0, 1).toUpperCase());
     const name0 = () => form.querySelector("#w-name")?.value || me.full_name;
@@ -238,7 +221,7 @@ export function profileForm(app, after, session, me, { first = false } = {}) {
       unpick.hidden = !avatar;
     };
     const lock = (on) => { uploading = on; pic.disabled = on; pick.classList.toggle("is-busy", on); unpick.disabled = on; };
-    pic.addEventListener("change", async () => {
+    pic?.addEventListener("change", async () => {
       const file = pic.files[0]; pic.value = "";
       if (!file || uploading) return;
       lock(true); msg.textContent = "Uploading photo…"; msg.dataset.tone = "";
@@ -251,7 +234,7 @@ export function profileForm(app, after, session, me, { first = false } = {}) {
       } catch (err) { msg.textContent = imageMessage(err); msg.dataset.tone = "bad"; }
       lock(false);
     });
-    unpick.addEventListener("click", () => {
+    unpick?.addEventListener("click", () => {
       if (avatar !== original) removeImages(session, [avatar]);
       avatar = null;
       paintFace();
@@ -259,18 +242,21 @@ export function profileForm(app, after, session, me, { first = false } = {}) {
     form.querySelector("[data-out]")?.addEventListener("click", async () => { try { await signOut(); } finally { location.reload(); } });
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const name = $("w-name").value.trim(), kind = form.querySelector("[name=kind]:checked")?.value;
-      $("w-f-name").classList.toggle("bad", !name);
-      $("w-f-kind").classList.toggle("bad", !kind);
+      const name = need.name ? $("w-name").value.trim() : me.full_name, kind = need.kind ? form.querySelector("[name=kind]:checked")?.value : me.host_kind;
+      $("w-f-name")?.classList.toggle("bad", !name);
+      $("w-f-kind")?.classList.toggle("bad", !kind);
       if (!name) { $("w-name").focus(); return; }
       if (!kind) { form.querySelector("[name=kind]").focus(); return; }
       if (uploading) { msg.textContent = "Wait a moment, your photo is still uploading."; return; }
+      // a pilot call needs a number to ring
+      if ($("w-call").checked && !canRing($("w-phone") ? $("w-phone").value : me.phone)) { msg.textContent = NEED_NUMBER; msg.dataset.tone = "bad"; $("w-phone")?.focus(); return; }
       go.disabled = true; msg.textContent = "Saving…"; msg.dataset.tone = "";
       const blank = (v) => v.trim() || null;
+      const typed = (id, kept) => ($(id) ? blank($(id).value) : kept);
       try {
         const saved = await saveMe(session, {
-          full_name: name, host_kind: kind, avatar_url: avatar, phone: blank($("w-phone").value), link: blank($("w-link").value),
-          about: blank($("w-about").value), wants_call: $("w-call").checked, onboarded: true,
+          full_name: name, host_kind: kind, avatar_url: avatar, phone: typed("w-phone", me.phone), link: typed("w-link", me.link),
+          about: typed("w-about", me.about), wants_call: $("w-call").checked, onboarded: true,
         });
         if (original && original !== avatar) removeImages(session, [original]); // the replaced photo stops being reachable
         resolve(saved);
@@ -279,29 +265,6 @@ export function profileForm(app, after, session, me, { first = false } = {}) {
         msg.textContent = "Couldn't save. Check your connection and try again."; msg.dataset.tone = "bad";
       }
     });
-    if (matchMedia("(pointer: fine)").matches && !me.full_name) $("w-name").focus({ preventScroll: true });
-  });
-}
-
-// "Delete my account" on the profile page: typing DELETE unlocks the button, then the account is erased and you land on the home page
-function wireDelete(app, session) {
-  const box = app.querySelector(".w-danger");
-  if (!box) return;
-  const panel = box.querySelector(".w-del"), word = box.querySelector("#w-del-word"), go = box.querySelector("[data-del-go]"), msg = box.querySelector(".welcome-msg");
-  const say = (t, tone = "") => { msg.textContent = t; msg.dataset.tone = tone; };
-  box.querySelector("[data-del-open]").addEventListener("click", (e) => { e.currentTarget.hidden = true; panel.hidden = false; word.focus(); });
-  box.querySelector("[data-del-cancel]").addEventListener("click", () => { panel.hidden = true; word.value = ""; go.disabled = true; say(""); box.querySelector("[data-del-open]").hidden = false; });
-  word.addEventListener("input", () => { go.disabled = word.value.trim().toUpperCase() !== "DELETE"; });
-  go.addEventListener("click", async () => {
-    go.disabled = true; word.disabled = true; say("Deleting your account…");
-    try {
-      await deleteAccount(session);
-      try { localStorage.removeItem("pbj-host-events"); } catch { /* nothing kept */ }
-      say("Your account has been deleted. Taking you to the home page…", "good");
-      setTimeout(() => location.replace("/"), 2200);
-    } catch {
-      say("Couldn't delete your account just now. Check your connection and try again, or email hello@peanutbutterjelly.fun.", "bad");
-      go.disabled = false; word.disabled = false;
-    }
+    if (matchMedia("(pointer: fine)").matches) $("w-name")?.focus({ preventScroll: true });
   });
 }

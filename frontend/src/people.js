@@ -9,7 +9,7 @@ import { today } from "./assistant.js";
 
 export const BADGES = {
   exclusive: { label: "PBJ Exclusive Host", blurb: "Hand-picked by PB&J. A paid host at the top of the lineup." },
-  pro: { label: "Professional Host", blurb: "Runs events for a living. A paid host." },
+  pro: { label: "Professional Host", blurb: "Runs events for a living." },
   newbie: { label: "Newbie Host", blurb: "Just started hosting. Come and cheer them on." },
   sponty: { label: "Sponty Planner", blurb: "Throws together spontaneous plans. Free to join." },
   vibes: { label: "Here For The Vibes", blurb: "Here to browse, join and soak it all in." },

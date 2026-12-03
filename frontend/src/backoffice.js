@@ -14,6 +14,38 @@ const when = (v) => (v ? new Date(v).toLocaleString("en-IN", { day: "numeric", m
 const day = (v) => (v ? new Date(`${v}T00:00:00`).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "No date");
 const TYPE_NAMES = { guestlist: "Sponty plan", exclusive: "Exclusive event", open: "Open event" };
 const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const CALL_WHEN = { evening: "Weekday evening", weekend: "Weekend" };
+const unsavedNotes = new Map(); // private notes typed on the calls screen and not saved yet: person id -> text
+const CALL_STATUS = [["new", "New"], ["contacted", "Contacted"], ["booked", "Call booked"], ["done", "Done"]];
+const daysAgo = (v) => { const n = Math.floor((Date.now() - new Date(v)) / 86400000); return n < 1 ? "Today" : `${plural(n, "day")} ago`; };
+/** More than two working days (Monday to Friday, Mumbai time) since they asked. */
+function overdue(asked) {
+  const MIN = 60000, DAY = 86400000, india = 330 * MIN; // Mumbai is 5:30 ahead all year
+  const weekend = (t) => [0, 6].includes(new Date(t).getUTCDay());
+  let due = new Date(asked).getTime() + india, left = 2 * DAY;
+  while (left > 0) {
+    const next = (Math.floor(due / DAY) + 1) * DAY; // midnight
+    const step = weekend(due) ? next - due : Math.min(left, next - due);
+    if (!weekend(due)) left -= step;
+    due += step;
+  }
+  return Date.now() + india > due;
+}
+/** Opens a WhatsApp chat with a hello already typed. Nothing is sent until the person on our side presses send. */
+function whatsApp(r) {
+  const typed = String(r.phone || "").trim();
+  let digits = typed.replace(/\D/g, "");
+  if (!typed.startsWith("+")) {
+    if (digits.startsWith("00")) digits = digits.slice(2); // 0091… is the same as +91…
+    else if (/^0\d{10}$/.test(digits)) digits = "91" + digits.slice(1); // an Indian number with the 0 for long distance
+    else if (digits.length === 10) digits = "91" + digits; // an Indian number saved without its code
+  }
+  if (digits.length < 8 || digits.startsWith("0")) return "";
+  const first = String(r.full_name || "").trim().split(/\s+/)[0] || "there";
+  const ask = r.call_when ? `Does a ${CALL_WHEN[r.call_when].toLowerCase()} still suit you?` : "When would suit you?";
+  return `https://wa.me/${digits}?text=${encodeURIComponent(`Hi ${first}, this is PB&J! You asked for a pilot host call. ${ask}`)}`;
+}
+const outside = (v) => img(/^https?:\/\//i.test(v || "") ? String(v).replace(/^http:/i, "https:") : v ? `https://${v}` : "");
 
 // ---- talking to the server ----
 
@@ -81,6 +113,7 @@ function ask({ title, text = "", field = null, confirm = "OK", danger = false })
 
 function signedOut(message = "") {
   login = null;
+  unsavedNotes.clear(); // the next person to sign in here never sees them
   try { sessionStorage.removeItem(KEY); } catch { /* nothing kept */ }
   $("#app").hidden = true;
   $("#login").hidden = false;
@@ -147,6 +180,7 @@ const screens = {
     view.innerHTML = head("Hello, team", "What's happening on PB&amp;J right now.") +
       `<div class="bo-stats">
         ${stat(s.to_review, "Events to review", "#/events?show=to_review", s.to_review ? "hot" : "")}
+        ${stat(s.calls_waiting ?? 0, "New call requests", "#/calls?show=new", s.calls_waiting ? "hot" : "")}
         ${stat(s.open_reports, "Open reports", "#/reports", s.open_reports ? "jam" : "")}
         ${stat(s.leads_this_week, "New leads this week", "#/leads")}
         ${stat(s.live_events, "Live events", "#/events?show=live")}
@@ -232,6 +266,34 @@ const screens = {
     view.querySelectorAll("[data-role]").forEach((s) => s.addEventListener("change", () => change(s.dataset.role, { role: s.value }, `Role is now ${s.value}`)));
     view.querySelectorAll("[data-badge]").forEach((s) => s.addEventListener("change", () => change(s.dataset.badge, { badge: s.value }, `Badge is now ${s.value}`)));
     view.querySelectorAll("[data-verify]").forEach((b) => b.addEventListener("click", () => change(b.dataset.verify, { verified: b.dataset.on === "true" }, b.dataset.on === "true" ? "Marked verified" : "No longer verified")));
+  },
+
+  async calls() {
+    const show = params().get("show") || "open";
+    const rows = await api(`/admin/calls?${query()}`);
+    view.innerHTML = head("Pilot host calls", "Longest wait first. People were told we'll reach out within 2 working days.") +
+      `<div class="bo-tools">${chips("show", [["open", "Open"], ...CALL_STATUS, ["all", "All"]], show)}</div>` +
+      (rows.length ? table(["Person", "Contact", "Asked", "Status", "Private note", ""], rows.map((r) => {
+        const wa = whatsApp(r), link = outside(r.link), late = r.status === "new" && overdue(r.requested_at);
+        return `<tr>
+          ${td("Person", `<span class="bo-title">${esc(r.full_name || "No name yet")}</span><span class="bo-sub">${esc(r.host_kind || "Hasn't said what they host as")}</span>${link ? `<a class="bo-sub" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${esc(r.link)}</a>` : r.link ? `<span class="bo-sub">${esc(r.link)}</span>` : ""}`)}
+          ${td("Contact", `<span class="bo-title">${esc(r.phone || "No number")}</span><span class="bo-sub">${esc(r.email || "")}</span>`)}
+          ${td("Asked", `${esc(daysAgo(r.requested_at))}<span class="bo-sub">${esc(when(r.requested_at))}</span><span class="bo-sub">${esc(CALL_WHEN[r.call_when] || "Any time")}</span>${late ? `<span class="bo-pill open">Over 2 working days</span>` : ""}`)}
+          ${td("Status", `<select data-call-status="${esc(r.id)}" aria-label="Status">${CALL_STATUS.map(([v, l]) => `<option value="${v}"${v === r.status ? " selected" : ""}>${l}</option>`).join("")}</select>`)}
+          ${td("Private note", `<textarea data-call-note="${esc(r.id)}" rows="2" maxlength="500" aria-label="Private note">${esc(r.note || "")}</textarea><button type="button" class="bo-btn small ghost" data-save-note="${esc(r.id)}">Save note</button>`)}
+          ${td("", wa ? `<a class="bo-btn small bread" href="${esc(wa)}" target="_blank" rel="noopener noreferrer">WhatsApp</a>` : "", "actions")}
+        </tr>`;
+      })) : empty("Nobody is waiting for a call."));
+    wireTools("calls");
+    // Saving one thing draws the list again, so notes typed but not saved yet are put back
+    const boxes = () => [...view.querySelectorAll("[data-call-note]")];
+    boxes().forEach((b) => { if (unsavedNotes.has(b.dataset.callNote)) b.value = unsavedNotes.get(b.dataset.callNote); b.addEventListener("input", () => { if (b.value === b.defaultValue) unsavedNotes.delete(b.dataset.callNote); else unsavedNotes.set(b.dataset.callNote, b.value); }); });
+    const change = (id, body, done) => act(async () => {
+      await api(`/admin/calls/${id}`, { method: "PATCH", body });
+      if ("note" in body && unsavedNotes.get(id) === body.note) unsavedNotes.delete(id);
+    }, done);
+    view.querySelectorAll("[data-call-status]").forEach((s) => s.addEventListener("change", () => change(s.dataset.callStatus, { status: s.value }, "Status saved")));
+    view.querySelectorAll("[data-save-note]").forEach((b) => b.addEventListener("click", () => change(b.dataset.saveNote, { note: view.querySelector(`[data-call-note="${CSS.escape(b.dataset.saveNote)}"]`).value }, "Note saved")));
   },
 
   async reports() {
