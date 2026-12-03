@@ -52,7 +52,7 @@ class ReadIn(BaseModel):
 
 @router.get("/notifications")
 def my_notifications(user: LoggedIn, db: Db, limit: Annotated[int, Query(ge=1, le=100)] = 50,
-                     before: Annotated[int | None, Query(ge=1)] = None) -> dict:
+                     before: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None) -> dict:
     """What happened to my asks and my plans, newest first, and how many I haven't read. Only ever my own.
     Send `before` (the id of the oldest one you have) for the next older page."""
     rows = db.execute(

@@ -190,3 +190,4 @@ def test_older_notifications_come_a_page_at_a_time(api):
     last = read(f"?limit=2&before={second['notifications'][-1]['id']}")
     assert [n["body"] for n in last["notifications"]] == ["note 0"]  # never anyone else's
     assert c.get("/api/me/notifications?before=0", headers=token(me)).status_code == 422
+    assert c.get(f"/api/me/notifications?before={2**63}", headers=token(me)).status_code == 422  # too big for the database
