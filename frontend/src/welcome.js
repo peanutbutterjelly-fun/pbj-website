@@ -177,7 +177,7 @@ export function profileForm(app, after, session, me) {
     me = { ...me, host_kind: currentKind(me.host_kind) };
     document.title = "Welcome — PeanutButterJelly.fun";
     // Anything already on their profile (made in For You) isn't asked again
-    const need = { photo: !me.avatar_url && !me.full_name, name: !me.full_name, kind: !me.host_kind, phone: !me.phone, link: !me.link, about: !me.about };
+    const need = { photo: !me.avatar_url && !me.full_name, name: !me.full_name, kind: !me.host_kind, phone: !canRing(me.phone), link: !me.link, about: !me.about };
     const kinds = HOST_KINDS.map(([k, d]) => `<label class="kind"><input type="radio" name="kind" value="${esc(k)}" /><span><b>${esc(k)}</b><small>${esc(d)}</small></span></label>`).join("");
     app.innerHTML = `<div class="welcome">
       <div class="create-head"><h1 class="cut">Welcome to PB&amp;J</h1>
@@ -195,7 +195,7 @@ export function profileForm(app, after, session, me) {
           <div class="kinds">${kinds}</div>
           <p class="err">Pick the one closest to you.</p></div>` : ""}
         ${need.phone ? `<div class="field"><label for="w-phone">Phone / WhatsApp <span class="opt">Optional · private</span></label>
-          <input id="w-phone" class="box" type="tel" autocomplete="tel" maxlength="40" /></div>` : ""}
+          <input id="w-phone" class="box" type="tel" autocomplete="tel" maxlength="40" value="${esc(me.phone)}" /></div>` : ""}
         ${need.link ? `<div class="field"><label for="w-link">Instagram or website <span class="opt">Optional · private</span></label>
           <input id="w-link" class="box" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300" /></div>` : ""}
         ${need.about ? `<div class="field"><label for="w-about">Tell us about you <span class="opt">Optional · on your public profile</span></label>
@@ -268,5 +268,3 @@ export function profileForm(app, after, session, me) {
     if (matchMedia("(pointer: fine)").matches) $("w-name")?.focus({ preventScroll: true });
   });
 }
-
-// "Delete my account" on the profile page: typing DELETE unlocks the button, then the account is erased and you land on the home page

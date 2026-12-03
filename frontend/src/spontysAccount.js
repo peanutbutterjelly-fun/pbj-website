@@ -99,16 +99,22 @@ export function initAccount({ esc, toast, onProfile }) {
     const me = await fetchMe(session);
     return { host_kind: currentKind(me.host_kind), phone: me.phone || "", link: me.link || "", wants_call: Boolean(me.wants_call), call_when: me.call_when || "", call_status: me.call_status || "" };
   }
+  // These are never kept on this device, so a failed save says so
+  const hostingProblem = (err) => ({ ok: false, message:
+    err?.status === 422 ? "Something in your hosting details isn't in a format we can save. Check your number and link."
+    : err?.status === 401 ? "You've been signed out, so your hosting details weren't saved. Sign in and try again."
+    : err?.status ? "We couldn't save your hosting details just now. Try again in a bit."
+    : "We couldn't reach the server, so your hosting details weren't saved. Try again in a bit." });
   async function saveHosting(d) {
     if (!session) return { ok: false, message: "Sign in to save your hosting details." };
     try { await saveMe(session, { ...(d.host_kind ? { host_kind: d.host_kind } : {}), phone: clean(d.phone), link: clean(d.link), wants_call: Boolean(d.wants_call), call_when: d.wants_call ? clean(d.call_when) : null }); return { ok: true }; }
-    catch (err) { return problem(err); }
+    catch (err) { return hostingProblem(err); }
   }
 
   async function cancelCall() {
     if (!session) return { ok: false, message: "Sign in to change this." };
     try { await saveMe(session, { wants_call: false, call_when: null }); return { ok: true }; }
-    catch (err) { return problem(err); }
+    catch (err) { return hostingProblem(err); }
   }
 
   /** Gives an account without a handle one (the one typed before, or one made from the name or email), trying a few numbers if taken.

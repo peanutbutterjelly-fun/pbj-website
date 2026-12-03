@@ -1,7 +1,7 @@
 // Spontys dashboard (first slice): profile, six list tiles, edit profile and settings, in the style of Corner's profile (see INSPIRATION.md).
 // Nothing is sent anywhere yet: everything is kept in this browser (localStorage) until accounts and a database exist.
 import { HOST_KINDS, KIND_ICON } from "./hostKinds.js";
-import { DIAL_CODES, splitPhone, joinPhone, canRing, NEED_NUMBER } from "./phone.js";
+import { DIAL_CODES, splitPhone, joinPhone, canRing, needsCode, NEED_NUMBER, NEED_CODE } from "./phone.js";
 import { initScreens, ICONS } from "./spontysScreens.js";
 import { BADGES, BADGE_ORDER, badgeOf } from "./people.js";
 import { createCutLetter } from "./cutword.js";
@@ -307,13 +307,24 @@ function renderEdit() {
 const CALL_SAYS = { new: "Call requested. We'll reach out within 2 working days.", contacted: "We've reached out to you.", booked: "Your call is booked.", done: "Your call is done. To ask again, switch it off, save, then switch it on." };
 function hostingFields(box, go) {
   let loaded = false, asked = false; // asked: a call request is already saved
+  let first = null; // the phone as it was loaded: { saved, code, number }
+  const typedPhone = () => ({ code: body.querySelector("[name=host_code]").value, number: body.querySelector("[name=host_phone]").value });
+  const phoneChanged = () => { const t = typedPhone(); return t.code !== first.code || t.number !== first.number; };
+  const phoneNow = () => { const t = typedPhone(); return phoneChanged() ? joinPhone(t.code, t.number) : first.saved; }; // left alone: saved exactly as it was
+  /** What's wrong with the number, or "". A number nobody touched only matters for a call. */
+  const phoneProblem = () => {
+    const t = typedPhone();
+    if (phoneChanged() && needsCode(t.code, t.number)) return NEED_CODE;
+    return body.querySelector("[data-call]").getAttribute("aria-checked") === "true" && !canRing(phoneNow()) ? NEED_NUMBER : "";
+  };
   const body = box.querySelector("#sp-host-body");
   const draw = (d) => {
     const LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.600 1.600M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.600-1.600"/></svg>';
     const field = (name, label, value, extra, icon = "") => `<label class="hs-field"><span>${label} <i>optional</i></span><em class="hs-box${icon ? " with-icon" : ""}">${icon}<input name="${name}" value="${esc(value)}" ${extra} /></em></label>`; // no example text: an empty box stays empty
     const phone = splitPhone(d.phone);
+    first = { saved: d.phone, ...phone };
     const phoneField = `<div class="hs-field" role="group" aria-labelledby="hs-phone-l"><span id="hs-phone-l">Phone / WhatsApp <i data-need>optional</i></span><div class="hs-phone"><em class="hs-code"><select name="host_code" aria-label="Country code">${DIAL_CODES.map(([c, n]) => `<option value="${c}" ${phone.code === c ? "selected" : ""}>${n} ${c}</option>`).join("")}<option value="" ${phone.code ? "" : "selected"}>Other</option></select></em><input name="host_phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="32" aria-label="Phone number" value="${esc(phone.number)}" /></div><p class="hs-err" id="hs-phone-err" role="alert" hidden></p><p class="hs-small" data-call-only>Only used to arrange this call and about your events.</p></div>`;
-    const aboutOf = (k) => (k === "PBJ Exclusive Host" ? "Interested in becoming one" : HOST_KINDS.find(([n]) => n === k)?.[1] || ""); // one short line, only for the picked role
+    const aboutOf = (k) => HOST_KINDS.find(([n]) => n === k)?.[1] || ""; // one short line, only for the picked role
     body.innerHTML = `<div class="hs-group"><fieldset class="hs-kinds"><legend>I'm hosting as</legend>${HOST_KINDS.map(([k]) => `<label class="hs-kind"><input type="radio" name="host_kind" value="${esc(k)}" ${d.host_kind === k ? "checked" : ""} /><svg viewBox="0 0 24 24" aria-hidden="true">${KIND_ICON[k] || ""}</svg><b>${esc(k)}</b><span class="hs-sr">: ${esc(aboutOf(k))}</span></label>`).join("")}</fieldset>
       <p class="hs-about" aria-hidden="true">${esc(aboutOf(d.host_kind))}</p></div>
       <div class="hs-fields">${phoneField}${field("host_link", "Instagram or website", d.link, 'type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300"', LINK)}</div>
@@ -330,10 +341,11 @@ function hostingFields(box, go) {
       body.querySelector("[data-need]").textContent = on ? "needed for booking pilot host call" : "optional";
       num.required = on;
       body.querySelectorAll("[data-call-only]").forEach((e) => { e.hidden = !on; });
-      if (!on || canRing(num.value)) { err.hidden = true; num.removeAttribute("aria-invalid"); num.removeAttribute("aria-describedby"); }
+      if (!phoneProblem()) { err.hidden = true; num.removeAttribute("aria-invalid"); num.removeAttribute("aria-describedby"); }
     };
     call.addEventListener("click", () => { call.setAttribute("aria-checked", String(call.getAttribute("aria-checked") !== "true")); needs(); });
     num.addEventListener("input", needs);
+    body.querySelector("[name=host_code]").addEventListener("change", needs);
     needs();
     body.querySelector("[data-cancel-call]")?.addEventListener("click", async (e) => {
       const b = e.currentTarget; b.disabled = true;
@@ -348,14 +360,14 @@ function hostingFields(box, go) {
     .catch(() => { if (!box.isConnected) return; box.hidden = false; body.innerHTML = `<p class="sp-sub">Couldn't load these just now. They stay as they were.</p>`; });
   /* Why this can't be saved yet (and takes the person to the box), or "" when all is well */
   const check = () => {
-    const call = body.querySelector("[data-call]"), num = body.querySelector("[name=host_phone]");
-    if (!loaded || call.getAttribute("aria-checked") !== "true" || canRing(num.value)) return "";
+    const num = body.querySelector("[name=host_phone]"), wrong = loaded ? phoneProblem() : "";
+    if (!wrong) return "";
     const err = body.querySelector("#hs-phone-err");
-    err.textContent = NEED_NUMBER; err.hidden = false; num.setAttribute("aria-invalid", "true"); num.setAttribute("aria-describedby", err.id);
+    err.textContent = wrong; err.hidden = false; num.setAttribute("aria-invalid", "true"); num.setAttribute("aria-describedby", err.id);
     num.focus({ preventScroll: true }); num.scrollIntoView({ block: "center" });
-    return NEED_NUMBER;
+    return wrong;
   };
-  return { check, newCall: () => loaded && !asked && body.querySelector("[data-call]").getAttribute("aria-checked") === "true", read: () => (loaded ? { host_kind: body.querySelector("[name=host_kind]:checked")?.value || "", phone: joinPhone(body.querySelector("[name=host_code]").value, body.querySelector("[name=host_phone]").value), link: body.querySelector("[name=host_link]").value, wants_call: body.querySelector("[data-call]").getAttribute("aria-checked") === "true", call_when: body.querySelector("[name=host_when]:checked")?.value || "" } : null) };
+  return { check, newCall: () => loaded && !asked && body.querySelector("[data-call]").getAttribute("aria-checked") === "true", read: () => (loaded ? { host_kind: body.querySelector("[name=host_kind]:checked")?.value || "", phone: phoneNow(), link: body.querySelector("[name=host_link]").value, wants_call: body.querySelector("[data-call]").getAttribute("aria-checked") === "true", call_when: body.querySelector("[name=host_when]:checked")?.value || "" } : null) };
 }
 
 /* ---------- Settings ---------- */

@@ -1,7 +1,7 @@
 // "Who are you?" for people who host or plan. Used by the profile in For You and by the host dashboard's welcome.
 // The same roles as the top bar's menu on the website (the optional third item is the small tag shown beside a role).
 export const HOST_KINDS = [
-  ["PBJ Exclusive Host", "Interested to be", "Interested to be"],
+  ["PBJ Exclusive Host", "Interested in becoming one", "Interested to be"],
   ["Host", "Workshops, gigs, classes, nights"],
   ["Spontaneous Planner", "On-the-whim plans, group hangouts, best jams"],
   ["Venue", "A space that hosts nights"],
@@ -19,4 +19,4 @@ export const KIND_ICON = {
 };
 // Roles saved under their old names still count
 const OLD_KINDS = { "Artist or teacher": "Host", "Venue or studio": "Venue", "Club or group": "Host", "Just me": "Spontaneous Planner" };
-export const currentKind = (k) => OLD_KINDS[k] || k || "";
+export const currentKind = (k) => (Object.hasOwn(OLD_KINDS, k) ? OLD_KINDS[k] : k) || "";
