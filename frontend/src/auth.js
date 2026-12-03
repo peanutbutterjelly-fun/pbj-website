@@ -49,7 +49,8 @@ export async function signOut(scope = "global") {
   try { localStorage.removeItem("pbj-plan-requests"); localStorage.removeItem("pbj-sponty-identity"); const k = "pbj-sponty-chats", all = JSON.parse(localStorage.getItem(k) || "{}"); for (const id of Object.keys(all)) if (all[id]?.serverGuests || id.startsWith("s:")) delete all[id]; localStorage.setItem(k, JSON.stringify(all)); } catch { /* storage blocked: nothing was kept */ }
   window.dispatchEvent(new Event("pbj-signout"));
   const sb = await client();
-  return sb.auth.signOut({ scope });
+  try { return await sb.auth.signOut({ scope }); }
+  finally { window.dispatchEvent(new Event("pbj-signout")); } // again: anything read while signing out is dropped too
 }
 
 // The person's profile from the backend: { full_name, phone, host_kind, link, about, wants_call, onboarded_at, email, ... }

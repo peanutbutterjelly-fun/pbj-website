@@ -908,6 +908,9 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ch-row:hover { background: #fff6d4; }
 .ch-row .fd-thumb { width: 2.5em; height: 2.5em; font-size: 2em; }
 .ch-mid { display: grid; gap: 0.5em; min-width: 0; }
+.ch-notes .ch-row { grid-template-columns: minmax(0, 1fr) auto; padding-left: 1.2em; } /* a notification has no picture */
+.ch-notes .ch-mid b { font-size: 1.1em; line-height: 1.2; }
+.ch-notes + [data-older] { justify-self: start; margin: 0.8em 0 1.6em; }
 .ch-mid b { font-family: var(--display); font-weight: 700; font-size: 1.45em; letter-spacing: -0.8px; line-height: 1.05; }
 .ch-last { opacity: 0.75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ch-kind { opacity: 0.5; }
