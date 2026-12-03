@@ -15,6 +15,10 @@ router = APIRouter(prefix="/chats", tags=["chats"])
 Db = Annotated[Connection, Depends(get_db)]
 
 
+class HiddenIn(BaseModel):
+    hidden: bool
+
+
 class UpdateIn(BaseModel):
     body: str = Field(min_length=1, max_length=600)
 
@@ -36,7 +40,10 @@ def membership(db: Connection, chat_id: UUID, user: CurrentUser) -> dict:
 
 @router.get("/{chat_id}")
 def read_chat(chat_id: UUID, user: LoggedIn, db: Db, after: int | None = None) -> dict:
-    """The chat and its messages (the latest 100, oldest first). Send `after` (a message id) to get only newer ones."""
+    """The chat and its messages (the latest 100, oldest first). Send `after` (a message id) to get only newer ones.
+    `people` is who else is going, by first name only; guests get just the people who chose to show theirs, the host gets
+    everyone. No photos: their links hold the account id and lead to the public profile. `hidden` is my own choice (true
+    until I show my name)."""
     me = membership(db, chat_id, user)
     chat = db.execute(
         """select c.id, c.title, c.event_id, e.status as event_status, hp.full_name as host_name, hp.handle as host_handle,
@@ -51,7 +58,33 @@ def read_chat(chat_id: UUID, user: LoggedIn, db: Db, after: int | None = None) -
         rows = list(reversed(db.execute(base + " order by m.id desc limit 100", (chat_id,)).fetchall()))
     else:
         rows = db.execute(base + " and m.id > %s order by m.id limit 100", (chat_id, after)).fetchall()
-    return {**chat, "role": me["role"], "last_read_at": me["last_read_at"], "messages": rows}
+    people = db.execute(
+        """select p.full_name
+           from public.chat_members m join public.profiles p on p.id = m.user_id
+           join public.tickets t on t.event_id = %s and t.user_id = m.user_id
+           where m.chat_id = %s and m.role = 'member' and m.user_id <> %s and t.status = 'going' and (%s or not t.hidden_from_going)
+           order by m.joined_at, m.user_id limit 100""",
+        (chat["event_id"], chat_id, user.id, me["role"] == "host"),
+    ).fetchall()
+    # first name only: split() cuts at any kind of space (tabs and non-breaking ones too), so a surname never slips through
+    people = [{"name": next(iter((p["full_name"] or "").split()), "Someone")} for p in people]
+    mine = db.execute("select hidden_from_going from public.tickets where event_id = %s and user_id = %s", (chat["event_id"], user.id)).fetchone()
+    return {**chat, "role": me["role"], "last_read_at": me["last_read_at"], "messages": rows,
+            "people": people, "hidden": bool(mine and mine["hidden_from_going"])}
+
+
+@router.put("/{chat_id}/hidden")
+def hide_my_name(chat_id: UUID, body: HiddenIn, user: LoggedIn, db: Db) -> dict:
+    """Show my first name to the others going, or hide it again. The host still sees everyone."""
+    membership(db, chat_id, user)
+    done = db.execute(
+        """update public.tickets t set hidden_from_going = %s from public.chats c
+           where c.id = %s and t.event_id = c.event_id and t.user_id = %s returning t.id""",
+        (body.hidden, chat_id, user.id),
+    ).fetchone()
+    if done is None:
+        raise HTTPException(404, "You don't have a ticket for this one")
+    return {"hidden": body.hidden}
 
 
 @router.post("/{chat_id}/read")
