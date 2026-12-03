@@ -169,6 +169,9 @@ def test_me_rejects_bad_values(client):
 
 def test_only_the_exclusive_badge_is_not_self_service(client):
     c, _ = client
+    for badge in ("vibes", "sponty", "newbie", "pro"):
+        r = c.patch("/api/me", json={"badge": badge}, headers=auth_header())
+        assert r.status_code == 200 and r.json()["badge"] == badge
     for badge in ("exclusive", "admin"):
         assert c.patch("/api/me", json={"badge": badge}, headers=auth_header()).status_code == 422
 
