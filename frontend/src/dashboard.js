@@ -1,7 +1,7 @@
 import { createCutLetter } from "./cutword.js";
 import { restoreDrafts, backupDrafts } from "./devBackup.js";
 import { renderHostChat, renderCheckIn, syncEventChat } from "./hostChat.js";
-import { welcomeGate, profileForm } from "./welcome.js";
+import { welcomeGate } from "./welcome.js";
 import { signOut } from "./auth.js";
 import { needVerified, isVerified, checkOff } from "./verify.js";
 import { shrinkImage, uploadImage, blobToDataUrl, imageMessage, photoLinks, removeImages } from "./images.js";
@@ -2918,20 +2918,13 @@ function renderChat(id, startTab = "", door = false) {
 function route() {
   cutLetters.forEach((l) => l.dispose());
   cutLetters = [];
-  if (location.hash === "#/profile" && account.session) {
-    draft = null;
-    document.querySelector('[data-nav="list"]').classList.remove("on");
-    document.querySelector('[data-nav="profile"]').classList.add("on");
-    profileForm(app, cutHeadings, account.session, account.me).then((me) => { account.me = me; toast("Profile saved"); location.hash = "#/"; });
-    window.scrollTo({ top: 0 });
-    return;
-  }
+  // A person has one profile, in For You: old links to the dashboard's profile page go there
+  if (location.hash === "#/profile" && account.session) { location.replace("/spontys.html#/profile"); return; }
   const m = location.hash.match(/^#\/create\/(\d)$/);
   // Making an event or a Sponty plan needs a verified identity; everything else in the dashboard stays open
   if (m && !isVerified() && !checkOff) { needVerified("host").then((ok) => { if (ok) route(); else location.hash = "#/"; }); return; }
   const ev = location.hash.match(/^#\/event\/([^/]+)\/(coupons|sales|chat|requests|checkin)$/);
   document.querySelector('[data-nav="list"]').classList.toggle("on", !m);
-  document.querySelector('[data-nav="profile"]').classList.remove("on");
   if (ev) {
     draft = null;
     // Sponty plans are free, so they have no sales or coupons page: send people to the plan's requests instead
