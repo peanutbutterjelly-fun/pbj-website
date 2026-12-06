@@ -111,9 +111,9 @@ export function initAccount({ esc, toast, onProfile }) {
     catch (err) { return hostingProblem(err); }
   }
 
-  /* ---------- Notification switches (Settings): kept on the account, because the server decides who gets a note ---------- */
-  const NOTIFY = { pushes: "notify_event_alerts", reminders: "notify_reminders", friends: "notify_friends" };
-  /** { pushes, reminders, friends } as saved on the account, or null when signed out or the server can't be read. */
+  /* ---------- Settings switches kept on the account: the notification ones (the server decides who gets a note) and Public profile (the server decides who sees it) ---------- */
+  const NOTIFY = { pushes: "notify_event_alerts", reminders: "notify_reminders", friends: "notify_friends", publicProfile: "public_profile" }; // Settings switches kept on the account
+  /** { pushes, reminders, friends, publicProfile } as saved on the account, or null when signed out or the server can't be read. */
   async function notifyPrefs() {
     if (!readyDone) await ready;
     if (!session) return null;
