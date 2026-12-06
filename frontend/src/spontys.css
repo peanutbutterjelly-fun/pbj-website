@@ -409,10 +409,11 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .fd-h { margin: 2.8em 0 1.1em; }
 .fd-chips + .fd-invite, .fd-chips + .sp-posts { margin-top: 0.6em; }
 .fd-invite + .fd-h { margin-top: 2.8em; }
-.fd-feed { gap: 2.2em; }
+.fd-feed { gap: 2.7em; } /* room under each post's comment bubble, so it reads as belonging to its own post */
 .fd-post, .fd-post-in { grid-template-columns: 3.4em 1fr; gap: 1em; }
 .fd-body { gap: 0.8em; }
-.fd-acts { margin-top: -0.2em; padding-right: 0.3em; }
+.fd-acts { margin-top: -0.55em; padding-right: 0.3em; }
+.fd-feed.a { margin-bottom: 2.7em; } /* the second list of posts starts right after this one: keep the same space between them as inside each list */
 .fd-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3em 0.6em; }
 .fd-ev { box-shadow: 0 2px 0 rgba(70, 55, 33, 0.06); }
 .fd-row { margin-top: 2.8em; } .fd-row .fd-h { margin: 0 0 1.1em; }
