@@ -1659,5 +1659,4 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 .nt-chips { margin-bottom: 0.4em; }
 .nt-back { justify-self: start; }
 .ch-notes.nt-list .ch-row { grid-template-columns: 5em minmax(0, 1fr) auto; padding-left: 0.9em; }
-.cut-num { font-size: 1.08em; font-family: var(--display); font-weight: 700; letter-spacing: -0.04em; }
 @media (max-width: 767px) { .ch-notes.nt-list .ch-row { grid-template-columns: 4.4em minmax(0, 1fr) auto; } }
