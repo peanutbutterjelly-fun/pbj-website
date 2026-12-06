@@ -451,7 +451,7 @@ function cutHeadings(root = app) {
       w.className = "w"; w.setAttribute("aria-hidden", "true");
       [...word].forEach((ch) => {
         const letter = createCutLetter(ch, { fill: h.dataset.fill || "var(--pop)", shadow: h.dataset.shadow || "var(--brown)" });
-        if (letter) { (root === app ? cutLetters : made).push(letter); w.append(letter.el); } else if (/\d/.test(ch)) { const n = document.createElement("span"); n.className = "cut-num"; n.textContent = ch; n.style.color = h.dataset.fill || "var(--pop)"; n.style.textShadow = `0.05em 0.06em 0 ${h.dataset.shadow || "var(--brown)"}`; w.append(n); } else w.append(document.createTextNode(ch)); // the paper-cut font has no digits: draw them plain, in the same yellow with the same hard shadow
+        if (letter) { (root === app ? cutLetters : made).push(letter); w.append(letter.el); } else w.append(document.createTextNode(ch));
       });
       h.append(w);
       if (i < all.length - 1) h.append(" ");

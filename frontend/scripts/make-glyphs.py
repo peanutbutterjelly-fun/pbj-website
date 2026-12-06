@@ -9,7 +9,7 @@ from fontTools.ttLib import TTFont
 from fontTools.pens.recordingPen import RecordingPen
 
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-PUNCT = "?!,.'-&"  # drawn the same way as the letters (no kerning), for the sentences on List Your Event
+PUNCT = "?!,.'-&0123456789"  # drawn the same way as the letters (no kerning): sentences on List Your Event, and dates like "3 DEC"
 FONT = "public/fonts/texgyreheros-bold.woff2"
 
 f = TTFont(FONT)
