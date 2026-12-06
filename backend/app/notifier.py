@@ -8,12 +8,16 @@ Each note has a dedupe key, so running a job twice never sends twice. No emails 
   - friends activity  friend_went(): when someone says they went, to their followers (only as far as their privacy choice allows).
 
 run_jobs() runs the first two; app/main.py calls it every few minutes while the server is up.
+send_pushes() turns new notes into push messages (pop-ups on phones and computers that signed up); main.py runs it every 20 seconds.
 """
 
+import json
 import logging
 from uuid import UUID
 
 from psycopg import Connection
+
+from app.config import get_settings
 
 log = logging.getLogger("pbj.notifier")
 
@@ -95,3 +99,57 @@ def friend_went(db: Connection, user_id: UUID, event_id: str) -> int:
 
 def run_jobs(db: Connection) -> dict:
     return {"event_alerts": announce_new_events(db), "reminders": send_reminders(db)}
+
+
+# ---------- push messages ----------
+
+PUSH_TITLES = {"event_alert": "New on PB&J", "reminder": "Coming up", "friend_activity": "Friends", "requested": "New request",
+               "joined": "New guest", "accepted": "You're in", "declined": "PB&J", "removed": "PB&J", "waitlisted": "Waiting list", "spot_open": "A spot opened"}
+
+
+def push_url(kind: str, event_id: str | None) -> str:
+    """Where a tap on the pop-up goes: a planner's notes open the dashboard, a guest's open the event."""
+    if kind in ("requested", "joined"):
+        return "/dashboard.html"
+    return f"/spontys.html#/e/db-{event_id}" if event_id else "/spontys.html#/notifications"
+
+
+def _web_push(sub: dict, payload: str) -> None:
+    from pywebpush import webpush  # imported here so the server still starts if the library is missing
+
+    s = get_settings()
+    webpush(subscription_info={"endpoint": sub["endpoint"], "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}}, data=payload,
+            vapid_private_key=s.vapid_private_key, vapid_claims={"sub": s.vapid_subject}, ttl=86400, timeout=10)
+
+
+def send_pushes(db: Connection, send=None) -> int:
+    """Send each new note once to every browser its person signed up. Dead sign-ups (the browser says gone) are removed.
+    Does nothing, and leaves the notes waiting, while the server has no push keys."""
+    s = get_settings()
+    if send is None:
+        if not (s.vapid_private_key and s.vapid_public_key):
+            return 0
+        send = _web_push
+    # claim a batch (skip locked: two servers never send the same note)
+    rows = db.execute(
+        """update public.notifications set pushed_at = now() where id in (
+             select id from public.notifications where pushed_at is null and created_at > now() - interval '2 days'
+             order by id limit 200 for update skip locked)
+           returning id, user_id, kind, body, event_id"""
+    ).fetchall()
+    sent = 0
+    for n in rows:
+        subs = db.execute("select id, endpoint, p256dh, auth from public.push_subscriptions where user_id = %s", (n["user_id"],)).fetchall()
+        payload = json.dumps({"title": PUSH_TITLES.get(n["kind"], "PB&J"), "body": n["body"], "url": push_url(n["kind"], n["event_id"]),
+                              "tag": f"n{n['id']}"})
+        for sub in subs:
+            try:
+                send(sub, payload)
+                sent += 1
+            except Exception as err:  # noqa: BLE001  (the library raises its own error type; we only look at the answer)
+                status = getattr(getattr(err, "response", None), "status_code", None)
+                if status in (404, 410):
+                    db.execute("delete from public.push_subscriptions where id = %s", (sub["id"],))
+                else:
+                    log.warning("push failed (%s): %s", status, type(err).__name__)
+    return sent

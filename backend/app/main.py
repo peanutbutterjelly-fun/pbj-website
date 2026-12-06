@@ -13,7 +13,7 @@ from app.api.router import api_router
 from app.config import get_settings
 from app import db as database
 from app.db import close_pool, open_pool
-from app.notifier import run_jobs
+from app.notifier import run_jobs, send_pushes
 
 
 @asynccontextmanager
@@ -27,21 +27,27 @@ async def lifespan(_app: FastAPI):
 
 
 JOBS_EVERY = 300  # seconds between new-event alerts and reminder checks
+PUSH_EVERY = 20  # seconds between sending new notes as push messages
 
 
-def _run_jobs_once() -> None:
+def _run_jobs_once(with_jobs: bool) -> None:
     with database._pool.connection() as conn:
-        run_jobs(conn)
+        if with_jobs:
+            run_jobs(conn)
+        send_pushes(conn)
 
 
 async def _notifier_loop() -> None:
-    """New-event alerts and reminders: checked every few minutes. Safe to run on two servers at once (notes are de-duplicated)."""
+    """New-event alerts and reminders every few minutes, push messages every few seconds. Safe to run on two servers at once
+    (notes are de-duplicated and claimed one batch at a time)."""
+    ticks = 0
     while True:
         try:
-            await asyncio.to_thread(_run_jobs_once)
+            await asyncio.to_thread(_run_jobs_once, ticks % (JOBS_EVERY // PUSH_EVERY) == 0)
         except Exception:  # a failed round must never stop the next one
             logging.getLogger("pbj.notifier").exception("notification jobs failed")
-        await asyncio.sleep(JOBS_EVERY)
+        ticks += 1
+        await asyncio.sleep(PUSH_EVERY)
 
 
 def create_app() -> FastAPI:
