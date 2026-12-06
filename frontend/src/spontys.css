@@ -1653,3 +1653,6 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 .fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--bread); box-shadow: none; }
 /* For you: hosts' newest published events (src/realEvents.js) */
 .fd-listed-list { display: grid; gap: 0.8em; margin: 0 0 2em; }
+
+/* Pop-up messages (toasts) sat behind the bottom bar, so taps on "coming soon" buttons seemed to do nothing: lift them above it */
+body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + 6.5rem); z-index: 80; max-width: calc(100vw - 2rem); text-align: center; }
