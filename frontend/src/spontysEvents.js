@@ -119,8 +119,10 @@ export function initEvents(k) {
     app.querySelectorAll("[data-went]").forEach((b) => b.addEventListener("click", () => openWent(id, () => renderEvent(id))));
     // A real, finished event: the turnout is the number the host ticked in at the door, not a guess
     if (past && e.real && e.eventId) rsvpState(e.eventId).then((st) => {
-      const t = app.querySelector("#ep-turnout"); if (!t?.isConnected || !st?.checked_in) return;
-      t.innerHTML = `${st.checked_in} ${st.checked_in === 1 ? "person" : "people"} came<small class="ep-note">Counted at the door</small>`;
+      const t = app.querySelector("#ep-turnout"); if (!t?.isConnected || !st) return;
+      const said = st.said_went ? `${st.said_went} ${st.said_went === 1 ? "member says" : "members say"} they went` : "";
+      if (st.checked_in) t.innerHTML = `${st.checked_in} ${st.checked_in === 1 ? "person" : "people"} came<small class="ep-note">Counted at the door${said ? ` · ${said}` : ""}</small>`;
+      else if (said) t.innerHTML = `${said}<small class="ep-note">Not counted at the door</small>`;
     });
     // A real event: the ticket is taken from the server (free RSVP), and the event's chat opens in Messages
     const slot = app.querySelector("#ep-rsvp");
@@ -287,11 +289,23 @@ export function initEvents(k) {
     });
   }
 
+  /* ---------- "Did you go?" ask: events saved as Going whose day has passed ---------- */
+  const askList = () => {
+    const have = new Set(attended().map((a) => a.ref));
+    return places().filter((x) => x.list === "going" && x.src).map((x) => EVENTS.find((e) => e.title === x.src)).filter((e) => e && isPast(e) && !have.has(evId(e)));
+  };
+  /** A card for the top of For You asking about the most recent finished event. Empty when there is nothing to ask. */
+  function askCard() {
+    const ask = askList(); if (!ask.length) return "";
+    const e = ask[0], more = ask.length - 1;
+    return `<div class="sp-card hw-ask fd-didgo"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(e.title)}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div>${more ? `<a class="sp-sub" href="#/profile">+${more} more in your Attended tab</a>` : ""}</div>`;
+  }
+
   /* ---------- The Attended and Hosted tabs on your own profile ---------- */
   function ownTab(kind) {
     if (kind === "attended") {
-      const done = attended(), have = new Set(done.map((a) => a.ref));
-      const ask = places().filter((x) => x.list === "going" && x.src).map((x) => EVENTS.find((e) => e.title === x.src)).filter((e) => e && isPast(e) && !have.has(evId(e)));
+      const done = attended();
+      const ask = askList();
       const rows = done.map((a) => ({ a, e: find(a.ref) })).filter((x) => x.e);
       return `<div class="pe-list">${how("attended", !rows.length)}
         ${ask.map((e) => `<div class="sp-card hw-ask"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(e.title)}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div></div>`).join("")}
@@ -309,5 +323,5 @@ export function initEvents(k) {
   /** Counts for the tabs on your own profile. */
   const counts = () => ({ attended: attended().length, hosted: recaps().length });
 
-  return { renderEvent, renderRecapForm, ownTab, bindOwn, counts, evId };
+  return { renderEvent, renderRecapForm, ownTab, bindOwn, askCard, counts, evId };
 }
