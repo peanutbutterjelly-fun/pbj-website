@@ -200,7 +200,6 @@ function renderProfile() {
     <div class="pe-seg" role="tablist">${[["saved", "Saved", list.length], ["attended", "Attended", screens.ev.counts().attended], ["hosted", "Hosted", screens.ev.counts().hosted], ["posts", "Posts", myPosts().length]].map(([k, l, n]) => `<button type="button" role="tab" class="${pview === k ? "on" : ""}" data-pv="${k}" aria-selected="${pview === k}">${l} <b>${n}</b></button>`).join("")}</div>
     ${pview === "saved" ? "" : pview === "posts" ? ownPosts() : screens.ev.ownTab(pview)}
     <div class="sp-tiles" role="tablist" ${pview === "saved" ? "" : "hidden"}>${TILES.map(([k, label, ico]) => `<button type="button" class="sp-tile ${tile === k ? "on" : ""}" data-tile="${k}" role="tab" aria-selected="${tile === k}">${svg(I[ico])}<b>${count(k)}</b><span>${label}</span></button>`).join("")}</div>
-    <div class="sp-soon" aria-label="Coming soon"><span class="chip">Friends · soon</span></div>
     <div class="sp-bar"><h2 class="cut">${tile === "all" ? "Your events &amp; gems" : esc(TILES.find((t) => t[0] === tile)[1])}</h2></div>
     <form class="sp-add" id="sp-add" novalidate><input class="sp-in" name="title" placeholder="Event or hidden gem" aria-label="Event or hidden gem" autocomplete="off" />
       <select class="sp-in" name="area" aria-label="Area">${AREAS.map((a) => `<option>${a}</option>`).join("")}</select><button class="btn small" type="submit">+ Add</button></form>
@@ -209,7 +208,7 @@ function renderProfile() {
       <div class="side"><select aria-label="List">${TILES.filter((t) => t[0] !== "all").map(([k, l]) => `<option value="${k}" ${x.list === k ? "selected" : ""}>${l}</option>`).join("")}</select><button class="x" aria-label="Remove">×</button></div></article>`).join("")
       : `<div class="empty"><h2>Nothing here yet</h2><p>${tile === "all" ? "Add the events and hidden gems you want to try, then sort them into your lists." : "Nothing in this list yet. Move something here from another list."}</p></div>`}</div>`;
   enhanceSelects(app);
-  if (pview !== "saved") app.querySelectorAll(".sp-soon, .sp-bar, .sp-add, .sp-posts").forEach((n) => { n.hidden = true; });
+  if (pview !== "saved") app.querySelectorAll(".sp-bar, .sp-add, .sp-posts").forEach((n) => { n.hidden = true; });
   if (pview === "posts") app.querySelectorAll("[data-pedit]").forEach((b) => b.addEventListener("click", () => { const po = myPosts().find((x) => x.id === b.dataset.pedit); if (po) screens.editPost(po, renderProfile); }));
   // Deleting a post takes two taps: the first turns the button into "Delete?", the second really deletes it. It relaxes back after a few seconds.
   if (pview === "posts") app.querySelectorAll("[data-pdel]").forEach((b) => {
