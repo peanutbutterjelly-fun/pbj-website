@@ -1653,3 +1653,9 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 .fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--bread); box-shadow: none; }
 /* For you: hosts' newest published events (src/realEvents.js) */
 .fd-listed-list { display: grid; gap: 0.8em; margin: 0 0 2em; }
+
+/* Find people: the search bar is white with a thin border and a yellow glow when typing, like the one in Ask FUN */
+.pp-bar { background: var(--card); border: 1.5px solid var(--line); padding: 0 1.6em; }
+.pp-bar input { color: var(--ink); }
+.pp-bar input::placeholder { color: var(--ink); opacity: 0.5; }
+.pp-bar:focus-within { border-color: var(--bread); box-shadow: 0 0 0 3px var(--bread); }
