@@ -1656,6 +1656,5 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 
 /* the counts on a profile open something: events, following, followers (and hosted, attended on someone else's) */
 .sp-counts [data-count] { cursor: pointer; border-radius: 12px; transition: transform 0.15s; }
-.sp-counts [data-count]:hover b { text-decoration: underline; text-underline-offset: 0.15em; }
 .sp-counts [data-count]:focus-visible { outline: 2px solid var(--strawberry); outline-offset: 0.4em; }
 @media (prefers-reduced-motion: reduce) { .sp-counts [data-count] { transition: none; } }
