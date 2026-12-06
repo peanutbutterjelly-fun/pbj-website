@@ -382,7 +382,7 @@ function renderSettings() {
     <a class="sp-link" href="/dashboard.html">Events dashboard</a>
     <div class="sp-row"><div><small>Birthday</small><input id="sp-bday" class="sp-in" type="date" value="${esc(p.birthday)}" aria-label="Birthday" /></div></div>
     <h2 class="sp-group cut">Notifications</h2>
-    ${sw("pushes", "Event alerts", "New events near you in Mumbai")}${sw("reminders", "Reminders", "A nudge before events you're going to")}${sw("friends", "Friends activity", "When people you follow save or go to something")}
+    ${sw("pushes", "Event alerts", "New events near you in Mumbai")}${sw("reminders", "Reminders", "The day before, and the morning of, events you're going to")}${sw("friends", "Friends activity", "When people you follow say they went to something")}
     <h2 class="sp-group cut">Privacy</h2>
     ${sw("publicProfile", "Public profile", "Anyone with your link can see it")}${sw("showGoing", "Show events I'm going to", "Visible on your profile")}
     <h2 class="sp-group cut">Help</h2>
@@ -395,10 +395,19 @@ function renderSettings() {
     const next = { ...profile(), birthday: e.target.value }; if (!write(PROFILE, next)) return;
     const r = await account.save(next); toast(r.ok ? "Saved" : r.message);
   });
-  app.querySelectorAll("[data-pref]").forEach((b) => b.addEventListener("click", () => {
-    const on = b.getAttribute("aria-checked") !== "true";
-    if (write(PREFS, { ...prefs(), [b.dataset.pref]: on })) b.setAttribute("aria-checked", String(on));
+  app.querySelectorAll("[data-pref]").forEach((b) => b.addEventListener("click", async () => {
+    const key = b.dataset.pref, on = b.getAttribute("aria-checked") !== "true";
+    if (!write(PREFS, { ...prefs(), [key]: on })) return;
+    b.setAttribute("aria-checked", String(on));
+    const r = await account.saveNotifyPref(key, on); // the three notification switches live on the account; the others stay on this device
+    if (!r.ok) { write(PREFS, { ...prefs(), [key]: !on }); b.setAttribute("aria-checked", String(!on)); toast(r.message); }
   }));
+  // what the account says wins over this device's copy
+  account.notifyPrefs().then((saved) => {
+    if (!saved || !app.isConnected) return;
+    write(PREFS, { ...prefs(), ...saved });
+    for (const [k, v] of Object.entries(saved)) app.querySelector(`[data-pref="${k}"]`)?.setAttribute("aria-checked", String(v));
+  });
   app.querySelector("#sp-legal").addEventListener("click", () => toast("Legal pages are coming soon"));
   app.querySelector("#sp-out").addEventListener("click", () => account.openSheet());
   app.querySelector("#sp-out").textContent = account.isSignedIn() ? "Account and sign out" : account.configured() ? "Sign in" : "Sign in (not connected yet)";
