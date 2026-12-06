@@ -348,7 +348,7 @@ export function initScreens(k) {
       </aside></div>
       <p class="sp-sub fd-note">Sample people and events for now. The real ones arrive with PB&J's hosts.</p>`;
     app.querySelector("[data-cities]")?.addEventListener("click", openCities);
-    app.querySelector("[data-bell]")?.addEventListener("click", () => { location.hash = "#/messages"; });
+    app.querySelector("[data-bell]")?.addEventListener("click", () => { location.hash = "#/notifications"; });
     app.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; renderFeed(); }));
     app.querySelectorAll("[data-chip]").forEach((b) => b.addEventListener("click", () => { chip = chip === b.dataset.chip ? null : b.dataset.chip; renderFeed(); }));
     const top = app.querySelector(".fd-missed.top");
@@ -595,5 +595,5 @@ export function initScreens(k) {
   wire(app);
   const ch = initChats({ ...k, ic, KINDS, PAPER, openPeople });
   const ev = initEvents({ ...k, ic, when, PAPER, KINDS, bdg, fBtn, places, writePlaces, ch });
-  return { renderList, editPost: (po, done) => postSheet(po, done), renderFeed, renderSearch, renderPerson, renderMessages: ch.renderMessages, renderChat: ch.renderChat, openPlus, ic, ev, ch };
+  return { renderList, editPost: (po, done) => postSheet(po, done), renderFeed, renderSearch, renderPerson, renderMessages: ch.renderMessages, renderNotifications: ch.renderNotifications, renderChat: ch.renderChat, openPlus, ic, ev, ch };
 }

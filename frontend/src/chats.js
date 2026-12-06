@@ -85,7 +85,7 @@ export const REPORT_REASONS = ["Spam or a scam", "Unsafe or threatening", "Rude 
 const readKey = (id) => (String(id).startsWith("s:") ? id + "@" + savedUserId() : id);
 const readUpTo = (c) => Math.max(seen()[readKey(c.id)] || 0, c.readAt || 0); // read here, or (a real chat) on any device
 export const unreadIn = (c) => c.messages.filter((m) => m.from !== "me" && m.role !== "system" && !m.retracted && m.at > readUpTo(c)).length;
-export const unreadCount = () => memberChats().reduce((n, c) => n + (isMuted(c.id) ? 0 : unreadIn(c)), 0) + notif.unread;
+export const unreadCount = () => memberChats().reduce((n, c) => n + (isMuted(c.id) ? 0 : unreadIn(c)), 0); // unread chat messages (the bell also counts the app's notifications)
 /* What the app tells the person (new requests for a planner, "you're in" for a member): kept in memory, read from the server by chatSync.js */
 let notif = { items: [], unread: 0, more: false };
 export const notifications = () => notif;

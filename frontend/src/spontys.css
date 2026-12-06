@@ -1653,3 +1653,9 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 .fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--bread); box-shadow: none; }
 /* For you: hosts' newest published events (src/realEvents.js) */
 .fd-listed-list { display: grid; gap: 0.8em; margin: 0 0 2em; }
+.nt-page { display: grid; gap: 1em; align-content: start; }
+.nt-page .nt-day { margin: 1.2em 0 0.4em; }
+.nt-page .nt-day:first-child { margin-top: 0; }
+.nt-chips { margin-bottom: 0.4em; }
+.nt-back { justify-self: start; }
+.ch-notes.nt-list .ch-row { grid-template-columns: 4em minmax(0, 1fr) auto; padding-left: 0.9em; }
