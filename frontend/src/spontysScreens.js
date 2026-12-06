@@ -4,6 +4,7 @@
 import { needVerified } from "./verify.js";
 import { openPost, myPosts, TYPES, shortDate } from "./spontysPost.js";
 import { EVENTS } from "./eventsData.js";
+import { apiCall } from "./auth.js";
 import { upcoming, priceNum, lookUp, searchPicks, words, stepOutside, STEPS } from "./assistant.js";
 import { PEOPLE, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf } from "./people.js";
 import { initEvents } from "./spontysEvents.js";
@@ -232,6 +233,33 @@ export function initScreens(k) {
     document.addEventListener("keydown", onKey);
     back.querySelector(".pp-x").addEventListener("click", close);
     requestAnimationFrame(() => { back.classList.add("show"); input.focus({ preventScroll: true }); });
+  }
+
+  /* ---------- Followers / Following (tap the counts on a profile) ---------- */
+  function openFollowList(kind, handle, name) {
+    const title = kind === "followers" ? "Followers" : "Following", slug = String(handle).replace(/^@/, "");
+    const back = document.createElement("div"); back.className = "pp-back";
+    back.innerHTML = `<div class="pp-card" role="dialog" aria-modal="true" aria-label="${title}"><h2 class="pp-title cut">${title}</h2><button type="button" class="pp-x" aria-label="Close">${ic("close", "1.6em")}</button>
+      <div class="pp-list" aria-live="polite"><p class="pp-tag">Loading…</p></div></div>`;
+    document.body.append(back);
+    const letters = k.cut ? k.cut(back) : [];
+    const list = back.querySelector(".pp-list"), say = (t) => { list.innerHTML = `<p class="pp-tag">${esc(t)}</p>`; };
+    const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    back.querySelector(".pp-x").addEventListener("click", close);
+    list.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) close(); });
+    requestAnimationFrame(() => back.classList.add("show"));
+    const s = k.account.session();
+    if (personBy("@" + slug.toLowerCase())) say(`${name || "This person"} is a sample profile, so these numbers are made up. Real followers show up here once real people join.`);
+    else if (!s) say("Sign in to see this list.");
+    else apiCall(s, `/api/people/${encodeURIComponent(slug)}/${kind}`).then((r) => {
+      if (!back.isConnected) return;
+      if (r.private) return say("This profile is private.");
+      if (!r.people.length) return say(kind === "followers" ? "No followers yet." : "Not following anyone yet.");
+      list.innerHTML = r.people.map((p) => { const h = "@" + p.handle, known = personBy(h.toLowerCase()), who = `<b>${esc(p.full_name || p.handle)}</b><small>@${esc(p.handle)}</small>`;
+        return `<div class="pp-row"><span class="pp-av">${bread({ name: p.full_name || p.handle, photo: p.avatar_url })}</span>${known ? `<a class="pp-who" href="#/u/${esc(p.handle)}" data-close>${who}</a>` : `<span class="pp-who">${who}</span>`}<span></span></div>`; }).join("");
+    }).catch(() => say("Couldn't load this list. Check your connection and try again."));
   }
 
   /* ---------- City picker (the "MUM" button) ---------- */
@@ -560,7 +588,7 @@ export function initScreens(k) {
       <section class="sp-card sp-head pe-head"><div class="pe-av">${bread({ name: pe.name })}</div><div class="pe-info">
         <div class="sp-name"><h1 class="cut">${esc(pe.name)}</h1></div>
         <div class="sp-idrow"><p class="sp-handle">${esc(pe.handle)}</p>${bdg(pe.badge)}</div>
-        <div class="sp-counts pe-counts"><div><b>${hosted.length}</b><span>hosted</span></div><div><b>${att.length}</b><span>attended</span></div><div><b data-fc="${esc(h)}">${pe.followers + (on ? 1 : 0)}</b><span>followers</span></div><div><b>${pe.following}</b><span>following</span></div></div>
+        <div class="sp-counts pe-counts"><div role="button" tabindex="0" data-count="hosted"><b>${hosted.length}</b><span>hosted</span></div><div role="button" tabindex="0" data-count="attended"><b>${att.length}</b><span>attended</span></div><div role="button" tabindex="0" data-count="followers"><b data-fc="${esc(h)}">${pe.followers + (on ? 1 : 0)}</b><span>followers</span></div><div role="button" tabindex="0" data-count="following"><b>${pe.following}</b><span>following</span></div></div>
         <p class="sp-bio">${esc(pe.bio)}</p><p class="sp-meta">${esc(pe.area)}, Mumbai · joined ${esc(pe.joined)}</p>
         <div class="pe-btns">${fBtn(h, "big")}<button type="button" class="btn small ghost" data-soon="Messages are coming soon">Message</button></div></div></section></div><div class="pe-right">
       <div class="pe-seg" role="tablist"><button type="button" role="tab" class="${view === "posts" ? "on" : ""}" data-pt="posts" aria-selected="${view === "posts"}">Posts <b>${posts.length}</b></button><button type="button" role="tab" class="${view === "hosted" ? "on" : ""}" data-pt="hosted" aria-selected="${view === "hosted"}">Hosted <b>${hosted.length}</b></button><button type="button" role="tab" class="${view === "attended" ? "on" : ""}" data-pt="attended" aria-selected="${view === "attended"}">Attended <b>${att.length}</b></button></div>
@@ -570,6 +598,10 @@ export function initScreens(k) {
         ? (hosted.length ? sect("Coming up", up) + sect("Past events", past) : `<div class="empty"><h2>No events hosted yet</h2><p>${esc(pe.name)} hasn't hosted anything yet. Check out what they went to.</p></div>`) + (plans.length ? `<h3 class="pe-h">Open plans</h3>${plans.map((po) => planCard(po)).join("")}` : "")
         : (att.length ? `<div class="fd-results">${att.map(evRow).join("")}</div>` : `<div class="empty"><h2>Nothing attended yet</h2><p>Events ${esc(pe.name)} goes to will show up here.</p></div>`)}</div></div></div>`;
     app.querySelectorAll("[data-pt]").forEach((b) => b.addEventListener("click", () => { ptab[h] = b.dataset.pt; renderPerson(slug); }));
+    app.querySelectorAll(".pe-counts [data-count]").forEach((c) => {
+      const go = () => { const w = c.dataset.count; if (w === "hosted" || w === "attended") { ptab[h] = w; renderPerson(slug); } else openFollowList(w, h, pe.name); };
+      c.addEventListener("click", go); c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    });
   }
 
   // The "create a post" sheet, new or editing one of yours (edit = the saved post).
@@ -595,5 +627,5 @@ export function initScreens(k) {
   wire(app);
   const ch = initChats({ ...k, ic, KINDS, PAPER, openPeople });
   const ev = initEvents({ ...k, ic, when, PAPER, KINDS, bdg, fBtn, places, writePlaces, ch });
-  return { renderList, editPost: (po, done) => postSheet(po, done), renderFeed, renderSearch, renderPerson, renderMessages: ch.renderMessages, renderChat: ch.renderChat, openPlus, ic, ev, ch };
+  return { openFollowList, renderList, editPost: (po, done) => postSheet(po, done), renderFeed, renderSearch, renderPerson, renderMessages: ch.renderMessages, renderChat: ch.renderChat, openPlus, ic, ev, ch };
 }
