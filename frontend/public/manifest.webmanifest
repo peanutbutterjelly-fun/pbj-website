@@ -1,0 +1,11 @@
+{
+  "name": "PeanutButterJelly.fun",
+  "short_name": "PB&J",
+  "description": "Mining hidden gems around you",
+  "start_url": "/spontys.html",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8f8f0",
+  "theme_color": "#463721",
+  "icons": [{ "src": "/mascot/bread.webp", "sizes": "any", "type": "image/webp", "purpose": "any" }]
+}
