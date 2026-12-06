@@ -875,15 +875,38 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ep-gal img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ep-who { display: flex; gap: 0.6em; flex-wrap: wrap; margin-top: 1em; }
 .rf-intro { margin: 0 0 1.2em; }
+.sp-form label[hidden] { display: none; }
 .rf-photos { display: grid; gap: 0.6em; margin-top: 1em; }
 .rf-photos .sp-sub { margin: 0; }
 .rf-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; }
-.rf-ph { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; }
+.rf-ph { position: relative; margin: 0; aspect-ratio: 1; border-radius: 14px; overflow: hidden; }
 .rf-ph img { width: 100%; height: 100%; object-fit: cover; }
-.rf-ph button { position: absolute; top: 0.4em; right: 0.4em; width: 2em; height: 2em; border-radius: 50%; border: 0; background: var(--ink); color: var(--cream); cursor: pointer; line-height: 1; }
+.rf-ph .rm { position: absolute; top: 0.4em; right: 0.4em; width: 2em; height: 2em; border-radius: 50%; border: 0; background: var(--ink); color: var(--cream); cursor: pointer; line-height: 1; }
+.rf-ph figcaption { position: absolute; top: 0.5em; left: 0.5em; background: var(--ink); color: var(--cream); border-radius: 999px; padding: 0.3em 0.7em; text-transform: uppercase; }
+.rf-ph .act { position: absolute; bottom: 0.5em; left: 50%; translate: -50% 0; white-space: nowrap; border: 0; border-radius: 999px; padding: 0.55em 0.8em; min-height: 0; height: auto; background: var(--bread); color: var(--brown); font: inherit; line-height: 1.2; text-transform: uppercase; cursor: pointer; box-shadow: 0 2px 0 var(--brown); }
+.rf-ph .act::after { content: ""; position: absolute; inset: -0.7em -0.2em; } /* an easy tap, without a tall pill over the photo */
+.rf-ph .act:hover { background: color-mix(in srgb, var(--bread) 55%, var(--card)); }
+@media (max-width: 767px) { .rf-ph .act { font-size: 0.85em; padding: 0.55em 0.7em; } .rf-ph figcaption { font-size: 0.85em; } }
+/* The cover's chosen part, and the box where it is chosen (same shape as the cover) */
+.ep-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ep-st { z-index: 1; }
+.wd-card.cv-card { width: min(44em, 100%); }
+.cv-frame { position: relative; aspect-ratio: 16 / 7; border-radius: 22px; overflow: hidden; background: var(--brown); cursor: grab; touch-action: none; user-select: none; }
+.cv-frame.grab { cursor: grabbing; }
+.cv-frame img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.cv-frame:focus-visible { outline: 3px solid var(--bread); outline-offset: 2px; }
+@media (max-width: 767px) { .cv-frame { aspect-ratio: 16 / 9; } }
 .rf-add { justify-self: start; cursor: pointer; }
 .rf-err { margin: 1em 0 0; color: var(--strawberry); }
 .btn.danger { color: var(--strawberry); }
+/* on a write-up: the events dashboard's yellow button (.create-btn): square-ish corners, hard brown shadow, sinks when pressed. No hover change. */
+.ep-acts .create-btn { box-shadow: 3px 3px 0 var(--brown); min-height: 40px; margin: 0 4px 4px 0; gap: 0.6em; text-decoration: none; transition: transform 0.08s ease-out, box-shadow 0.08s ease-out; }
+.ep-acts .create-btn svg { width: 1.2em; height: 1.2em; flex: none; }
+.ep-acts .create-btn:hover { background: var(--bread); }
+.ep-acts .create-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brown); }
+.ep-acts .ep-del { width: 44px; min-width: 0; padding: 0; }
+.ep-acts .ep-del[data-sure], .ep-acts .ep-del[data-sure]:hover { background: var(--strawberry); color: var(--cream); }
+@media (prefers-reduced-motion: reduce) { .ep-acts .create-btn { transition: none; } }
 @media (max-width: 767px) { .ep-head h1 { font-size: calc(var(--h) * 0.9); } .ep-hero { aspect-ratio: 16 / 9; } }
 
 /* ---------- For you on computers: the thread on the left, the extras on the right; on phones everything stacks in the old order ---------- */

@@ -483,7 +483,7 @@ function route() {
   else if (h.startsWith("#/messages")) screens.renderMessages();
   else if (h.startsWith("#/chat/")) screens.renderChat(decode(h.slice(7).split("?")[0]));
   else if (h.startsWith("#/e/")) screens.ev.renderEvent(decode(h.slice(4).split("?")[0]));
-  else if (h.startsWith("#/recap")) screens.ev.renderRecapForm();
+  else if (h.startsWith("#/recap")) screens.ev.renderRecapForm(h.split("/")[2]);
   else if (h.startsWith("#/u/")) screens.renderPerson(decode(h.slice(4).split("?")[0]));
   else if (h.startsWith("#/search")) screens.renderSearch(decode(h.split("?q=")[1] || ""));
   else if (h.startsWith("#/list/")) screens.renderList(decode(h.slice(7).split("?")[0]));
