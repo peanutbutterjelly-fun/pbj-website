@@ -81,6 +81,14 @@ Six folder tabs: **Home, Events, About, List Your Event, Meet Our Hosts, Know Mo
 - Sections for hobby learners and parents (2nd and 3rd waves)
 - AI helper to catch events cancelled before their date
 
+## Second wave (after launch): For You features held back
+Decided by the owner on 7 Dec 2026. These show "coming soon" in the app today and are taken out of the launch version. Do not build them before launch.
+- **Lists:** create your own list of events and hidden gems, with a "Lists for you" page behind the "View all" link.
+- **Collaborative lists:** a list several people add to together.
+- **Import from Instagram Reels and YouTube Shorts:** paste or share a link and save the place or event it shows.
+- **One-to-one messages:** a Message button on profiles and private chats between two people. Today Messages are event group chats only.
+- **Friends on the profile:** the "Friends · soon" chip stays for now. It was added in the first version of the app, modelled on the Corner app (friends and what they saved). Nothing more specific was ever written down; the owner will decide what it becomes or whether it goes.
+
 ## Spontys dashboard (built: first version)
 Page `spontys.html` (`src/spontys.js`, `src/spontysScreens.js`, `src/spontys.css`), modelled on the Corner app (see INSPIRATION.md). Bottom bar: **For you** (feed with filter tags, invite card, what you missed, lists, top hosts), **Map** (coming soon), **Messages** (empty state), **Search** ("Ask FUN": emoji suggestion cards, then a hand-drawn Mumbai map with numbered pins, a chat sheet that shows its steps with a progress bar, big result cards, thumbs up/down, "more events we considered", "find more" and follow-up chips; all over the Events lineup), **Profile** (list tiles, Edit Profile with photo crop, Settings) and a round **+** menu (create a post works; lists and imports are "coming soon"). Events shown are the sample lineup in `src/eventsData.js`. Everything is kept in the browser until accounts and a database exist. **People and the thread:** `src/people.js` holds 15 made-up accounts (one badge each: PBJ Exclusive Host, Professional Host, Newbie Host, Sponty Planner, Here For The Vibes), their hosted and attended events and a thread of posts (event announcements, spontaneous plans with an "I'm in" button, recaps). The For you feed is that thread; every name opens a profile at `#/u/handle` with Follow, Hosted and Attended; people pick their own badge in Edit profile. Not linked from the website yet.
 
