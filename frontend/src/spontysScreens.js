@@ -365,7 +365,7 @@ export function initScreens(k) {
       };
       top.querySelectorAll("[data-gone]").forEach((g) => g.addEventListener("click", () => dismiss(1)));
       let x0 = null;
-      top.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; x0 = e.clientX; top.setPointerCapture(e.pointerId); });
+      top.addEventListener("pointerdown", (e) => { if (e.target.closest("button, a")) return; x0 = e.clientX; top.setPointerCapture(e.pointerId); });
       top.addEventListener("pointermove", (e) => { if (x0 == null) return; const dx = e.clientX - x0; top.style.transition = "none"; top.style.transform = `translateX(${dx}px) rotate(${dx / 30}deg)`; });
       const end = (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 70) dismiss(dx > 0 ? 1 : -1); else { top.style.transition = still() ? "none" : "transform .3s cubic-bezier(.34,1.56,.64,1)"; top.style.transform = ""; } };
       top.addEventListener("pointerup", end); top.addEventListener("pointercancel", end);
