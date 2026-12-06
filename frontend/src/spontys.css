@@ -1653,3 +1653,6 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 .fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--bread); box-shadow: none; }
 /* For you: hosts' newest published events (src/realEvents.js) */
 .fd-listed-list { display: grid; gap: 0.8em; margin: 0 0 2em; }
+
+/* the lists heading keeps its distance from the tiles (the "soon" chips that used to sit between them are gone) */
+.sp-tiles ~ .sp-bar { margin-top: 2.6em; }
