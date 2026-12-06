@@ -81,3 +81,18 @@ export function watchCounts(app) {
   };
   new MutationObserver(() => { if (!queued) { queued = true; setTimeout(run, 0); } }).observe(app, { childList: true, subtree: true });
 }
+
+/** The comments for one event in a pop-up window on top of whatever page you are on (so a tap on the bubble never takes you away from the feed). */
+export function openComments(eventId, title, account, openEvent) {
+  const back = document.createElement("div"); back.className = "cm-back";
+  back.innerHTML = `<div class="cm-sheet" role="dialog" aria-modal="true" aria-label="Comments on ${esc(title)}"><button type="button" class="cm-x" aria-label="Close">×</button>
+    <p class="cm-title">${esc(title)}</p><section class="cm" id="cm-pop"></section>${openEvent ? `<a class="btn small ghost cm-open" href="${esc(openEvent)}" data-close>Open the event</a>` : ""}</div>`;
+  document.body.append(back); requestAnimationFrame(() => back.classList.add("show"));
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 200); opener?.focus?.(); };
+  const opener = document.activeElement;
+  document.addEventListener("keydown", onKey);
+  back.addEventListener("click", (e) => { if (e.target === back || e.target.closest(".cm-x, [data-close]")) close(); });
+  commentsSection(back.querySelector("#cm-pop"), eventId, account);
+  back.querySelector("textarea")?.focus({ preventScroll: true });
+}
