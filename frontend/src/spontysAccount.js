@@ -28,8 +28,9 @@ const toRemote = (p) => ({
   // People pick their badge themselves, except "exclusive": that one is given by the team, so it is never sent
   ...(["vibes", "sponty", "newbie", "pro"].includes(p.badge) ? { badge: p.badge } : {}),
   ...(p.handle ? { handle: String(p.handle).toLowerCase() } : {}),
+  ...(["public", "followers", "private"].includes(p.attendedVisibility) ? { attended_visibility: p.attendedVisibility } : {}), // who sees the events you went to
 });
-const fromRemote = (me) => ({ name: me.full_name || "", handle: me.handle || "", cities: me.city || "Mumbai", bio: me.about || "", instagram: me.instagram || "", youtube: me.youtube || "", x: me.x_handle || "", birthday: me.birthday || "", photo: me.avatar_url || "", badge: me.badge || "vibes" });
+const fromRemote = (me) => ({ name: me.full_name || "", handle: me.handle || "", cities: me.city || "Mumbai", bio: me.about || "", instagram: me.instagram || "", youtube: me.youtube || "", x: me.x_handle || "", birthday: me.birthday || "", photo: me.avatar_url || "", badge: me.badge || "vibes", attendedVisibility: me.attended_visibility || "followers" });
 /** Does this browser's copy hold anything the person typed (any field, not only the name)? */
 const hasContent = (p) => Boolean(p.name || p.handle || p.bio || p.photo || p.birthday || p.instagram || p.youtube || p.x || (p.cities && p.cities !== "Mumbai") || (p.badge && p.badge !== "vibes"));
 const remoteEmpty = (me) => !me.full_name && !me.handle && !me.about && !me.avatar_url;

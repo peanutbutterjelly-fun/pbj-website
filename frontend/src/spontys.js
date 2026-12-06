@@ -48,7 +48,7 @@ const bread = (p, id = "") => `<div class="sp-avatar" ${id ? `id="${id}"` : ""} 
 
 const profile = () => ({ badge: "vibes", name: "", handle: "", cities: "Mumbai", bio: "", instagram: "", youtube: "", x: "", birthday: "", photo: "", ...read(PROFILE, {}) });
 const places = () => read(PLACES, []);
-const prefs = () => ({ pushes: true, reminders: true, friends: true, publicProfile: true, showGoing: true, ...read(PREFS, {}) });
+const prefs = () => ({ pushes: true, reminders: true, friends: true, publicProfile: true, ...read(PREFS, {}) });
 const newId = () => "p" + Date.now().toString(36);
 
 function toast(msg) {
@@ -384,13 +384,19 @@ function renderSettings() {
     <h2 class="sp-group cut">Notifications</h2>
     ${sw("pushes", "Event alerts", "New events near you in Mumbai")}${sw("reminders", "Reminders", "A nudge before events you're going to")}${sw("friends", "Friends activity", "When people you follow save or go to something")}
     <h2 class="sp-group cut">Privacy</h2>
-    ${sw("publicProfile", "Public profile", "Anyone with your link can see it")}${sw("showGoing", "Show events I'm going to", "Visible on your profile")}
+    ${sw("publicProfile", "Public profile", "Anyone with your link can see it")}
+    <div class="sp-row"><div><b>Who sees events I went to</b><p class="sp-sub">The Attended tab on your profile. Saved and Going are always only yours.</p></div><select id="sp-att" class="sp-in" aria-label="Who sees events I went to"><option value="public">Anyone</option><option value="followers">People who follow me</option><option value="private">Only me</option></select></div>
     <h2 class="sp-group cut">Help</h2>
     <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=PB%26J%20feedback">Send feedback</a>
     <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=Contact%20PB%26J">Contact us</a>
     <button class="sp-link" id="sp-legal" type="button">Legal</button>
     <button class="sp-link" id="sp-out" type="button">Sign out</button>
     <button class="sp-link danger" id="sp-del" type="button">Delete account</button></div>`;
+  const att = app.querySelector("#sp-att"); att.value = ["public", "followers", "private"].includes(p.attendedVisibility) ? p.attendedVisibility : "followers"; enhanceSelects(app);
+  att.addEventListener("change", async () => {
+    const next = { ...profile(), attendedVisibility: att.value }; if (!write(PROFILE, next)) return;
+    const r = await account.save(next); toast(r.ok ? "Saved" : r.message);
+  });
   app.querySelector("#sp-bday").addEventListener("change", async (e) => {
     const next = { ...profile(), birthday: e.target.value }; if (!write(PROFILE, next)) return;
     const r = await account.save(next); toast(r.ok ? "Saved" : r.message);
