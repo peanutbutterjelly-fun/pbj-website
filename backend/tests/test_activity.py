@@ -151,3 +151,25 @@ def test_a_drafts_recap_stays_with_its_host(api):
     assert c.get(f"/api/events/{past}/recap").status_code == 404
     assert c.get(f"/api/events/{past}/recap", headers=token(asha)).status_code == 404
     assert c.get(f"/api/events/{past}/recap", headers=token(host)).status_code == 200
+
+
+# ---- "Public profile" off ----
+
+def test_a_private_profile_shows_only_name_and_photo(api):
+    c, pg = api
+    asha, ravi = person(pg, "asha_pp"), person(pg, "ravi_pp")
+    c.patch("/api/me", json={"about": "Potter and plant person", "instagram": "asha.pots", "attended_visibility": "public"}, headers=token(asha))
+    c.put("/api/people/asha_pp/follow", headers=token(ravi))
+    seen = c.get("/api/people/asha_pp").json()
+    assert seen["private"] is False and seen["about"] == "Potter and plant person" and seen["instagram"] == "asha.pots"
+    assert c.patch("/api/me", json={"public_profile": False}, headers=token(asha)).json()["public_profile"] is False
+    for who in ({}, token(ravi)):  # signed out, and even someone who follows them
+        stub = c.get("/api/people/asha_pp", headers=who).json()
+        assert stub == {"handle": "asha_pp", "full_name": "asha_pp", "avatar_url": None, "private": True}
+        assert c.get("/api/people/asha_pp/follows", headers=who).json() == {"private": True, "followers": None, "following": None, "you_follow": False}
+        assert c.get("/api/people/asha_pp/attended", headers=who).json() == {"visible": False, "events": []}
+    mine = c.get("/api/people/asha_pp", headers=token(asha)).json()
+    assert mine["private"] is False and mine["about"] == "Potter and plant person"  # the owner sees everything
+    assert c.get("/api/people/asha_pp/follows", headers=token(asha)).json()["followers"] == 1
+    c.patch("/api/me", json={"public_profile": True}, headers=token(asha))
+    assert c.get("/api/people/asha_pp").json()["private"] is False
