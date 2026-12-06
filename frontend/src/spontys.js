@@ -1,6 +1,8 @@
 // Spontys dashboard (first slice): profile, six list tiles, edit profile and settings, in the style of Corner's profile (see INSPIRATION.md).
 // Nothing is sent anywhere yet: everything is kept in this browser (localStorage) until accounts and a database exist.
+import { enhanceDates } from "./datepick.js";
 import { HOST_KINDS, KIND_ICON } from "./hostKinds.js";
+import { today } from "./assistant.js";
 import { DIAL_CODES, splitPhone, joinPhone, canRing, needsCode, NEED_NUMBER, NEED_CODE } from "./phone.js";
 import { initScreens, ICONS } from "./spontysScreens.js";
 import { BADGES, BADGE_ORDER, badgeOf } from "./people.js";
@@ -380,7 +382,7 @@ function renderSettings() {
   app.innerHTML = `<div class="sp-bar"><h1 class="cut">Settings</h1></div><div class="sp-list">
     <a class="sp-link" href="#/edit">Edit profile</a>
     <a class="sp-link" href="/dashboard.html">Events dashboard</a>
-    <div class="sp-row"><div><small>Birthday</small><input id="sp-bday" class="sp-in" type="date" value="${esc(p.birthday)}" aria-label="Birthday" /></div></div>
+    <div class="sp-row"><div><small>Birthday</small><input id="sp-bday" class="sp-in" type="date" value="${esc(p.birthday)}" max="${today()}" data-from="1920" aria-label="Birthday" /></div></div>
     <h2 class="sp-group cut">Notifications</h2>
     ${sw("pushes", "Event alerts", "New events near you in Mumbai")}${sw("reminders", "Reminders", "A nudge before events you're going to")}${sw("friends", "Friends activity", "When people you follow save or go to something")}
     <h2 class="sp-group cut">Privacy</h2>
@@ -391,6 +393,7 @@ function renderSettings() {
     <button class="sp-link" id="sp-legal" type="button">Legal</button>
     <button class="sp-link" id="sp-out" type="button">Sign out</button>
     <button class="sp-link danger" id="sp-del" type="button">Delete account</button></div>`;
+  enhanceDates(app, enhanceSelects);
   app.querySelector("#sp-bday").addEventListener("change", async (e) => {
     const next = { ...profile(), birthday: e.target.value }; if (!write(PROFILE, next)) return;
     const r = await account.save(next); toast(r.ok ? "Saved" : r.message);
