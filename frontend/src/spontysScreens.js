@@ -202,7 +202,7 @@ export function initScreens(k) {
         // asking to join (or opening a plan's chat) needs a verified identity; withdrawing a request never does
         if (st === "requested") go(); else needVerified("join").then((ok) => { if (ok) go(); });
         return; }
-      const cm = ev.target.closest("a.fd-cmt"); if (cm) { ev.preventDefault(); openComments(cm.dataset.cm, cm.dataset.title || "Comments", account, cm.getAttribute("href")); return; } // the comments open in a window, right here
+      const cm = ev.target.closest("a.fd-cmt"); if (cm) { ev.preventDefault(); openComments(cm.dataset.cm, cm.dataset.title || "this event", account, cm.getAttribute("href"), k.cut); return; } // the comments open in a window, right here
       const so = ev.target.closest("[data-soon]"); if (so) { toast(so.dataset.soon); return; }
       if (ev.target.closest("[data-invite]")) invite();
     });

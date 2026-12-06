@@ -30,7 +30,7 @@ export async function commentCounts(ids) {
 const avatar = (b) => (safeImg(b.avatar_url) ? `<img class="cm-av" src="${esc(safeImg(b.avatar_url))}" alt="" loading="lazy">` : `<span class="cm-av">${esc((b.full_name || b.handle || "?").slice(0, 1).toUpperCase())}</span>`);
 
 /** The comments box on an event page: the list, a box to write in, and delete for your own (or anything, if it is your event). */
-export function commentsSection(slot, eventId, account) {
+export function commentsSection(slot, eventId, account, { popup = false, onCount } = {}) {
   let data = null, busy = false;
   const paint = () => {
     if (!slot.isConnected) return;
@@ -39,7 +39,8 @@ export function commentsSection(slot, eventId, account) {
       ${c.by.handle ? `<a href="#/u/${esc(c.by.handle)}" aria-label="${esc(c.by.full_name || c.by.handle)}'s profile">${avatar(c.by)}</a>` : avatar(c.by)}
       <div><p class="cm-who"><a href="#/u/${esc(c.by.handle)}">${esc(c.by.full_name || c.by.handle)}</a> <small>${ago(c.at)}</small></p><p class="cm-text">${esc(c.body)}</p></div>
       ${c.can_delete ? `<button type="button" class="cm-del" data-del="${c.id}" aria-label="Delete this comment">Delete</button>` : ""}</li>`).join("");
-    slot.innerHTML = `<h2 class="ep-h" id="comments">Comments${data?.count ? ` · ${data.count}` : ""}</h2>
+    if (data) onCount?.(data.count);
+    slot.innerHTML = `${popup ? "" : `<h2 class="ep-h" id="comments">Comments${data?.count ? ` · ${data.count}` : ""}</h2>`}
       ${signed ? `<form class="cm-form"><label class="hs-sr" for="cm-box">Write a comment</label><textarea id="cm-box" maxlength="${MAX}" rows="2" placeholder="Ask a question or say hi"></textarea>
         <div class="cm-row"><small class="cm-count">0/${MAX}</small><button type="submit" class="btn small" disabled>Post</button></div></form>`
         : `<p class="sp-sub">Sign in to join in.</p><button type="button" class="btn small" data-signin-cm>Sign in</button>`}
@@ -83,16 +84,19 @@ export function watchCounts(app) {
 }
 
 /** The comments for one event in a pop-up window on top of whatever page you are on (so a tap on the bubble never takes you away from the feed). */
-export function openComments(eventId, title, account, openEvent) {
+export function openComments(eventId, title, account, openEvent, cut) {
   const back = document.createElement("div"); back.className = "cm-back";
-  back.innerHTML = `<div class="cm-sheet" role="dialog" aria-modal="true" aria-label="Comments on ${esc(title)}"><button type="button" class="cm-x" aria-label="Close">×</button>
-    <p class="cm-title">${esc(title)}</p><section class="cm" id="cm-pop"></section>${openEvent ? `<a class="btn small ghost cm-open" href="${esc(openEvent)}" data-close>Open the event</a>` : ""}</div>`;
+  back.innerHTML = `<div class="cm-sheet" role="dialog" aria-modal="true" aria-label="Comments on ${esc(title)}">
+    <header class="cm-head"><div><h2 class="cm-h cut">Comments</h2><p class="cm-ev"><span>${esc(title)}</span><span class="cm-n"></span></p></div>
+      <button type="button" class="cm-x" aria-label="Close"><svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <section class="cm" id="cm-pop"></section>
+    ${openEvent ? `<footer class="cm-foot"><a class="fd-link" href="${esc(openEvent)}" data-close>Open the event →</a></footer>` : ""}</div>`;
   document.body.append(back); requestAnimationFrame(() => back.classList.add("show"));
-  const onKey = (e) => { if (e.key === "Escape") close(); };
-  const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 200); opener?.focus?.(); };
+  const letters = cut ? cut(back) : [];
   const opener = document.activeElement;
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); opener?.focus?.(); };
   document.addEventListener("keydown", onKey);
   back.addEventListener("click", (e) => { if (e.target === back || e.target.closest(".cm-x, [data-close]")) close(); });
-  commentsSection(back.querySelector("#cm-pop"), eventId, account);
-  back.querySelector("textarea")?.focus({ preventScroll: true });
+  commentsSection(back.querySelector("#cm-pop"), eventId, account, { popup: true, onCount: (n) => { back.querySelector(".cm-n").textContent = n ? ` · ${n} ${n === 1 ? "comment" : "comments"}` : ""; } });
 }
