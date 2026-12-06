@@ -340,7 +340,7 @@ export function initScreens(k) {
           ${rxBtn(hl[0], "poster")}
           <div class="fd-cap"><b>${esc(hl[0].title)}</b><em>${esc(hl[0].category)}</em><small>${esc(hl[0].area)} · ${esc(hl[0].price)}</small></div></div>
         <div class="fd-macts"><button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button>
-          <div class="fd-pill">${hl.length > 1 ? `<button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button>` : ""}</div></div>
+          ${hl.length > 1 ? `<div class="fd-pill"><button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button></div>` : ""}</div>
         </section></div>` : ""}
       ${listsBlock()}
       <div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-soon="Search people from the messages tab">find people</button></div>
