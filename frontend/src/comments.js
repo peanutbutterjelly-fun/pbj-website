@@ -5,6 +5,8 @@ import { esc, safeImg } from "./spontysStore.js";
 
 const API = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 const MAX = 500;
+/** The server path for an event's comments, or for a post's (a post key has a colon in it: "post:t3"). */
+const base = (id) => (id.includes(":") ? `/api/posts/${encodeURIComponent(id)}` : `/api/events/${encodeURIComponent(id)}`);
 
 const ago = (iso) => { const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d"; };
 
@@ -20,9 +22,9 @@ async function call(path, opts) {
   } catch (e) { if (e.status) throw e; return null; }
 }
 
-/** { eventId: number of comments } for up to 50 events at once ({} when unknown). */
+/** { event id or post key: number of comments } for up to 50 events at once ({} when unknown). */
 export async function commentCounts(ids) {
-  const real = [...new Set(ids)].filter((i) => /^[a-z0-9-]{3,40}$/.test(i)).slice(0, 50);
+  const real = [...new Set(ids)].filter((i) => /^([a-z0-9-]{3,40}|post:[\w-]{1,30}|mine:[0-9a-f-]{36}:[\w-]{1,30})$/.test(i)).slice(0, 50);
   if (!real.length) return {};
   return (await call(`/api/comment-counts?ids=${real.join(",")}`).catch(() => null)) || {};
 }
@@ -52,7 +54,7 @@ export function commentsSection(slot, eventId, account, { popup = false, onCount
       ev.preventDefault(); const text = box.value.trim(); if (!text || busy) return;
       busy = true; btn.disabled = true;
       try {
-        await call(`/api/events/${encodeURIComponent(eventId)}/comments`, { method: "POST", body: { body: text } });
+        await call(`${base(eventId)}/comments`, { method: "POST", body: { body: text } });
         await load();
       } catch (e) {
         busy = false; btn.disabled = false;
@@ -66,7 +68,7 @@ export function commentsSection(slot, eventId, account, { popup = false, onCount
       try { await call(`/api/comments/${b.dataset.del}`, { method: "DELETE" }); await load(); } catch { b.disabled = false; }
     }));
   };
-  const load = async () => { data = (await call(`/api/events/${encodeURIComponent(eventId)}/comments`).catch(() => null)) || data || { count: 0, comments: [] }; paint(); };
+  const load = async () => { data = (await call(`${base(eventId)}/comments`).catch(() => null)) || data || { count: 0, comments: [] }; paint(); };
   paint(); load();
 }
 

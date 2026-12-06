@@ -100,6 +100,9 @@ export function initScreens(k) {
       ${planBtn(po)}</div>`; };
   /** The comment bubble: opens the comments on a host's real event; for anything else it still says "coming soon". */
   const cmtBtn = (ev) => (ev?.real ? `<a class="fd-cmt" href="#/e/${esc(ev.id)}" data-cm="${esc(ev.eventId)}" data-title="${esc(ev.title)}" aria-label="Comments">${ic("comment", "1.5em")}</a>` : `<button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button>`);
+  /** The comment bubble on a post: opens that post's comments (a shared sample post, or one of your own). */
+  const postBtn = (key, who) => `<button type="button" class="fd-cmt" data-cm="${esc(key)}" data-title="${esc(who)}" aria-label="Comments">${ic("comment", "1.5em")}</button>`;
+  const ownBtn = (id) => { const uid = account.session()?.user.id; return `<button type="button" class="fd-cmt" ${uid ? `data-cm="mine:${esc(uid)}:${esc(id)}"` : ""} data-cmown="${esc(id)}" data-title="Your post" aria-label="Comments">${ic("comment", "1.5em")}</button>`; };
   const person = (po) => personBy(po.by);
   /** One post in the thread: who, their badge, what they said, and the event or plan it points at. */
   const threadPost = (po) => {
@@ -108,7 +111,7 @@ export function initScreens(k) {
     return `<article class="fd-post th-post"><a class="fd-av th-av" href="#/u/${esc(pe.handle.slice(1))}" aria-label="${esc(pe.name)}'s profile">${bread({ name: pe.name })}</a><div class="fd-body">
       <header class="th-head"><span class="th-who"><a class="th-name" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a><small>${esc(pe.handle)} · ${esc(po.ago)}</small></span>${fBtn(pe.handle)}</header>${bdg(pe.badge)}
       <p class="fd-text">${esc(po.text)}</p>${ev ? evCard(ev) : ""}${past ? pastRow(past) : ""}${po.plan ? planCard(po) : ""}
-      <div class="fd-acts">${cmtBtn(ev)}</div></div></article>`;
+      <div class="fd-acts">${postBtn("post:" + po.id, pe.name + "'s post")}</div></div></article>`;
   };
   const thread = (list) => list.map(threadPost).join("");
   /** Your own posts (made with "+" > add an event or gem), laid out like everyone else's. Kept in this browser for now, so only you see them. */
@@ -128,7 +131,7 @@ export function initScreens(k) {
       ${po.photos?.length ? `<div class="mp-photos n${po.photos.length}">${po.photos.map((u) => (safeImg(u) ? `<img src="${esc(safeImg(u))}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />` : "")).join("")}</div>` : ""}
       ${tags.length ? `<div class="po-chips mp-tags">${tags.map((x) => `<span class="po-chip">${esc(x)}</span>`).join("")}</div>` : ""}
       ${card}${po.link ? `<a class="mp-link" href="${esc(po.link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}
-      <div class="fd-acts"><button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button></div></div></article>`;
+      <div class="fd-acts">${ownBtn(po.id)}</div></div></article>`;
   };
   const mineFeed = () => myPosts().map(ownPost).join("");
 
@@ -202,7 +205,12 @@ export function initScreens(k) {
         // asking to join (or opening a plan's chat) needs a verified identity; withdrawing a request never does
         if (st === "requested") go(); else needVerified("join").then((ok) => { if (ok) go(); });
         return; }
-      const cm = ev.target.closest("a.fd-cmt"); if (cm) { ev.preventDefault(); openComments(cm.dataset.cm, cm.dataset.title || "this event", account, cm.getAttribute("href"), k.cut); return; } // the comments open in a window, right here
+      const cm = ev.target.closest(".fd-cmt"); if (cm) {
+        ev.preventDefault();
+        let key = cm.dataset.cm;
+        if (!key && cm.dataset.cmown) { const uid = account.session()?.user.id; if (!uid) { toast("Sign in to comment on your posts"); account.openSheet(); return; } key = `mine:${uid}:${cm.dataset.cmown}`; }
+        openComments(key, cm.dataset.title || "this event", account, cm.getAttribute("href"), k.cut); return;
+      } // the comments open in a window, right here
       const so = ev.target.closest("[data-soon]"); if (so) { toast(so.dataset.soon); return; }
       if (ev.target.closest("[data-invite]")) invite();
     });
