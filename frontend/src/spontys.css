@@ -1662,3 +1662,22 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 @media (max-width: 767px) { .ch-notes.nt-list .ch-row { grid-template-columns: 4.4em minmax(0, 1fr) auto; } }
 .nt-pop { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.9em 1.2em; border-radius: 22px; }
 .nt-pop b { font-weight: 400; }
+
+/* Comments on a real event (src/comments.js) */
+.fd-cmt { display: inline-flex; align-items: center; gap: 0.35em; color: var(--ink); opacity: 0.5; padding: 0.2em; text-decoration: none; transition: opacity .15s, transform .25s cubic-bezier(.34,1.56,.64,1); }
+.fd-cmt:hover { opacity: 1; transform: scale(1.12); }
+.fd-cn { font-weight: 400; font-size: 0.7em; }
+.cm { display: grid; gap: 0.8em; align-content: start; margin-top: 0.4em; }
+.cm .ep-h { margin-bottom: 0; }
+.cm-form { display: grid; gap: 0.5em; }
+.cm-form textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 4.4em; padding: 0.8em 1em; border: 1px solid var(--line); border-radius: 18px; background: var(--card); font: inherit; color: var(--ink); }
+.cm-form textarea:focus-visible { outline: 2px solid var(--pop); outline-offset: 2px; }
+.cm-row { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.cm-count { opacity: 0.6; }
+.cm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8em; }
+.cm-item { display: grid; grid-template-columns: 2.6em minmax(0, 1fr) auto; gap: 0.9em; align-items: start; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 0.8em 1em; }
+.cm-av { display: grid; place-items: center; width: 2.6em; height: 2.6em; border-radius: 50%; object-fit: cover; background: var(--bread); color: var(--brown); text-decoration: none; }
+.cm-who { margin: 0 0 0.3em; } .cm-who a { color: inherit; font-weight: 700; text-decoration: none; } .cm-who small { opacity: 0.6; }
+.cm-text { margin: 0; overflow-wrap: anywhere; text-align: left; }
+.cm-del { border: 0; background: none; cursor: pointer; font: inherit; font-size: 0.85em; color: var(--jam); text-decoration: underline; padding: 0.2em; }
+@media (max-width: 767px) { .cm-item { grid-template-columns: 2.2em minmax(0, 1fr) auto; gap: 0.7em; } .cm-av { width: 2.2em; height: 2.2em; } }

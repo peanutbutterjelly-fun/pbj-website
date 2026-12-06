@@ -5,6 +5,7 @@ import { DIAL_CODES, splitPhone, joinPhone, canRing, needsCode, NEED_NUMBER, NEE
 import { initScreens, ICONS } from "./spontysScreens.js";
 import { BADGES, BADGE_ORDER, badgeOf } from "./people.js";
 import { createCutLetter } from "./cutword.js";
+import { watchCounts } from "./comments.js";
 import { unreadCount } from "./chats.js";
 import { pushState, turnOnPush, turnOffPush, pushHint } from "./push.js";
 import { myPosts, removePost, postCard, openPhotos } from "./spontysPost.js";
@@ -460,6 +461,7 @@ function cutHeadings(root = app) {
   return made;
 }
 // Whenever a screen replaces the page's content, the old letters are let go and the new headings are cut
+watchCounts(app);
 new MutationObserver(() => { cutLetters.forEach((l) => l.dispose()); cutLetters = []; cutHeadings(app); }).observe(app, { childList: true });
 
 // Edit profile is redrawn with the account's newer copy too (say, a badge just approved), but never once the person has started changing it
