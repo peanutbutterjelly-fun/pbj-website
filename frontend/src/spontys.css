@@ -1685,13 +1685,15 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 /* The comments window (src/comments.js openComments) */
 .cm-back { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1em; background: color-mix(in srgb, var(--page) 80%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .2s; }
 .cm-back.show { opacity: 1; }
-.cm-sheet { width: min(36em, 100%); max-height: calc(100dvh - 2em); overflow: auto; display: grid; gap: 1.1em; align-content: start; background: var(--page); border: 1px solid var(--line); border-radius: 26px; padding: 1.5em 1.5em 1.3em; box-shadow: 0 18px 50px rgba(70, 55, 33, 0.25); }
+.cm-sheet { font-size: 0.75em; width: min(48em, 100%); max-height: calc(100dvh - 2em); overflow: auto; display: grid; gap: 1.1em; align-content: start; background: var(--page); border: 1px solid var(--line); border-radius: 26px; padding: 1.5em 1.5em 1.3em; box-shadow: 0 18px 50px rgba(70, 55, 33, 0.25); }
 .cm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1em; }
-.cm-h { margin: 0; text-align: left; }
-.cm-ev { margin: 0.5em 0 0; opacity: 0.65; text-align: left; overflow-wrap: anywhere; }
+.cm-h { margin: 0; text-align: left; font-size: calc(var(--h) * 0.5); } /* the same headline size as the site's other windows */
+.cm-ev { margin: 0.6em 0 0; opacity: 0.65; text-align: left; overflow-wrap: anywhere; }
 .cm-x { flex: none; width: 2.8em; height: 2.8em; margin: -0.3em -0.4em 0 0; border: 0; border-radius: 50%; background: none; cursor: pointer; color: var(--ink); display: grid; place-items: center; transition: background .15s, transform .25s cubic-bezier(.34,1.56,.64,1); }
 .cm-x:hover { background: var(--bread); transform: rotate(90deg); }
 .cm-sheet .cm { margin-top: 0; }
 .cm-sheet .cm-list { max-height: 42dvh; overflow: auto; padding: 2px 2px 6px; }
 .cm-foot { display: flex; justify-content: flex-end; padding-top: 0.9em; border-top: 1px solid var(--line); }
 @media (prefers-reduced-motion: reduce) { .cm-back, .cm-x { transition: none; } .cm-x:hover { transform: none; } }
+
+.cm small, .cm-sheet small { font-size: 1em; } /* the browser would make <small> a bit smaller than the text around it; the site keeps them equal */
