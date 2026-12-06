@@ -100,6 +100,34 @@ def follow_counts(handle: Handle, user: OptionalUser, db: Db) -> dict:
     return {**row, "you_follow": bool(user) and row["you_follow"]}
 
 
+SHOWN_PEOPLE = 200
+
+
+def _follow_list(handle: str, user, db: Connection, who: str) -> dict:
+    """The people who follow someone ('followers') or whom they follow ('following'). Same privacy as the counts: a private profile shows nothing."""
+    them = _person(db, handle)
+    if not them["public_profile"] and not (user and user.id == them["id"]):
+        return {"private": True, "people": []}
+    mine, theirs = ("follower_id", "followee_id") if who == "followers" else ("followee_id", "follower_id")
+    rows = db.execute(
+        f"""select {", ".join("p." + c.strip() for c in PERSON.split(","))}
+            from public.follows f join public.profiles p on p.id = f.{mine}
+            where f.{theirs} = %s and p.handle is not null order by f.created_at desc limit {SHOWN_PEOPLE}""",
+        (them["id"],),
+    ).fetchall()
+    return {"private": False, "people": rows}
+
+
+@router.get("/people/{handle}/followers")
+def followers(handle: Handle, user: OptionalUser, db: Db) -> dict:
+    return _follow_list(handle, user, db, "followers")
+
+
+@router.get("/people/{handle}/following")
+def following(handle: Handle, user: OptionalUser, db: Db) -> dict:
+    return _follow_list(handle, user, db, "following")
+
+
 @router.get("/me/following")
 def my_following(user: LoggedIn, db: Db) -> list[dict]:
     return db.execute(
