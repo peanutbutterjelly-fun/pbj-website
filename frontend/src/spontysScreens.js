@@ -98,7 +98,7 @@ export function initScreens(k) {
     return `<div class="th-plan"><span class="th-plan-t"><b>${esc(po.plan.title)}</b><small>${esc(po.plan.when)} · ${esc(po.plan.area)}</small><small>Free · <span data-left="${esc(po.id)}">${left}</span> spot${left === 1 ? "" : "s"} left</small></span>
       ${planBtn(po)}</div>`; };
   /** The comment bubble: opens the comments on a host's real event; for anything else it still says "coming soon". */
-  const cmtBtn = (ev) => (ev?.real ? `<a class="fd-cmt" href="#/e/${esc(ev.id)}?c=1" data-cm="${esc(ev.eventId)}" aria-label="Comments">${ic("comment", "1.5em")}</a>` : '<button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button>');
+  const cmtBtn = (ev) => (ev?.real ? `<a class="fd-cmt" href="#/e/${esc(ev.id)}?c=1" data-cm="${esc(ev.eventId)}" aria-label="Comments">${ic("comment", "1.5em")}</a>` : `<button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button>`);
   const person = (po) => personBy(po.by);
   /** One post in the thread: who, their badge, what they said, and the event or plan it points at. */
   const threadPost = (po) => {
