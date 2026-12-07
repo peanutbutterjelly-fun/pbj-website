@@ -297,13 +297,14 @@ export function initEvents(k) {
   /* ---------- "Did you go?" ask: events saved as Going whose day has passed ---------- */
   const askList = () => {
     const have = new Set(attended().map((a) => a.ref));
-    return places().filter((x) => x.list === "going" && x.src).map((x) => EVENTS.find((e) => e.title === x.src)).filter((e) => e && isPast(e) && !have.has(evId(e)));
+    return places().filter((x) => x.list === "going" && x.src).map((x) => EVENTS.find((e) => e.title === x.src)).filter((e) => e && isPast(e) && !have.has(evId(e)))
+      .sort((a, b) => String(b.endDate || b.date).localeCompare(String(a.endDate || a.date))); // most recent first
   };
   /** A card for the top of For You asking about the most recent finished event. Empty when there is nothing to ask. */
   function askCard() {
     const ask = askList(); if (!ask.length) return "";
     const e = ask[0], more = ask.length - 1;
-    return `<div class="sp-card hw-ask fd-didgo"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(e.title)}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div>${more ? `<a class="sp-sub" href="#/profile">+${more} more in your Attended tab</a>` : ""}</div>`;
+    return `<div class="sp-card hw-ask fd-didgo"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(e.title)}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div>${more ? `<a class="sp-sub" href="#/profile/attended">+${more} more in your Attended tab</a>` : ""}</div>`;
   }
 
   /* ---------- The Attended and Hosted tabs on your own profile ---------- */
