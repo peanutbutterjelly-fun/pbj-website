@@ -28,6 +28,12 @@ class Settings(BaseSettings):
     admin_username: str = "pbj-admin"
     admin_password_hash: str = "scrypt$16384$8$1$scmn1pv5PZnHWoonlMjaOA==$O8cXANz0jhxJ4yahVRwqjVYsv3wFpObayJ9RRUEHN90="
 
+    # Push messages (Web Push). Make a pair with: python -m app.push_keys. Leave empty and push messages stay off.
+    # The private key is a secret (Railway only); the public one is handed to browsers.
+    vapid_private_key: str = ""
+    vapid_public_key: str = ""
+    vapid_subject: str = "https://peanutbutterjelly.fun"  # how a push service can reach us if something goes wrong
+
     @property
     def supabase_issuer(self) -> str:
         return self.supabase_url.rstrip("/") + "/auth/v1"
