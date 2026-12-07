@@ -34,10 +34,12 @@ export const ICON = `<svg viewBox="0 0 24 24" width="30" height="30" fill="none"
 const CAM = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>`;
 
 // The real check would happen here (send the photos to the ID service, wait for its answer).
-const runCheck = async ({ idType }) => {
+// stillOpen(): false once the person closed the pop-up, so a check they walked away from never marks them verified.
+// Returns true only if the answer was really saved in this browser.
+const runCheck = async ({ idType, stillOpen }) => {
   await new Promise((r) => setTimeout(r, 1300));
-  if (!DEMO_AUTO_VERIFY) return false;
-  return write(KEY, { status: "verified", at: Date.now(), idType, uid: savedUserId() }) || true;
+  if (!DEMO_AUTO_VERIFY || !stillOpen()) return false;
+  return write(KEY, { status: "verified", at: Date.now(), idType, uid: savedUserId() }) === true;
 };
 
 // The title is cut paper letters, like the site's headlines. The letters are let go when the pop-up closes.
@@ -76,21 +78,24 @@ export function needVerified(reason = "post") {
         <form class="vf-form" novalidate>
           <fieldset class="vf-types"><legend>Pick an ID</legend>${ID_TYPES.map((t, i) => `<label class="vf-chip"><input type="radio" name="idt" value="${esc(t)}" ${i === 0 ? "checked" : ""}><span>${esc(t)}</span></label>`).join("")}</fieldset>
           <div class="vf-shots">
-            <label class="vf-shot" data-shot="id"><input type="file" accept="image/*" hidden><span class="vf-shot-i">${CAM}</span><b>Photo of your ID</b><small>Front side, clear and flat</small></label>
-            <label class="vf-shot" data-shot="selfie"><input type="file" accept="image/*" capture="user" hidden><span class="vf-shot-i">${CAM}</span><b>A selfie</b><small>Face the camera, good light</small></label>
+            <label class="vf-shot" data-shot="id" role="button" tabindex="0"><input type="file" accept="image/*" hidden><span class="vf-shot-i">${CAM}</span><b>Photo of your ID</b><small>Front side, clear and flat</small></label>
+            <label class="vf-shot" data-shot="selfie" role="button" tabindex="0"><input type="file" accept="image/*" capture="user" hidden><span class="vf-shot-i">${CAM}</span><b>A selfie</b><small>Face the camera, good light</small></label>
           </div>
           <p class="vf-msg" role="alert" hidden></p>
           <button type="submit" class="vf-go" disabled>Verify me</button>
           <button type="button" class="vf-skip">Not now</button>
         </form>
       </div>
-      <div class="vf-done" hidden><span class="vf-ico ok">${ICON}</span><h2 class="vf-title">You're verified</h2><p class="vf-sub">Thanks! You can host events and join Sponty plans now.</p><button type="button" class="vf-go vf-cont">Continue</button></div>
+      <div class="vf-done" hidden><span class="vf-ico ok">${ICON}</span><h2 id="vf-done-title" class="vf-title">You're verified</h2><p class="vf-sub">Thanks! You can host events and join Sponty plans now.</p><button type="button" class="vf-go vf-cont">Continue</button></div>
     </div>`;
     const $ = (s) => back.querySelector(s);
     const form = $(".vf-form"), go = $(".vf-go"), msg = $(".vf-msg");
     const files = { id: null, selfie: null };
     const letters = [];
+    let closed = false;
     const finish = (ok) => {
+      if (closed) return;
+      closed = true;
       document.removeEventListener("keydown", onKey);
       document.documentElement.classList.remove("vf-lock");
       back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 220);
@@ -98,7 +103,18 @@ export function needVerified(reason = "post") {
       if (ok) window.dispatchEvent(new Event("pbj-identity"));
       resolve(ok);
     };
-    const onKey = (e) => { if (e.key === "Escape") finish(isVerified()); };
+    // Keyboard: Escape closes; Tab and Shift+Tab go round the pop-up's own buttons and never reach the page behind it
+    const tabbable = () => [...back.querySelectorAll("button, input:not([type=file]), [tabindex='0']")]
+      .filter((el) => !el.disabled && el.getClientRects().length && !(el.type === "radio" && !el.checked));
+    const onKey = (e) => {
+      if (e.key === "Escape") { finish(isVerified()); return; }
+      if (e.key !== "Tab") return;
+      const list = tabbable(); if (!list.length) return;
+      const first = list[0], last = list[list.length - 1], at = document.activeElement;
+      if (!back.contains(at)) { e.preventDefault(); first.focus(); }
+      else if (e.shiftKey && at === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && at === last) { e.preventDefault(); first.focus(); }
+    };
     document.addEventListener("keydown", onKey);
     back.addEventListener("click", (e) => { if (e.target === back) finish(false); });
     $(".vf-x").addEventListener("click", () => finish(false));
@@ -106,6 +122,8 @@ export function needVerified(reason = "post") {
     $(".vf-cont").addEventListener("click", () => finish(true));
     back.querySelectorAll(".vf-shot").forEach((tile) => {
       const input = tile.querySelector("input");
+      // The photo tiles work from the keyboard too: Enter or Space opens the photo picker
+      tile.addEventListener("keydown", (e) => { if (e.target === tile && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); input.click(); } });
       input.addEventListener("change", () => {
         const f = input.files?.[0], k = tile.dataset.shot;
         if (!f || !/^image\//.test(f.type)) { files[k] = null; tile.classList.remove("got"); tile.querySelector("small").textContent = k === "id" ? "Front side, clear and flat" : "Face the camera, good light"; go.disabled = true; return; }
@@ -118,9 +136,10 @@ export function needVerified(reason = "post") {
       if (!(files.id && files.selfie)) return;
       go.disabled = true; go.textContent = "Checking…"; msg.hidden = true;
       let ok = false;
-      try { ok = await runCheck({ idType: form.idt.value }); } catch { ok = false; }
+      try { ok = await runCheck({ idType: form.idt.value, stillOpen: () => !closed }); } catch { ok = false; }
+      if (closed) return; // they closed the pop-up while it was checking: nothing more to show
       if (!ok) { go.disabled = false; go.textContent = "Verify me"; msg.textContent = "We couldn't check that just now. Please try again."; msg.hidden = false; return; }
-      $(".vf-body").hidden = true; $(".vf-done").hidden = false; cutTitle($(".vf-done .vf-title"), letters); $(".vf-cont").focus();
+      $(".vf-body").hidden = true; $(".vf-done").hidden = false; $(".vf-card").setAttribute("aria-labelledby", "vf-done-title"); cutTitle($(".vf-done .vf-title"), letters); $(".vf-cont").focus();
     });
     document.documentElement.classList.add("vf-lock");
     document.body.append(back);
