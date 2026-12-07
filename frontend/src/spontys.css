@@ -1689,6 +1689,10 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 /* Pop-up messages (toasts) sat behind the bottom bar, so taps on "coming soon" buttons seemed to do nothing: lift them above it */
 /* The bar sits 1.2em up and is 5.4em tall in the same text size as the toast, so 7.6em clears it at every width */
 body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6em)); z-index: 80; max-width: calc(100vw - 2rem); text-align: center; }
+/* On phones the bottom bar itself turns yellow and becomes the message, so nothing on the page gets covered */
+@media (max-width: 767px) {
+  body > .toast { bottom: 1.2em; width: min(34em, calc(100% - 1.6em)); max-width: none; min-height: 5.4em; box-sizing: border-box; display: flex; align-items: center; justify-content: center; padding: 0.6em 2em; border-radius: 999px; background: var(--bread); color: var(--brown); border: 2px solid var(--crust); line-height: 1.3; font-weight: 700; }
+}
 
 /* ---- The website's own calendar (src/datepick.js): looks like the events dashboard's ---- */
 .dp { position: relative; min-width: 0; }
