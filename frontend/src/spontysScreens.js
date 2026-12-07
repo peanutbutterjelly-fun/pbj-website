@@ -204,6 +204,7 @@ export function initScreens(k) {
         return; }
       const cm = ev.target.closest("a.fd-cmt"); if (cm) { ev.preventDefault(); openComments(cm.dataset.cm, cm.dataset.title || "this event", account, cm.getAttribute("href"), k.cut); return; } // the comments open in a window, right here
       const so = ev.target.closest("[data-soon]"); if (so) { toast(so.dataset.soon); return; }
+      if (ev.target.closest("[data-people]")) { openPeople(); return; }
       if (ev.target.closest("[data-invite]")) invite();
     });
   };
@@ -329,6 +330,7 @@ export function initScreens(k) {
     } else app.innerHTML = head + `
       <div class="fd-chips">${CHIPS.map(([n, c]) => `<button type="button" class="fd-chip ${chip === n ? "on" : ""}" data-chip="${n}" aria-pressed="${chip === n}"><i style="background:${c}"></i>${n}</button>`).join("")}</div>
       <div class="fd-cols"><div class="fd-main">
+      ${chip ? "" : ev.askCard()}
       ${chip ? "" : ch.updatesCard()}
       ${!chip && ups.some((e) => e.real) ? `<h2 class="fd-h cut fd-listed">Just listed</h2><div class="fd-listed-list">${ups.filter((e) => e.real).slice(0, 4).map(listedRow).join("")}</div>` : ""}
       <h2 class="fd-h cut fd-new">${chip ? esc(chip) + " for you" : "New for you"}</h2>
@@ -344,13 +346,14 @@ export function initScreens(k) {
           ${rxBtn(hl[0], "poster")}
           <div class="fd-cap"><b>${esc(hl[0].title)}</b><em>${esc(hl[0].category)}</em><small>${esc(hl[0].area)} · ${esc(hl[0].price)}</small></div></div>
         <div class="fd-macts">${cmtBtn(hl[0])}
-          <div class="fd-pill">${hl.length > 1 ? `<button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button>` : ""}</div></div>
+          ${hl.length > 1 ? `<div class="fd-pill"><button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button></div>` : ""}</div>
         </section></div>` : ""}
       ${listsBlock()}
-      <div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-soon="Search people from the messages tab">find people</button></div>
+      <div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>
       ${peopleStrip(suggest(6))}
       </aside></div>
       <p class="sp-sub fd-note">Sample people and events for now. The real ones arrive with PB&J's hosts.</p>`;
+    ev.bindOwn(app.querySelector(".fd-didgo") || document.createElement("div"), renderFeed);
     app.querySelector("[data-cities]")?.addEventListener("click", openCities);
     app.querySelector("[data-bell]")?.addEventListener("click", () => { location.hash = "#/notifications"; });
     app.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; renderFeed(); }));
@@ -566,7 +569,7 @@ export function initScreens(k) {
         <div class="sp-idrow"><p class="sp-handle">${esc(pe.handle)}</p>${bdg(pe.badge)}</div>
         <div class="sp-counts pe-counts"><div><b>${hosted.length}</b><span>hosted</span></div><div><b>${att.length}</b><span>attended</span></div><div><b data-fc="${esc(h)}">${pe.followers + (on ? 1 : 0)}</b><span>followers</span></div><div><b>${pe.following}</b><span>following</span></div></div>
         <p class="sp-bio">${esc(pe.bio)}</p><p class="sp-meta">${esc(pe.area)}, Mumbai · joined ${esc(pe.joined)}</p>
-        <div class="pe-btns">${fBtn(h, "big")}<button type="button" class="btn small ghost" data-soon="Messages are coming soon">Message</button></div></div></section></div><div class="pe-right">
+        <div class="pe-btns">${fBtn(h, "big")}</div></div></section></div><div class="pe-right">
       <div class="pe-seg" role="tablist"><button type="button" role="tab" class="${view === "posts" ? "on" : ""}" data-pt="posts" aria-selected="${view === "posts"}">Posts <b>${posts.length}</b></button><button type="button" role="tab" class="${view === "hosted" ? "on" : ""}" data-pt="hosted" aria-selected="${view === "hosted"}">Hosted <b>${hosted.length}</b></button><button type="button" role="tab" class="${view === "attended" ? "on" : ""}" data-pt="attended" aria-selected="${view === "attended"}">Attended <b>${att.length}</b></button></div>
       <div class="pe-list">${view === "posts"
         ? (posts.length ? `<div class="pe-posts">${thread(posts)}</div>` : `<div class="empty"><h2>No posts yet</h2><p>${esc(pe.name)} hasn't posted anything yet.</p></div>`)
@@ -581,7 +584,7 @@ export function initScreens(k) {
 
   /* ---------- "+" menu ---------- */
   function openPlus(done) {
-    const rows = [["circlePlus", "add an event or gem", "post"], ["list", "create a list", "Lists are coming soon"], ["collab", "collaborative list", "Collaborative lists are coming soon"], ["tray", "import from Instagram & YouTube", "Imports are coming soon"], ["pin", "import from Google Maps", "Imports are coming soon"], ["doc", "import docs, notes & texts", "Imports are coming soon"]];
+    const rows = [["circlePlus", "add an event or gem", "post"]];
     const back = document.createElement("div"); back.className = "pl-back";
     back.innerHTML = `<div class="pl-sheet" role="menu">${rows.map(([i, t, a], n) => `<button type="button" role="menuitem" data-a="${esc(a)}" style="--n:${n}">${ic(i, "1.6em")}<span>${esc(t)}</span></button>`).join("")}</div>`;
     const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 220); done?.(); };

@@ -1,13 +1,18 @@
 // Spontys: how events get onto a profile.
 //   Attended: after an event, a person taps "I went", picks a mood and leaves a note. (Events they saved as Going ask "Did you go?" once the day has passed.)
 //   Hosted:   a host writes the event up: details, how it went, and photos. Everyone can open it on an event page and browse it.
-// Everything is kept in this browser (localStorage) until accounts and a database exist. Photos are shrunk before they are saved.
+// The write-ups are kept in this browser (localStorage) for now. When signed in, their photos are uploaded to photo storage at a good
+// medium size; without sign-in they stay in the browser too, so they have to be made small.
 import { EVENTS } from "./eventsData.js";
 import { PAST, PEOPLE, BADGES, personBy, isPast, hostOfEvent } from "./people.js";
 import { hasTicket, chatIdForEvent } from "./chats.js";
 import { rsvpState, takeTicket, giveBackTicket, ticketCard } from "./chatSync.js";
 import { commentsSection } from "./comments.js";
 import { today } from "./assistant.js";
+import { enhanceDates } from "./datepick.js";
+import { openCoverAdjust, spotStyle, cleanSpot } from "./coverAdjust.js";
+import { currentSession } from "./auth.js";
+import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { loadMyEvents, eventsOnline } from "./eventsStore.js";
 import { PREFIX, read, write as save, evId, safeImg } from "./spontysStore.js";
 
@@ -15,6 +20,9 @@ const ATT = PREFIX + "attended", REC = PREFIX + "recaps";
 const MOODS = [["love", "🤩", "Loved it"], ["like", "🙂", "Liked it"], ["meh", "😐", "It was okay"]];
 const CATS = [["music", "Music"], ["workshop", "Workshop"], ["comedy", "Comedy"], ["food", "Food"], ["art", "Art"], ["film", "Film"], ["games", "Games"], ["outdoors", "Outdoors"], ["market", "Market"], ["other", "Other"]];
 const MAX_PHOTOS = 6;
+// a price typed as a bare number gets the rupee sign
+const money = (p) => { const t = String(p ?? "").trim(); return /^\d[\d,]*(\.\d+)?$/.test(t) ? (/^[0.,]+$/.test(t) ? "Free" : "₹" + t) : t; };
+const PHOTO_SIDE = 2560; // uploaded photos: "medium", the longer side at most this many pixels (sharp, without filling storage fast)
 
 const ADD_BTN = `<div class="hw-acts"><button type="button" class="btn small hw-imp" data-import>Import from my dashboard</button><a class="btn small hw-add" href="#/recap">+ Add an event you hosted</a></div>`;
 const HOW_TITLE = { attended: "How Attended works", hosted: "How Hosted works" };
@@ -23,7 +31,7 @@ const STEPS = {
   hosted: [["Host it", "Run your event or plan. Big or small, it counts."], ["Write it up", "Tap Add an event you hosted: the details, how it went, and your photos."], ["Let people browse", "Your recap gets its own page on your profile. Anyone can open it, see the photos and who came."]],
 };
 
-/** Shrinks a picked photo so a few of them fit in the browser's storage. Resolves to a JPEG data URL, or null. */
+/** Only for copies without sign-in: shrinks a picked photo so a few fit in the browser's storage. Resolves to a JPEG data URL, or null. */
 const shrink = (file) => new Promise((done) => {
   const img = new Image(), url = URL.createObjectURL(file);
   img.onload = () => {
@@ -44,12 +52,12 @@ export function initEvents(k) {
 
   /** Any event by its id: a recap you wrote (r…), an event from the lineup (u…), a host's published event (db-…) or one that already happened (p…). */
   function find(id) {
-    if (id.startsWith("r")) { const r = recaps().find((x) => x.id === id); return r && { ...r, paper: "sun", mine: true, host: "me" }; }
+    if (id.startsWith("r")) { const r = recaps().find((x) => x.id === id); return r && { ...r, price: money(r.price), paper: "sun", mine: true, host: "me" }; }
     if (id.startsWith("u")) { const e = EVENTS[+id.slice(1)]; return e && { ...e, id, host: hostOfEvent(e) }; }
     if (id.startsWith("db-")) return EVENTS.find((x) => x.id === id) || null; // a host's published event from the database (src/realEvents.js)
     return PAST.find((e) => e.id === id);
   }
-  const thumb = (e) => (cover(e) ? `<span class="fd-thumb ph" style="background-image:url('${esc(cover(e))}')"></span>` : `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${ink(e)}">${emoji(e)}</span>`);
+  const thumb = (e) => (cover(e) ? `<span class="fd-thumb ph" style="background-image:url('${esc(cover(e))}')${e.spot ? `;background-position:${cleanSpot(e.spot).x}% ${cleanSpot(e.spot).y}%` : ""}"></span>` : `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${ink(e)}">${emoji(e)}</span>`);
   const row = (e, tag = "", sub = "") => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${thumb(e)}<span class="fd-ev-t"><b>${esc(e.title)}</b><em>${esc(e.category || "Event")}</em><small>${esc(e.area || "")}${e.price ? " · " + esc(e.price) : ""} · ${when(e)}${sub}</small></span>${tag ? `<span class="pe-tag">${tag}</span>` : "<span></span>"}</a>`;
   const how = (kind, open, extra = "") => `<details class="hw" ${open ? "open" : ""}><summary>${HOW_TITLE[kind] || "How it works"}</summary><ol>${STEPS[kind].map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join("")}</ol>${extra}</details>`;
 
@@ -96,21 +104,31 @@ export function initEvents(k) {
     const recap = e.mine ? e : e.recap ? { summary: e.recap, best: e.best, photos: [] } : null;
     const went = (e.going || e.came || who.length) + (mine ? 1 : 0);
     const inApp = !firstPage(); // only step back when the last page was inside the app, never off the site
-    const back = inApp ? "← Back" : "← Back to the thread";
-    app.innerHTML = `<a class="back" href="#/" data-back>${back}</a>
-      <section class="ep-hero" style="${cover(e) ? `background-image:url('${esc(cover(e))}')` : `background:${PAPER[e.paper] || "var(--bread)"};color:${ink(e)}`}"><span class="ep-emoji">${cover(e) ? "" : emoji(e)}</span><span class="ep-st">${past ? "Past event" : "Coming up"}</span></section>
+    const back = e.mine ? "← Back to profile" : inApp ? "← Back" : "← Back to the thread";
+    app.innerHTML = `<a class="back" href="${e.mine ? "#/profile" : "#/"}" data-back>${back}</a>
+      <section class="ep-hero" style="${cover(e) ? (e.spot ? "" : `background-image:url('${esc(cover(e))}')`) : `background:${PAPER[e.paper] || "var(--bread)"};color:${ink(e)}`}">${cover(e) && e.spot ? `<img class="ep-cover" src="${esc(cover(e))}" alt="" style="${spotStyle(e.spot)}" />` : ""}<span class="ep-emoji">${cover(e) ? "" : emoji(e)}</span><span class="ep-st">${past ? "Past event" : "Coming up"}</span></section>
       <header class="ep-head"><h1 class="cut">${esc(e.title)}</h1><p class="ep-meta">${when(e)}${e.time ? " · " + esc(e.time) : ""} · ${esc(e.area || "Mumbai")} · ${esc(e.price || "Free")}</p>
         <div class="ep-host">${e.mine ? `<a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(me.name || "You")}</b><small>Hosted by you</small></span>` : host ? `<a class="ep-hav" href="#/u/${esc(host.handle.slice(1))}">${bread({ name: host.name })}</a><span><a class="th-name" href="#/u/${esc(host.handle.slice(1))}">${esc(host.name)}</a><small>${esc(host.handle)}</small>${bdg(host.badge)}</span>${fBtn(host.handle)}` : ""}</div></header>
-      <div class="ep-acts">${past && e.mine ? "" : past ? `<button type="button" class="btn ${mine ? "ghost" : ""}" data-went="${esc(id)}">${mine ? "✓ You went" : "I went"}</button>` : `${e.real ? `<span class="ep-rsvp" id="ep-rsvp" data-eid="${esc(e.eventId)}"><a class="btn" href="${esc(e.link)}">See the event and tickets</a></span>` : EVENTS.some((x) => x.title === e.title) ? (hasTicket(e.title) ? `<a class="btn" href="#/chat/${esc(chatIdForEvent(e.title))}">✓ You have a ticket · open chat</a>` : `<button type="button" class="btn" data-ticket="${esc(e.title)}">${/free/i.test(e.price || "") ? "Reserve a spot" : "Get ticket"}</button>`) : ""}<button type="button" class="fd-rx big" data-rx-open="${esc(e.title)}" aria-haspopup="menu" aria-label="Love, like or be curious about this">${ic("heart", "1.5em")}</button>`}${e.mine ? '<a class="btn ghost" href="#/profile">Your profile</a><button type="button" class="btn ghost danger" data-del>Delete recap</button>' : ""}</div>
+      <div class="ep-acts">${past ? "" : `${e.real ? `<span class="ep-rsvp" id="ep-rsvp" data-eid="${esc(e.eventId)}"><a class="btn" href="${esc(e.link)}">See the event and tickets</a></span>` : EVENTS.some((x) => x.title === e.title) ? (hasTicket(e.title) ? `<a class="btn" href="#/chat/${esc(chatIdForEvent(e.title))}">✓ You have a ticket · open chat</a>` : `<button type="button" class="btn" data-ticket="${esc(e.title)}">${/free/i.test(e.price || "") ? "Reserve a spot" : "Get ticket"}</button>`) : ""}<button type="button" class="fd-rx big" data-rx-open="${esc(e.title)}" aria-haspopup="menu" aria-label="Love, like or be curious about this">${ic("heart", "1.5em")}</button>`}${e.mine ? `<a class="btn create-btn" href="#/recap/${esc(e.id)}"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>Edit your event</a><button type="button" class="btn create-btn ep-del" data-del aria-label="Delete recap" title="Delete recap"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>` : ""}</div>
+      ${past && !e.mine && !mine ? `<section class="sp-card ep-ask"><b>Were you there?</b><button type="button" class="btn create-btn" data-went="${esc(id)}">I went</button></section>` : ""}
       ${mine ? `<section class="sp-card ep-mine"><b>${MOODS.find((m) => m[0] === mine.mood)?.[1] || ""} ${MOODS.find((m) => m[0] === mine.mood)?.[2] || ""}</b>${mine.note ? `<p>${esc(mine.note)}</p>` : ""}<button type="button" class="fd-link" data-went="${esc(id)}">edit your note</button></section>` : ""}
       ${e.blurb || e.details ? `<h2 class="ep-h">About</h2><p class="ep-text">${esc(e.details || e.blurb)}</p>` : ""}
       ${past ? `<h2 class="ep-h">How it went</h2>${recap ? `<p class="ep-text">${esc(recap.summary)}</p>${recap.best ? `<p class="ep-best">⭐ Best moment: ${esc(recap.best)}</p>` : ""}${recap.photos?.length ? `<div class="ep-gal">${recap.photos.map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo"><img src="${esc(safeImg(p))}" alt="" loading="lazy" /></button>`).join("")}</div>` : e.mine ? "" : `<p class="sp-sub">No photos from the host yet.</p>`}` : `<p class="sp-sub">The host hasn't written this one up yet.</p>`}` : ""}
-      <h2 class="ep-h">${past ? "Who went" : "Who's interested"}</h2>
-      <p class="ep-text">${went ? `${went} ${past ? "went" : "interested"}` : "Nobody yet. Be the first!"}</p>
+      ${e.mine && !went ? "" : `<h2 class="ep-h">${past ? "Turnout" : "Who's interested"}</h2>
+      <p class="ep-text" id="ep-turnout">${went ? (past ? `${went} ${went === 1 ? "person" : "people"} came` : `${went} interested`) : (past ? "No one has said they went yet." : "Nobody yet. Be the first!")}</p>`}
       ${who.length ? `<div class="ep-who">${who.map((p) => `<a href="#/u/${esc(p.handle.slice(1))}" title="${esc(p.name)}">${bread({ name: p.name })}</a>`).join("")}</div>` : ""}
       ${e.real ? `<section class="cm" id="cm-slot"></section>` : ""}`;
     app.querySelectorAll("[data-went]").forEach((b) => b.addEventListener("click", () => openWent(id, () => renderEvent(id))));
     if (e.real) { commentsSection(app.querySelector("#cm-slot"), e.eventId, account); if (/[?&]c=1/.test(location.hash)) setTimeout(() => app.querySelector("#cm-slot")?.scrollIntoView({ block: "start" }), 50); } // comments on a host's real event
+    // A real, finished event: the turnout is the number the host ticked in at the door, not a guess
+    // (the line is found before asking, so if the person moves to another event meanwhile, this count lands nowhere)
+    const turnout = app.querySelector("#ep-turnout");
+    if (past && e.real && e.eventId && turnout) rsvpState(e.eventId).then((st) => {
+      const t = turnout; if (!t.isConnected || !st) return;
+      const said = st.said_went ? `${st.said_went} ${st.said_went === 1 ? "member says" : "members say"} they went` : "";
+      if (st.checked_in) t.innerHTML = `${st.checked_in} ${st.checked_in === 1 ? "person" : "people"} came<small class="ep-note">Counted at the door${said ? ` · ${said}` : ""}</small>`;
+      else if (said) t.innerHTML = `${said}<small class="ep-note">Not counted at the door</small>`;
+    });
     // A real event: the ticket is taken from the server (free RSVP), and the event's chat opens in Messages
     const slot = app.querySelector("#ep-rsvp");
     if (slot && !past) {
@@ -141,12 +159,12 @@ export function initEvents(k) {
       rsvpState(e.eventId).then(paintRsvp);
     }
     app.querySelector("[data-ticket]")?.addEventListener("click", (ev2) => ch.openTicket(ev2.currentTarget.dataset.ticket, () => renderEvent(id)));
-    app.querySelector("[data-back]")?.addEventListener("click", (ev) => { if (inApp) { ev.preventDefault(); history.back(); } });
+    app.querySelector("[data-back]")?.addEventListener("click", (ev) => { if (inApp && !e.mine) { ev.preventDefault(); history.back(); } });
     app.querySelectorAll("[data-ph]").forEach((b) => b.addEventListener("click", () => viewPhoto(recap.photos[+b.dataset.ph])));
     const del = app.querySelector("[data-del]");
     del?.addEventListener("click", () => {
-      if (del.dataset.sure) { if (!save(REC, recaps().filter((r) => r.id !== id))) return toast("Couldn't delete it. Try again."); toast("Recap deleted"); location.hash = "#/profile"; }
-      else { del.dataset.sure = "1"; del.textContent = "Tap again to delete"; setTimeout(() => { delete del.dataset.sure; del.textContent = "Delete recap"; }, 4000); }
+      if (del.dataset.sure) { const gone = recaps().find((r) => r.id === id)?.uploaded; if (!save(REC, recaps().filter((r) => r.id !== id))) return toast("Couldn't delete it. Try again."); if (gone) currentSession().then((s) => removeImages(s, gone)); toast("Recap deleted"); location.hash = "#/profile"; }
+      else { del.dataset.sure = "1"; del.title = "Tap again to delete"; del.setAttribute("aria-label", "Tap again to delete"); toast("Tap the bin again to delete"); setTimeout(() => { delete del.dataset.sure; del.title = "Delete recap"; del.setAttribute("aria-label", "Delete recap"); }, 4000); }
     });
   }
 
@@ -159,7 +177,7 @@ export function initEvents(k) {
     const paid = (e.tickets || []).filter((t) => t.paid && +t.price > 0).map((t) => +t.price);
     const cat = String(e.category || "").toLowerCase();
     return { srcId: e.id, title: e.title || "", date: e.dateFrom || "", area: e.venue || e.city || "", price: paid.length ? "₹" + Math.round(Math.min(...paid)) : "Free",
-      kind: (CATS.find(([v]) => cat.includes(v)) || ["other"])[0], details: plain(e.description).slice(0, 400), photos: (e.images || []).filter((u) => u && safeImg(u)).slice(0, MAX_PHOTOS) };
+      kind: (CATS.find(([v]) => cat.includes(v)) || ["other"])[0], other: CATS.some(([v]) => cat.includes(v)) ? "" : String(e.category || "").slice(0, 30), details: plain(e.description).slice(0, 400), photos: (e.images || []).filter((u) => u && safeImg(u)).slice(0, MAX_PHOTOS) };
   };
   const endOf = (e) => e.dateTo || e.dateFrom || "";
   function openImport() {
@@ -193,53 +211,110 @@ export function initEvents(k) {
   }
 
   /* ---------- Hosted: write up an event ---------- */
-  function renderRecapForm() {
-    document.title = "Add an event you hosted — PeanutButterJelly.fun";
-    const pre = pendingRecap; pendingRecap = null;
-    let photos = pre ? [...pre.photos] : [];
-    app.innerHTML = `<a class="back" href="#/profile">← Back to profile</a><div class="sp-bar"><h1 class="cut">Add your event</h1></div>
-      <p class="sp-sub rf-intro">${pre ? "We filled in what we could from your dashboard. Check it, then add how it went." : "Tell people what you hosted and how it went. It gets its own page on your profile."}</p>
+  /** The write-up form. With `editId` it opens a published write-up to change it. */
+  function renderRecapForm(editId) {
+    const old = editId ? recaps().find((x) => x.id === editId) : null;
+    if (editId && !old) return void location.replace("#/profile"); // deleted, or written on another device
+    document.title = `${old ? "Edit your event" : "Add an event you hosted"} — PeanutButterJelly.fun`;
+    const imported = old ? null : pendingRecap; pendingRecap = null;
+    const pre = old ? { ...old, price: money(old.price), came: old.came || "", other: old.kind === "other" && old.category !== "Other" ? old.category : "" } : imported;
+    const send = old ? "Save changes" : "Publish to my profile";
+    let photos = pre ? [...(pre.photos || [])] : [];
+    app.innerHTML = `<a class="back" href="${old ? `#/e/${esc(old.id)}` : "#/profile"}">← Back${old ? "" : " to profile"}</a><div class="sp-bar"><h1 class="cut">${old ? "Edit your event" : "Add your event"}</h1></div>
+      <p class="sp-sub rf-intro">${old ? "Change anything, then save." : pre ? "We filled in what we could from your dashboard. Check it, then add how it went." : "Tell people what you hosted and how it went. It gets its own page on your profile."}</p>
       <form class="sp-card sp-form" id="rf" novalidate>
-        <label>Name<input name="title" placeholder="What was it called?" autocomplete="off" /></label>
+        <label>Name<input name="title" placeholder="Event name" autocomplete="off" /></label>
         <label>Date<input name="date" type="date" max="${today()}" /></label>
-        <label>Where<input name="area" placeholder="Neighbourhood, e.g. Bandra West" autocomplete="off" /></label>
-        <label>Price<input name="price" placeholder="Free, or ₹500" autocomplete="off" /></label>
-        <label>Kind<select class="sp-in" name="category" aria-label="Kind of event">${CATS.map(([v, l]) => `<option value="${v}">${l}</option>`).join("")}</select></label>
-        <label>How many came<input name="came" type="number" min="0" placeholder="A rough number is fine" /></label>
-        <label>About the event<textarea name="details" maxlength="400" placeholder="What was it, who was it for?"></textarea></label>
-        <label>How it went<textarea name="summary" maxlength="800" placeholder="The vibe, what worked, what you'd change"></textarea></label>
+        <label>Where<input name="area" placeholder="Bandra West" autocomplete="off" /></label>
+        <label>Price<input name="price" placeholder="Free or ₹500" autocomplete="off" /></label>
+        <label>Kind<select class="sp-in" name="category" aria-label="Kind of event">${CATS.map(([v, l]) => `<option value="${v}">${v === "other" ? "More niche?" : l}</option>`).join("")}</select></label>
+        <label id="rf-other" hidden>Defined niche<input name="other" maxlength="30" placeholder="Poetry night" autocomplete="off" /></label>
+        <label>How many came<input name="came" type="number" min="0" placeholder="Rough number" /></label>
+        <label>About the event<textarea name="details" maxlength="400" placeholder="A few lines"></textarea></label>
+        <label>How it went<textarea name="summary" maxlength="800" placeholder="The vibe"></textarea></label>
         <label>Best moment<input name="best" maxlength="120" placeholder="One line" autocomplete="off" /></label>
-        <div class="rf-photos"><b>Photos</b><p class="sp-sub">Up to ${MAX_PHOTOS}. They are shrunk to fit.</p><div class="rf-grid" id="rf-grid"></div>
+        <div class="rf-photos"><b>Photos</b><p class="sp-sub">Up to ${MAX_PHOTOS}.</p><div class="rf-grid" id="rf-grid"></div>
           <label class="btn small ghost rf-add">+ Add photos<input type="file" accept="image/*" multiple id="rf-file" hidden /></label></div>
         <p class="rf-err" id="rf-err" role="alert" hidden></p>
-        <div class="sp-save"><button class="btn" type="submit">Publish to my profile</button></div></form>`;
-    if (pre) { const fm = app.querySelector("#rf"); ["title", "date", "area", "price", "details"].forEach((n) => { if (pre[n]) fm.elements[n].value = pre[n]; }); fm.elements.category.value = pre.kind; }
-    enhanceSelects(app);
+        <div class="sp-save"><button class="btn" type="submit">${send}</button></div></form>`;
+    if (pre) { const fm = app.querySelector("#rf"); ["title", "date", "area", "price", "details", "other", "came", "summary", "best"].forEach((n) => { if (pre[n]) fm.elements[n].value = pre[n]; }); fm.elements.category.value = pre.kind; }
+    enhanceSelects(app); enhanceDates(app, enhanceSelects);
+    // picking "Other" asks what it was
+    const form = app.querySelector("#rf"), otherRow = app.querySelector("#rf-other");
+    const showOther = () => { otherRow.hidden = form.elements.category.value !== "other"; };
+    form.elements.category.addEventListener("change", showOther); showOther();
     const grid = app.querySelector("#rf-grid"), err = app.querySelector("#rf-err");
-    const paint = () => { grid.innerHTML = photos.map((p, i) => `<div class="rf-ph"><img src="${esc(safeImg(p))}" alt="" /><button type="button" data-rm="${i}" aria-label="Remove photo">×</button></div>`).join(""); app.querySelector(".rf-add").hidden = photos.length >= MAX_PHOTOS; };
-    grid.addEventListener("click", (ev) => { const b = ev.target.closest("[data-rm]"); if (b) { photos.splice(+b.dataset.rm, 1); paint(); } });
+    const spots = new Map(); // the chosen part of a photo, for when it is the cover
+    if (old?.spot && photos.length) spots.set(photos[0], old.spot);
+    const srcOf = (p) => (typeof p === "string" ? safeImg(p) : p.preview);
+    // previews of new photos hold memory until released: free one when its photo is removed, and all of them when the form is left
+    const freePreview = (p) => { if (typeof p !== "string") URL.revokeObjectURL(p.preview); };
+    window.addEventListener("hashchange", () => photos.forEach(freePreview), { once: true });
+    const paint = () => {
+      grid.innerHTML = photos.map((p, i) => `<figure class="rf-ph"><img src="${esc(srcOf(p))}" alt="Photo ${i + 1}"${i === 0 && spots.has(p) ? ` style="${spotStyle(spots.get(p))}"` : ""} /><button type="button" class="rm" data-rm="${i}" aria-label="Remove photo ${i + 1}">×</button>${i === 0 ? `<figcaption>Cover</figcaption><button type="button" class="act" data-adj>Adjust</button>` : `<button type="button" class="act" data-cover="${i}">Make cover</button>`}</figure>`).join("");
+      app.querySelector(".rf-add").hidden = photos.length >= MAX_PHOTOS;
+    };
+    grid.addEventListener("click", (ev) => {
+      const rm = ev.target.closest("[data-rm]"), mk = ev.target.closest("[data-cover]");
+      if (rm) { photos.splice(+rm.dataset.rm, 1).forEach(freePreview); paint(); }
+      else if (mk) { photos.unshift(...photos.splice(+mk.dataset.cover, 1)); paint(); grid.querySelector("[data-adj]")?.focus(); }
+      else if (ev.target.closest("[data-adj]")) { const p = photos[0]; openCoverAdjust(srcOf(p), spots.get(p), (spot) => { spots.set(p, spot); paint(); grid.querySelector("[data-adj]")?.focus(); }); }
+    });
     app.querySelector("#rf-file").addEventListener("change", async (ev) => {
       const files = [...ev.target.files].slice(0, MAX_PHOTOS - photos.length); ev.target.value = "";
-      for (const f of files) { const d = await shrink(f); if (d) photos.push(d); else toast("One of those couldn't be opened as a picture"); }
+      const signedIn = await currentSession().catch(() => null);
+      for (const f of files) {
+        if (!signedIn) { const d = await shrink(f); if (d) photos.push(d); else toast("One of those couldn't be opened as a picture"); continue; }
+        try { const blob = await shrinkImage(f, PHOTO_SIDE, PHOTO_SIDE); photos.push({ blob, preview: URL.createObjectURL(blob) }); } // uploaded on Publish
+        catch (e) { toast(imageMessage(e)); }
+      }
       paint();
     });
     paint();
-    app.querySelector("#rf").addEventListener("submit", (ev) => {
-      ev.preventDefault(); const f = Object.fromEntries(new FormData(ev.target)), bad = (m) => { err.textContent = m; err.hidden = false; };
+    app.querySelector("#rf").addEventListener("submit", async (ev) => {
+      ev.preventDefault(); const go = form.querySelector("[type=submit]"); if (go.disabled) return; const f = Object.fromEntries(new FormData(ev.target)), bad = (m) => { err.textContent = m; err.hidden = false; };
       if (!String(f.title).trim()) return bad("Give your event a name");
       if (!f.date) return bad("Pick the date it happened");
       if (!String(f.summary).trim()) return bad("Say a little about how it went");
-      const r = { id: "r" + Date.now().toString(36), ...(pre?.srcId ? { src: pre.srcId } : {}), title: String(f.title).trim(), date: f.date, area: String(f.area).trim() || "Mumbai", price: String(f.price).trim() || "Free", category: CATS.find((c) => c[0] === f.category)?.[1] || "Event", kind: f.category, came: +f.came || 0, details: String(f.details).trim(), summary: String(f.summary).trim(), best: String(f.best).trim(), photos, created: Date.now() };
-      if (!save(REC, [r, ...recaps()])) return bad("That's too many photos for this browser to keep. Remove a few and try again");
-      toast("Published to your profile"); location.hash = "#/e/" + r.id;
+      // new photos are uploaded now, so a write-up that is never published leaves nothing behind
+      const links = [], uploaded = []; let session = null;
+      go.disabled = true; err.hidden = true;
+      try {
+        for (const p of photos) {
+          if (typeof p === "string") { links.push(p); continue; }
+          go.textContent = "Uploading photos…"; session ||= await currentSession();
+          const url = await uploadImage(session, p.blob); links.push(url); uploaded.push(url);
+        }
+      } catch (e) { removeImages(session, uploaded); go.disabled = false; go.textContent = send; return bad(imageMessage(e)); }
+      if (!form.isConnected) return void removeImages(session, uploaded); // they left the page while it was uploading
+      const kept = (old?.uploaded || []).filter((u) => links.includes(u)), mine = [...kept, ...uploaded]; // photos this write-up put in storage
+      const r = { id: old?.id || "r" + Date.now().toString(36), ...(old?.src || pre?.srcId ? { src: old?.src || pre.srcId } : {}), title: String(f.title).trim(), date: f.date, area: String(f.area).trim() || "Mumbai", price: money(f.price) || "Free", category: (f.category === "other" && String(f.other).trim()) || CATS.find((c) => c[0] === f.category)?.[1] || "Event", kind: f.category, came: +f.came || 0, details: String(f.details).trim(), summary: String(f.summary).trim(), best: String(f.best).trim(), photos: links, ...(spots.has(photos[0]) ? { spot: spots.get(photos[0]) } : {}), ...(mine.length ? { uploaded: mine } : {}), created: old?.created || Date.now() };
+      if (!save(REC, old ? recaps().map((x) => (x.id === r.id ? r : x)) : [r, ...recaps()])) { removeImages(session, uploaded); go.disabled = false; go.textContent = send; return bad("That's too many photos for this browser to keep. Remove a few and try again"); }
+      const dropped = (old?.uploaded || []).filter((u) => !links.includes(u));
+      if (dropped.length) currentSession().then((s) => removeImages(s, dropped)); // photos taken out in this edit
+      if (old) { toast("Changes saved"); location.replace("#/e/" + r.id); } // so "back" doesn't return to the form
+      else { toast("Published to your profile"); location.hash = "#/e/" + r.id; }
     });
+  }
+
+  /* ---------- "Did you go?" ask: events saved as Going whose day has passed ---------- */
+  const askList = () => {
+    const have = new Set(attended().map((a) => a.ref));
+    return places().filter((x) => x.list === "going" && x.src).map((x) => EVENTS.find((e) => e.title === x.src)).filter((e) => e && isPast(e) && !have.has(evId(e)))
+      .sort((a, b) => String(b.endDate || b.date).localeCompare(String(a.endDate || a.date))); // most recent first
+  };
+  /** A card for the top of For You asking about the most recent finished event. Empty when there is nothing to ask. */
+  function askCard() {
+    const ask = askList(); if (!ask.length) return "";
+    const e = ask[0], more = ask.length - 1;
+    return `<div class="sp-card hw-ask fd-didgo"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(e.title)}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div>${more ? `<a class="sp-sub" href="#/profile/attended">+${more} more in your Attended tab</a>` : ""}</div>`;
   }
 
   /* ---------- The Attended and Hosted tabs on your own profile ---------- */
   function ownTab(kind) {
     if (kind === "attended") {
-      const done = attended(), have = new Set(done.map((a) => a.ref));
-      const ask = places().filter((x) => x.list === "going" && x.src).map((x) => EVENTS.find((e) => e.title === x.src)).filter((e) => e && isPast(e) && !have.has(evId(e)));
+      const done = attended();
+      const ask = askList();
       const rows = done.map((a) => ({ a, e: find(a.ref) })).filter((x) => x.e);
       return `<div class="pe-list">${how("attended", !rows.length)}
         ${ask.map((e) => `<div class="sp-card hw-ask"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(e.title)}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div></div>`).join("")}
@@ -247,7 +322,7 @@ export function initEvents(k) {
     }
     const rows = recaps();
     return `<div class="pe-list">${how("hosted", !rows.length, rows.length ? "" : ADD_BTN)}${rows.length ? ADD_BTN : ""}
-      ${rows.length ? `<div class="fd-results">${rows.map((r) => row({ ...r, paper: "sun" }, "Yours", r.came ? ` · ${r.came} came` : "")).join("")}</div>` : `<p class="sp-sub hw-none">Nothing hosted yet. Your write-ups will show up here.</p>`}</div>`;
+      ${rows.length ? `<div class="fd-results">${rows.map((r) => row({ ...r, price: money(r.price), paper: "sun" }, "Yours", r.came ? ` · ${r.came} came` : "")).join("")}</div>` : `<p class="sp-sub hw-none">Nothing hosted yet. Your write-ups will show up here.</p>`}</div>`;
   }
   function bindOwn(root, again) {
     root.querySelectorAll("[data-import]").forEach((b) => b.addEventListener("click", openImport));
@@ -257,5 +332,5 @@ export function initEvents(k) {
   /** Counts for the tabs on your own profile. */
   const counts = () => ({ attended: attended().length, hosted: recaps().length });
 
-  return { renderEvent, renderRecapForm, ownTab, bindOwn, counts, evId };
+  return { renderEvent, renderRecapForm, ownTab, bindOwn, askCard, counts, evId };
 }

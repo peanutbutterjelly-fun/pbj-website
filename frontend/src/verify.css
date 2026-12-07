@@ -55,7 +55,7 @@ html.vf-lock { overflow: hidden; }
 /* ID chips: no borders or rings. Unpicked ones are a soft cream, the picked one is yellow. */
 .vf-chip span { border: 0; background: #f1eed9; }
 .vf-chip input:checked + span { background: var(--vf-bread); border: 0; }
-.vf-chip input:focus-visible + span, .vf-back .vf-chip input:focus-visible + span { outline: 0; }
+.vf-chip input:focus-visible + span, .vf-back .vf-chip input:focus-visible + span { outline: 2px solid var(--vf-ink); outline-offset: 2px; } /* keyboard users still see which ID they are on */
 /* No movement on hover: the chips only change colour */
 .vf-chip:hover span { transform: none; }
 .vf-chip:hover input:not(:checked) + span { background: #fff6d4; }
