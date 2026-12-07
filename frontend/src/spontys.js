@@ -6,7 +6,7 @@ import { HOST_KINDS, KIND_ICON } from "./hostKinds.js";
 import { today } from "./assistant.js";
 import { DIAL_CODES, splitPhone, joinPhone, canRing, needsCode, NEED_NUMBER, NEED_CODE } from "./phone.js";
 import { initScreens, ICONS } from "./spontysScreens.js";
-import { BADGES, BADGE_ORDER, badgeOf } from "./people.js";
+import { BADGES, BADGE_ORDER, badgeOf, personBy } from "./people.js";
 import { createCutLetter } from "./cutword.js";
 import { watchCounts } from "./comments.js";
 import { unreadCount } from "./chats.js";
@@ -209,10 +209,19 @@ function renderProfile() {
       <div class="side"><select aria-label="List">${TILES.filter((t) => t[0] !== "all").map(([k, l]) => `<option value="${k}" ${x.list === k ? "selected" : ""}>${l}</option>`).join("")}</select><button class="x" aria-label="Remove">×</button></div></article>`).join("")
       : `<div class="empty"><h2>Nothing here yet</h2><p>${tile === "all" ? "Save events with the bookmark and they will show up here, ready to sort into your lists." : "Nothing in this list yet. Move something here from another list."}</p></div>`}</div>`;
   enhanceSelects(app);
-  // the real follower count comes from the account. Following stays this browser's list: it also has the made-up people, who live only here. The handle is the one the
-  // account has saved, never one made up from the name here (that could be someone else's). They are your own counts, so a private profile still sees them.
-  app.querySelectorAll(".sp-counts:not(.pe-counts) b")[1].textContent = read(PREFIX + "follow", []).length; // none followed shows 0
-  if (account.isSignedIn()) { const s = account.session(); fetchMe(s).then((me) => (me?.handle ? apiCall(s, `/api/people/${encodeURIComponent(me.handle)}/follows`) : null)).then((c) => { const b = app.querySelectorAll(".sp-counts:not(.pe-counts) b"); if (c && b[2] && app.isConnected) { b[2].textContent = c.followers; } }).catch(() => {}); }
+  // Signed out, Following is this browser's list. Signed in, the real counts come from the account, plus the made-up people followed here (they
+  // live only in this browser), so an old @handle left in this browser is never counted. The handle is the one the account has saved, never one
+  // made up from the name here (that could be someone else's). They are your own counts, so a private profile still sees them.
+  const myFollows = read(PREFIX + "follow", []);
+  app.querySelectorAll(".sp-counts:not(.pe-counts) b")[1].textContent = myFollows.length; // none followed shows 0
+  if (account.isSignedIn()) {
+    const s = account.session(), samples = myFollows.filter((h) => personBy(String(h).toLowerCase()));
+    Promise.all([fetchMe(s).then((me) => (me?.handle ? apiCall(s, `/api/people/${encodeURIComponent(me.handle)}/follows`) : null)), samples.length ? apiCall(s, "/api/me/following").catch(() => []) : []]).then(([c, real]) => {
+      const b = app.querySelectorAll(".sp-counts:not(.pe-counts) b"); if (!c || !b[2] || !app.isConnected) return;
+      const isReal = new Set(real.map((p) => "@" + String(p.handle).toLowerCase())); // a sample handle someone real now has is counted once, by the account
+      b[1].textContent = c.following + samples.filter((h) => !isReal.has(String(h).toLowerCase())).length; b[2].textContent = c.followers;
+    }).catch(() => {});
+  }
   if (pview !== "saved") app.querySelectorAll(".sp-bar, .sp-posts").forEach((n) => { n.hidden = true; });
   if (pview === "posts") app.querySelectorAll("[data-pedit]").forEach((b) => b.addEventListener("click", () => { const po = myPosts().find((x) => x.id === b.dataset.pedit); if (po) screens.editPost(po, renderProfile); }));
   // Deleting a post takes two taps: the first turns the button into "Delete?", the second really deletes it. It relaxes back after a few seconds.

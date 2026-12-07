@@ -266,15 +266,14 @@ export function initScreens(k) {
     const s = k.account.session();
     const row = (p) => { const h = "@" + p.handle, known = personBy(h.toLowerCase()), who = `<b>${esc(p.full_name || p.handle)}</b><small>@${esc(p.handle)}</small>`;
       return `<div class="pp-row"><span class="pp-av">${bread({ name: p.full_name || p.handle, photo: p.avatar_url })}</span>${known ? `<a class="pp-who" href="#/u/${esc(p.handle)}" data-close>${who}</a>` : `<span class="pp-who">${who}</span>`}<span></span></div>`; };
-    // Your own "Following" is the same list the number counts: this browser's follows, with real people's names and photos from the account
+    // Your own "Following" is the same list the number counts: the people the account follows, plus the made-up people followed in this
+    // browser (they live only here). An old @handle left in this browser (renamed or deleted since) is not shown.
     if (mine && kind === "following") {
-      const paint = (real) => {
-        const by = new Map(real.map((p) => [p.handle.toLowerCase(), p]));
-        if (!follows().length) return say("Not following anyone yet.");
-        list.innerHTML = follows().map((h) => { const slug = String(h).replace(/^@/, ""); return row(by.get(slug.toLowerCase()) || { handle: slug, full_name: personBy(h)?.name }); }).join("");
-      };
-      if (!s) return paint([]);
-      apiCall(s, "/api/me/following").then((r) => { if (back.isConnected) paint(r); }).catch(() => { if (back.isConnected) paint([]); });
+      const sample = (real) => { const isReal = new Set(real.map((p) => String(p.handle).toLowerCase()));
+        return follows().map((h) => String(h).replace(/^@/, "")).filter((h) => personBy("@" + h.toLowerCase()) && !isReal.has(h.toLowerCase())).map((h) => ({ handle: h, full_name: personBy("@" + h.toLowerCase()).name })); };
+      const paint = (people) => { if (!people.length) return say("Not following anyone yet."); list.innerHTML = people.map(row).join(""); };
+      if (!s) return paint(follows().map((h) => { const slug = String(h).replace(/^@/, ""); return { handle: slug, full_name: personBy(h)?.name }; }));
+      apiCall(s, "/api/me/following").then((r) => { if (back.isConnected) paint([...sample(r), ...r]); }).catch(() => { if (back.isConnected) say("Couldn't load this list. Check your connection and try again."); });
       return;
     }
     if (personBy("@" + slug.toLowerCase())) say(`${name || "This person"} is a sample profile, so these numbers are made up. Real followers show up here once real people join.`);
