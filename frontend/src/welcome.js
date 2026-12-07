@@ -57,7 +57,7 @@ function problem(app, after, text) {
   });
 }
 
-// The little PB&J gang on the left of the sign-up page: toast, a jar-shaped crust, jam and a peanut (flat shapes in the Deep Jam colours)
+// The little PBJ gang on the left of the sign-up page: toast, a jar-shaped crust, jam and a peanut (flat shapes in the Deep Jam colours)
 const ART = `<svg viewBox="0 0 400 330" role="img" focusable="false">
   <path d="M95 300V105a48 48 0 0 1 48-48h46a48 48 0 0 1 48 48v195z" fill="#8a4b1e"/>
   <path d="M107 300V108a38 38 0 0 1 38-38h42a38 38 0 0 1 38 38v192z" fill="#ffe386"/>
@@ -182,7 +182,7 @@ export function profileForm(app, after, session, me) {
     const need = { photo: !me.avatar_url && !me.full_name, name: !me.full_name, kind: !me.host_kind, phone: !canRing(me.phone), link: !me.link, about: !me.about };
     const kinds = HOST_KINDS.map(([k, d]) => `<label class="kind"><input type="radio" name="kind" value="${esc(k)}" /><span><b>${esc(k)}</b><small>${esc(d)}</small></span></label>`).join("");
     app.innerHTML = `<div class="welcome">
-      <div class="create-head"><h1 class="cut">Welcome to PB&amp;J</h1>
+      <div class="create-head"><h1 class="cut">Welcome to PBJ</h1>
         <p>${me.full_name ? "Just the hosting details we don't have yet. The rest comes from your profile." : "A few quick things about you, then you can list your first event."}</p></div>
       <form class="card welcome-card" novalidate>
         <p class="welcome-who">Signed in as <b>${esc(session.user.email)}</b></p>
@@ -202,7 +202,7 @@ export function profileForm(app, after, session, me) {
           <input id="w-link" class="box" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300" /></div>` : ""}
         ${need.about ? `<div class="field"><label for="w-about">Tell us about you <span class="opt">Optional · on your public profile</span></label>
           <textarea id="w-about" class="box" rows="3" maxlength="600" placeholder="What do you host, and where in Mumbai?"></textarea></div>` : ""}
-        <label class="check"><input type="checkbox" id="w-call" ${me.wants_call ? "checked" : ""} /><span>I'm keen to be a PB&amp;J pilot host. Book me a quick call: we'll reach out within 2 working days. Your number is only used for this call and your events.</span></label>
+        <label class="check"><input type="checkbox" id="w-call" ${me.wants_call ? "checked" : ""} /><span>I'm keen to be a PBJ pilot host. Book me a quick call: we'll reach out within 2 working days. Your number is only used for this call and your events.</span></label>
         <p class="welcome-msg" role="status" aria-live="polite"></p>
         <div class="nav"><button class="btn ghost" type="button" data-out>Sign out</button><button class="btn" type="submit">Take me to my dashboard</button></div>
       </form></div>`;

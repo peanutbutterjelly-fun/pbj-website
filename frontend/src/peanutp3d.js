@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-// The PB&J peanut P, made 3D from the reference photo (public/peanut-p.webp). The photo's outline becomes the letter's
+// The PBJ peanut P, made 3D from the reference photo (public/peanut-p.webp). The photo's outline becomes the letter's
 // silhouette, the shape is inflated into a puffy pillow (flat-ish face, rounded sides) the same size, height and depth
 // as the butter B and the jelly J, and the photo itself is laid over it as the shell, so the real veins, grain and
 // specks are the surface. It only turns: Spin 360, or drag it round.

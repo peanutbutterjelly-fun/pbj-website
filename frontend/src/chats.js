@@ -36,7 +36,7 @@ const mid = () => "m" + Date.now().toString(36) + Math.random().toString(36).sli
 export const ms = (at) => { const t = typeof at === "string" ? Date.parse(at) : Number(at); return Number.isFinite(t) ? t : 0; };
 /** One chat with every list present and every time in milliseconds, so odd or half-saved data can't break a screen. */
 const tidy = (c) => ({
-  ...c, host: c.host || { handle: "@pbj", name: "PB&J" },
+  ...c, host: c.host || { handle: "@pbj", name: "PBJ" },
   members: Array.isArray(c.members) ? c.members : [], audience: Array.isArray(c.audience) ? c.audience : [],
   messages: (Array.isArray(c.messages) ? c.messages : []).map((m) => ({ ...m, at: ms(m.at) })),
   questions: Array.isArray(c.questions) ? c.questions : [], doubts: (Array.isArray(c.doubts) ? c.doubts : []).map((d) => ({ ...d, at: ms(d.at) })),
@@ -78,7 +78,7 @@ export const isClosed = (c) => { const d = closesAt(c); return !!d && d < new Da
 const MUTED = "pbj-chats-muted", REPORTS = "pbj-reports";
 export const isMuted = (id) => Boolean(read(MUTED, {})[id]);
 export function toggleMute(id) { const m = read(MUTED, {}); if (m[id]) delete m[id]; else m[id] = 1; write(MUTED, m); ping(); return Boolean(m[id]); }
-/** Report a chat to the PB&J team. A real chat goes to the server (the back office list); a sample one is only kept in this browser. */
+/** Report a chat to the PBJ team. A real chat goes to the server (the back office list); a sample one is only kept in this browser. */
 export function reportChat(id, reason, note = "") { if (isServerChat(id)) { const c = chatById(id); hooks.onReport?.(c, reason, note); return true; } const r = read(REPORTS, []); r.push({ id: mid(), at: Date.now(), chat: id, reason, note: String(note).trim().slice(0, 300) }); write(REPORTS, r.slice(-100)); return true; }
 export const REPORT_REASONS = ["Spam or a scam", "Unsafe or threatening", "Rude or hateful", "Fake event or host", "Something else"];
 // A real chat is shared by everyone in it, so what was read here is remembered per account
@@ -121,7 +121,7 @@ function add(chatId, msg) {
 /** Buy a ticket: opens the event's group chat (once) and welcomes you in it. `who` = { loggedIn, email, phone, name }. */
 export function buyTicket(title, who = { loggedIn: true }) {
   const e = EVENTS.find((x) => x.title === title); if (!e) return null;
-  const id = chatIdForEvent(title), host = personBy(hostOfEvent(e)) || { handle: "@pbj", name: "PB&J" }, s = store();
+  const id = chatIdForEvent(title), host = personBy(hostOfEvent(e)) || { handle: "@pbj", name: "PBJ" }, s = store();
   if (!s[id]) {
     s[id] = { id, kind: "event", ref: title, title, area: e.area, when: e.date, endsOn: e.date, host: { handle: host.handle, name: host.name }, members: [{ handle: "me", name: "You" }, ...going(title, 5)], audience: [], questions: [], doubts: [], messages: [] };
     save(s);

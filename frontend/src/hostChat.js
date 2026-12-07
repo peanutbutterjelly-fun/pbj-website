@@ -113,7 +113,7 @@ export function renderHostChat(k, ev, startTab) {
         <h3 class="hc-lab">Who gets it</h3>${reachStrip(c)}
         <div class="hc-row"><small><span id="hc-un">0</span>/600</small><button type="submit" class="btn small">Send update</button></div></fieldset></form></section>
         <section class="card hc-card"><h2>Your updates</h2><p class="hc-sub">What you've sent. ${apiReady() ? "" : "Pin, edit or withdraw any of it."}</p>${mine.length ? `<ul class="hc-log">${(logAll ? mine : mine.slice(0, 4)).map((m) => logRow(c, m)).join("")}</ul>${mine.length > 4 ? `<button type="button" class="hc-link hc-toggle" data-logmore>${logAll ? "Show fewer" : `Show ${mine.length - 4} earlier`}</button>` : ""}` : `<p class="hc-none">Nothing sent yet. Your first update starts the conversation.</p>`}
-        ${auto.length ? `<button type="button" class="hc-link hc-toggle" data-auto aria-expanded="${showAuto}">${showAuto ? "Hide" : "Show"} automatic activity (${auto.length})</button>${showAuto ? `<p class="hc-sub hc-sub-s">Posted by PB&J, not by you. These can't be edited.</p><ul class="hc-auto">${auto.map((m) => `<li><span>${esc(m.text)}</span><small>${ago(m.at)}</small></li>`).join("")}</ul>` : ""}` : ""}</section>
+        ${auto.length ? `<button type="button" class="hc-link hc-toggle" data-auto aria-expanded="${showAuto}">${showAuto ? "Hide" : "Show"} automatic activity (${auto.length})</button>${showAuto ? `<p class="hc-sub hc-sub-s">Posted by PBJ, not by you. These can't be edited.</p><ul class="hc-auto">${auto.map((m) => `<li><span>${esc(m.text)}</span><small>${ago(m.at)}</small></li>`).join("")}</ul>` : ""}` : ""}</section>
         </div>`;
     },
     question(c) {

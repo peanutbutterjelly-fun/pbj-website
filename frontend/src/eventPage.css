@@ -324,7 +324,7 @@
     radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, #0000 98%, #000), radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, #0000 98%, #000);
   mask-composite: intersect; }
 .ep-tickets li.tk::before { content: ""; position: absolute; top: calc(var(--notch) + 0.5em); bottom: calc(var(--notch) + 0.5em); right: calc(var(--stub) - 4px); left: auto; width: 8px; height: auto; border: 0; background: radial-gradient(circle, var(--cream) 2.6px, transparent 3px) center top / 8px 16px repeat-y; }
-.ep-tickets li.tk::after { content: "PB&J · ADMIT ONE"; position: absolute; top: 0; bottom: 0; right: 0; left: auto; width: var(--stub); height: auto; display: grid; place-items: center; writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: 0.18em; font-size: 0.8em; color: var(--brown); white-space: nowrap; border: 0; background: none; }
+.ep-tickets li.tk::after { content: "PBJ · ADMIT ONE"; position: absolute; top: 0; bottom: 0; right: 0; left: auto; width: var(--stub); height: auto; display: grid; place-items: center; writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: 0.18em; font-size: 0.8em; color: var(--brown); white-space: nowrap; border: 0; background: none; }
 .ep-tickets li.tk .tc-ic { background: rgba(70, 55, 33, 0.12); }
 .ep-tickets li.tk.noslot, .ep-tickets li.tk.off { background-color: #e9e4cf; }
 .ep-tickets li.tk.noslot::before, .ep-tickets li.tk.off::before { opacity: 0.6; }

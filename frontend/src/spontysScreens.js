@@ -71,7 +71,7 @@ export function initScreens(k) {
 
   const invite = async () => {
     const url = location.origin + "/";
-    try { if (navigator.share) await navigator.share({ title: "PB&J", text: "Hidden gems around Mumbai", url }); else { await navigator.clipboard.writeText(url); toast("Link copied. Send it to your friends"); } } catch {}
+    try { if (navigator.share) await navigator.share({ title: "PBJ", text: "Hidden gems around Mumbai", url }); else { await navigator.clipboard.writeText(url); toast("Link copied. Send it to your friends"); } } catch {}
   };
 
   // The one reaction button every event card has: shows your pick, opens the Love / Like / Curious tray
@@ -321,7 +321,7 @@ export function initScreens(k) {
     const found = p.query ? lookUp(p.query, []).events : [];
     return [...new Set([...chosen, ...found])].filter((e) => !isPast(e));
   };
-  /** "What you missed": PB&J's picks when they are known (nothing if there are none), else the first sample events. */
+  /** "What you missed": PBJ's picks when they are known (nothing if there are none), else the first sample events. */
   const highlights = (ups) => {
     if (!picksLoaded()) return ups.slice(0, 3);
     const out = [];
@@ -329,7 +329,7 @@ export function initScreens(k) {
     return out.slice(0, 3).map(({ e, p }) => Object.assign(Object.create(e), { pickTitle: p.title })); // same event, with the pick's own words on top
   };
   const GRADS = [LISTS[0], LISTS[1], LISTS[2]];
-  /** "Lists for you": PB&J's picks when they are known (nothing if there are none), else the three sample lists. */
+  /** "Lists for you": PBJ's picks when they are known (nothing if there are none), else the three sample lists. */
   const listCards = () => {
     if (!picksLoaded()) return LISTS.map((l) => ({ name: l.name, href: `#/search?q=${encodeURIComponent(l.q)}`, g: l.g, dark: l.dark, n: lookUp(l.q, []).events.length }));
     return livePicks("list").map((p, i) => ({ name: p.title, href: `#/list/${encodeURIComponent(p.id)}`, g: GRADS[i % 3].g, dark: GRADS[i % 3].dark, n: pickEvents(p).length }));
@@ -358,9 +358,9 @@ export function initScreens(k) {
       ${ch.bell()}</header>`;
     const posts = POSTS.filter((po) => !chip || (chip === "trending" ? po.kind === "announce" || po.kind === "plan" : chip === "exclusive" ? person(po)?.badge === "exclusive" : chip === "sponty" ? person(po)?.badge === "sponty" : true));
     if (tab === "friends") {
-      // PB&J is every new joiner's first friend, until they follow people of their own
+      // PBJ is every new joiner's first friend, until they follow people of their own
       const mine = posts.filter((po) => fol.includes(po.by));
-      app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PB&amp;J is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button></section>
+      app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PBJ is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button></section>
         <div class="fd-feed b">${thread(mine) || `<p class="sp-sub fd-empty">${fol.length ? "Nothing new from the people you follow yet." : "Nothing here yet. Follow a few people and their posts will land here."}</p>`}</div></div>
         <aside class="fd-side"><div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2></div>${peopleStrip(suggest(6))}</aside></div>`;
     } else app.innerHTML = head + `
@@ -377,7 +377,7 @@ export function initScreens(k) {
       ${hl.length ? `<div class="fd-hrow"><h2 class="fd-h cut">What you missed</h2>${hl.length > 1 ? `<span class="fd-count">${hl.length}</span>` : ""}</div><div class="fd-stack" data-n="${Math.min(hl.length, 3)}">
         ${hl.slice(1, 3).map((_, i) => `<div class="fd-missed back" style="--i:${i + 1}" aria-hidden="true"></div>`).join("")}
         <section class="fd-missed top"><button type="button" class="fd-x" data-gone="${esc(hl[0].title)}" aria-label="Dismiss">${ic("close", "1.1em")}</button>
-        <div class="fd-mhead"><div class="fd-av">${bread({ name: "PB" })}</div><p class="fd-line"><b>pbj</b> <span class="fd-pick">${esc(hl[0].pickTitle || "PB&J highlight")}</span> <span>${when(hl[0])}</span></p></div>
+        <div class="fd-mhead"><div class="fd-av">${bread({ name: "PB" })}</div><p class="fd-line"><b>pbj</b> <span class="fd-pick">${esc(hl[0].pickTitle || "PBJ highlight")}</span> <span>${when(hl[0])}</span></p></div>
         <div class="fd-poster" style="--bg:${hl[0].paper === "cream" ? "var(--crust)" : PAPER[hl[0].paper] || "var(--bread)"}"><span class="fd-big" aria-hidden="true">${esc(hl[0].title.slice(0, 1))}</span>
           ${rxBtn(hl[0], "poster")}
           <div class="fd-cap"><b>${esc(hl[0].title)}</b><em>${esc(hl[0].category)}</em><small>${esc(hl[0].area)} · ${esc(hl[0].price)}</small></div></div>
@@ -388,7 +388,7 @@ export function initScreens(k) {
       <div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>
       ${peopleStrip(suggest(6))}
       </aside></div>
-      <p class="sp-sub fd-note">Sample people and events for now. The real ones arrive with PB&J's hosts.</p>`;
+      <p class="sp-sub fd-note">Sample people and events for now. The real ones arrive with PBJ's hosts.</p>`;
     ev.bindOwn(app.querySelector(".fd-didgo") || document.createElement("div"), renderFeed);
     app.querySelector("[data-cities]")?.addEventListener("click", openCities);
     app.querySelector("[data-bell]")?.addEventListener("click", () => { location.hash = "#/notifications"; });
@@ -539,11 +539,11 @@ export function initScreens(k) {
     };
     const stepOut = async (q) => {
       const id = ++run, box = bot();
-      if (!(await stepsList(box, [["🌐", "stepping outside PB&J to look for you", "asking my outside friend"]], id))) return;
+      if (!(await stepsList(box, [["🌐", "stepping outside PBJ to look for you", "asking my outside friend"]], id))) return;
       const r = await stepOutside(q); if (id !== run) return;
       const ans = document.createElement("div"); ans.className = "as-answer"; box.append(ans);
-      if (!r.ok) { ans.innerHTML = `<p>${r.reason === "not-connected" ? "I can't step outside PB&amp;J just yet, because my outside connection isn't switched on. Everything on PB&amp;J is still here for you." : "I couldn't reach outside PB&amp;J just now. Please try again in a bit."}</p>`; return; }
-      ans.innerHTML = `<p class="as-tag">From outside PB&amp;J. Not checked by us, so double-check before you go.</p><p>${esc(r.answer)}</p>${r.items.length ? `<div class="fd-results">${r.items.map((it) => `<a class="fd-ev as-out" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener noreferrer"><span class="fd-thumb">${esc(String(it.title || "?").slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(it.title || "")}</b><small>${esc(it.note || "")}</small></span></a>`).join("")}</div>` : ""}`;
+      if (!r.ok) { ans.innerHTML = `<p>${r.reason === "not-connected" ? "I can't step outside PBJ just yet, because my outside connection isn't switched on. Everything on PBJ is still here for you." : "I couldn't reach outside PBJ just now. Please try again in a bit."}</p>`; return; }
+      ans.innerHTML = `<p class="as-tag">From outside PBJ. Not checked by us, so double-check before you go.</p><p>${esc(r.answer)}</p>${r.items.length ? `<div class="fd-results">${r.items.map((it) => `<a class="fd-ev as-out" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener noreferrer"><span class="fd-thumb">${esc(String(it.title || "?").slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(it.title || "")}</b><small>${esc(it.note || "")}</small></span></a>`).join("")}</div>` : ""}`;
     };
     const go = async (q) => {
       q = q.trim(); if (!q) return;
@@ -552,7 +552,7 @@ export function initScreens(k) {
       clearPins(); shown = []; const box = bot();
       const { events, picks } = lookUp(q, places()), mine = searchPicks(q, places()), ws = words(q), areas = [...new Set(events.map((e) => e.area))];
       const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-      const rows = [["🔎", `scanning ${plural(upcoming().length, "upcoming event")} on PB&J`, `${events.length} look like a match`], ["📍", areas.length ? `checking ${areas.slice(0, 3).join(", ")}` : "checking the neighbourhoods", `${plural(areas.length, "neighbourhood")} in play`], ["👀", `looking for ${ws.slice(0, 4).join(", ") || "anything fun"}`, `found ${plural(events.length, "event")}`], ["💛", "matching it with your saves", mine.length ? `${plural(mine.length, "pick")} of yours fit` : "nothing saved for this yet"]];
+      const rows = [["🔎", `scanning ${plural(upcoming().length, "upcoming event")} on PBJ`, `${events.length} look like a match`], ["📍", areas.length ? `checking ${areas.slice(0, 3).join(", ")}` : "checking the neighbourhoods", `${plural(areas.length, "neighbourhood")} in play`], ["👀", `looking for ${ws.slice(0, 4).join(", ") || "anything fun"}`, `found ${plural(events.length, "event")}`], ["💛", "matching it with your saves", mine.length ? `${plural(mine.length, "pick")} of yours fit` : "nothing saved for this yet"]];
       if (!(await stepsList(box, rows, id))) return;
       const ans = document.createElement("div"); ans.className = "as-answer fs-card"; box.append(ans);
       if (events.length) {
@@ -564,17 +564,17 @@ export function initScreens(k) {
         addPins(events); flyTo(fitView(pins.map((p) => [p.x, p.y]))); setChips(events, q);
         ans.querySelectorAll("[data-th]").forEach((b) => b.addEventListener("click", () => { ans.querySelectorAll("[data-th]").forEach((x) => x.classList.toggle("on", x === b)); toast(b.dataset.th === "up" ? "Thanks! FUN will remember that" : "Noted. Try asking it another way"); }));
         const find = ans.querySelector("[data-find]");
-        if (!upcoming().some((x) => !shown.includes(x))) find.textContent = "look beyond PB&J"; // nothing left here, so the button goes further out
+        if (!upcoming().some((x) => !shown.includes(x))) find.textContent = "look beyond PBJ"; // nothing left here, so the button goes further out
         find.addEventListener("click", () => {
           const more = upcoming().filter((x) => !shown.includes(x));
           if (!more.length) { find.disabled = true; stepOut(q); return; }
           const from = shown.length + 1; shown = shown.concat(more); find.insertAdjacentHTML("beforebegin", `<h2 class="fs-h">more fun around Mumbai</h2>${more.map((x, i) => evBig(x, from + i)).join("")}`);
-          addPins(more, from); flyTo(fitView(pins.map((p) => [p.x, p.y]))); find.textContent = "look beyond PB&J";
+          addPins(more, from); flyTo(fitView(pins.map((p) => [p.x, p.y]))); find.textContent = "look beyond PBJ";
         });
       } else if (picks.length) {
-        ans.innerHTML = `<p>Nothing new on PB&amp;J for that, but you have ${plural(picks.length, "pick")} that match.</p><div class="fd-results">${picks.map((p) => `<div class="fd-ev"><span class="fd-thumb">${esc(p.title.slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(p.title)}</b><em>${esc(LISTNAME[p.list] || "Saved")}</em><small>${esc(p.area)}</small></span><span></span></div>`).join("")}</div>`; setChips([], q);
+        ans.innerHTML = `<p>Nothing new on PBJ for that, but you have ${plural(picks.length, "pick")} that match.</p><div class="fd-results">${picks.map((p) => `<div class="fd-ev"><span class="fd-thumb">${esc(p.title.slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(p.title)}</b><em>${esc(LISTNAME[p.list] || "Saved")}</em><small>${esc(p.area)}</small></span><span></span></div>`).join("")}</div>`; setChips([], q);
       } else {
-        ans.innerHTML = `<p>I couldn't find anything for “${esc(q)}” on PB&amp;J yet. Would you like to try something else, or should I step out of the zone to fetch what you need?</p><div class="as-btns"><button type="button" class="btn small ghost" data-else>Try something else</button><button type="button" class="btn small" data-out>Step out of the zone</button></div>`;
+        ans.innerHTML = `<p>I couldn't find anything for “${esc(q)}” on PBJ yet. Would you like to try something else, or should I step out of the zone to fetch what you need?</p><div class="as-btns"><button type="button" class="btn small ghost" data-else>Try something else</button><button type="button" class="btn small" data-out>Step out of the zone</button></div>`;
         ans.querySelector("[data-else]").addEventListener("click", (e) => { e.currentTarget.parentElement.remove(); form.q.value = ""; form.q.focus(); });
         ans.querySelector("[data-out]").addEventListener("click", (e) => { e.currentTarget.parentElement.remove(); stepOut(q); });
         setChips([], q);

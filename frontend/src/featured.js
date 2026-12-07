@@ -1,4 +1,4 @@
-// PB&J's picks from the back office (the `featured` table): "What you missed" highlights and "Lists for you".
+// PBJ's picks from the back office (the `featured` table): "What you missed" highlights and "Lists for you".
 // Anyone may read the picks that are switched on; only staff can change them (see supabase/migrations/…_admin.sql).
 // Like realEvents.js this never fails: without a connection the picks stay unknown and Spontys keeps showing its sample ones.
 import { restTable, eventsOnline } from "./eventsStore.js";

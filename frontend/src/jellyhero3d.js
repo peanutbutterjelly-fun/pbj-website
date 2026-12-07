@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-// The PB&J jelly J, made 3D from the reference photo (public/jelly-j-hero.webp), the same way as the butter B and the peanut P:
+// The PBJ jelly J, made 3D from the reference photo (public/jelly-j-hero.webp), the same way as the butter B and the peanut P:
 // the photo's outline becomes the silhouette of a flat-faced slab with a rounded edge and a straight wall, the same
 // height, width and thickness as the other letters, and the photo is laid over it. Spin 360, or drag it round.
 

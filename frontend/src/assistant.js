@@ -1,7 +1,7 @@
-// PB&J's small search assistant. It looks in this order and stops as soon as it finds something:
-//   1. PB&J events and listings (the lineup in eventsData.js)
+// PBJ's small search assistant. It looks in this order and stops as soon as it finds something:
+//   1. PBJ events and listings (the lineup in eventsData.js)
 //   2. Recommendations: the places the visitor saved or recommended in their own lists
-// Only when both come back empty does it ask "try something else, or step outside PB&J?". Stepping outside needs a
+// Only when both come back empty does it ask "try something else, or step outside PBJ?". Stepping outside needs a
 // connection to an AI service (set VITE_ASSISTANT_URL, see .env.example); until then it says it is not connected and sends nothing.
 import { EVENTS } from "./eventsData.js";
 
@@ -15,7 +15,7 @@ const STOP = ["the", "more", "for", "and", "with", "near", "this", "that", "some
 const SYN = { drinks: ["rooftop", "music", "bar", "jazz"], date: ["music", "film", "rooftop", "art", "food"], laugh: ["comedy"], comedy: ["comedy", "mic"], dance: ["dance", "music", "party"], dancing: ["dance", "music"], workshop: ["workshop", "clay", "pottery"], workshops: ["workshop"], cheap: [], free: [], music: ["music", "jazz", "vinyl"], food: ["food"], art: ["art"], games: ["games"], film: ["film", "shorts"], rooftop: ["rooftop"] };
 export const words = (q) => q.toLowerCase().split(/[^a-z0-9₹]+/).filter((w) => w.length > 2 && !STOP.includes(w));
 
-// 1. PB&J events and listings
+// 1. PBJ events and listings
 export function searchEvents(q) {
   const ws = words(q);
   const under = (q.match(/under\s*₹?\s*([\d,]+)/i) || [])[1], cap = under ? +under.replace(/,/g, "") : null;
@@ -38,7 +38,7 @@ export function searchPicks(q, places) {
 
 // The steps the assistant shows, in the order it looks
 export const STEPS = [
-  { id: "events", label: "Checking PB&J events and listings" },
+  { id: "events", label: "Checking PBJ events and listings" },
   { id: "picks", label: "Checking recommendations and your picks" },
 ];
 
@@ -48,7 +48,7 @@ export function lookUp(q, places) {
   return { events, picks, found: events.length > 0 || picks.length > 0 };
 }
 
-// 3. Outside PB&J (only after the visitor says yes)
+// 3. Outside PBJ (only after the visitor says yes)
 const URL_ = import.meta.env.VITE_ASSISTANT_URL;
 export const assistantConnected = () => Boolean(URL_);
 export async function stepOutside(query) {

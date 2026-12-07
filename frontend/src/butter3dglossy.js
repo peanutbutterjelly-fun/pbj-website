@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
 
-// The PB&J butter B, made 3D from the reference photo (public/butter-b2.webp): the photo's outline becomes the
+// The PBJ butter B, made 3D from the reference photo (public/butter-b2.webp): the photo's outline becomes the
 // silhouette, the shape is inflated into a puffy slab the same size, height and depth as the other letters, and the
 // photo is laid over it as the surface. It only turns: Spin 360, or drag it round.
 

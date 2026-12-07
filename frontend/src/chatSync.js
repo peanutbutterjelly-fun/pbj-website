@@ -276,7 +276,7 @@ hooks.onCheckIn = async (c, a, on) => {
 };
 
 /* ---------- Reports ---------- */
-// A report on a real chat goes to the PB&J team's back office list (POST /api/reports). The person is told it was sent; a failure shows up as a second toast.
+// A report on a real chat goes to the PBJ team's back office list (POST /api/reports). The person is told it was sent; a failure shows up as a second toast.
 hooks.onReport = async (c, reason, note) => {
   try {
     const s = await currentSession();

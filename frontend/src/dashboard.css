@@ -1142,7 +1142,7 @@ select.box { appearance: none; -webkit-appearance: none; background-image: url("
   width: 0; height: auto; border: 0; border-left: 1px dashed rgba(248, 248, 240, 0.55); border-radius: 0; background: none; transform: none; clip-path: none;
 }
 .empty::after {
-  content: "PB&J · ADMIT ONE"; position: absolute; top: 0; bottom: 0; right: 0; width: var(--stub); left: auto;
+  content: "PBJ · ADMIT ONE"; position: absolute; top: 0; bottom: 0; right: 0; width: var(--stub); left: auto;
   display: grid; place-items: center; writing-mode: vertical-rl; transform: rotate(180deg); letter-spacing: 0.18em; font-size: 0.85em; color: var(--bread);
   background: none; border: 0; border-radius: 0; clip-path: none; height: auto;
 }
