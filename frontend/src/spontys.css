@@ -1726,4 +1726,7 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .ep-ask .create-btn { box-shadow: 3px 3px 0 var(--brown); min-height: 44px; padding: 0.7em 1.4em; border-radius: 8px; margin: 0 3px 3px 0; flex: none; text-decoration: none; }
 .ep-ask .create-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brown); }
 .ep-note { display: block; margin-top: 0.4em; opacity: 0.6; font-size: 0.85em; }
+.fd-didgo { margin-bottom: 1.2em; }
+.fd-didgo a { text-decoration: underline; }
+
 

@@ -326,6 +326,7 @@ export function initScreens(k) {
     } else app.innerHTML = head + `
       <div class="fd-chips">${CHIPS.map(([n, c]) => `<button type="button" class="fd-chip ${chip === n ? "on" : ""}" data-chip="${n}" aria-pressed="${chip === n}"><i style="background:${c}"></i>${n}</button>`).join("")}</div>
       <div class="fd-cols"><div class="fd-main">
+      ${chip ? "" : ev.askCard()}
       ${chip ? "" : ch.updatesCard()}
       ${!chip && ups.some((e) => e.real) ? `<h2 class="fd-h cut fd-listed">Just listed</h2><div class="fd-listed-list">${ups.filter((e) => e.real).slice(0, 4).map(listedRow).join("")}</div>` : ""}
       <h2 class="fd-h cut fd-new">${chip ? esc(chip) + " for you" : "New for you"}</h2>
@@ -348,6 +349,7 @@ export function initScreens(k) {
       ${peopleStrip(suggest(6))}
       </aside></div>
       <p class="sp-sub fd-note">Sample people and events for now. The real ones arrive with PB&J's hosts.</p>`;
+    ev.bindOwn(app.querySelector(".fd-didgo") || document.createElement("div"), renderFeed);
     app.querySelector("[data-cities]")?.addEventListener("click", openCities);
     app.querySelector("[data-bell]")?.addEventListener("click", () => { location.hash = "#/messages"; });
     app.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; renderFeed(); }));
