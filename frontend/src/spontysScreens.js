@@ -380,7 +380,7 @@ export function initScreens(k) {
         <div class="fd-mhead"><div class="fd-av">${bread({ name: "PB" })}</div><p class="fd-line"><b>pbj</b> <span class="fd-pick">${esc(hl[0].pickTitle || "PBJ highlight")}</span> <span>${when(hl[0])}</span></p></div>
         <div class="fd-poster" style="--bg:${hl[0].paper === "cream" ? "var(--crust)" : PAPER[hl[0].paper] || "var(--bread)"}"><span class="fd-big" aria-hidden="true">${esc(hl[0].title.slice(0, 1))}</span>
           ${rxBtn(hl[0], "poster")}
-          <div class="fd-cap"><b>${esc(hl[0].title)}</b><em>${esc(hl[0].category)}</em><small>${esc(hl[0].area)} · ${esc(hl[0].price)}</small></div></div>
+          <div class="fd-cap"><b><a href="#/e/${esc(evId(hl[0]))}">${esc(hl[0].title)}</a></b><em>${esc(hl[0].category)}</em><small>${esc(hl[0].area)} · ${esc(hl[0].price)}</small></div></div>
         <div class="fd-macts">${cmtBtn(hl[0])}
           ${hl.length > 1 ? `<div class="fd-pill"><button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button></div>` : ""}</div>
         </section></div>` : ""}
@@ -405,10 +405,10 @@ export function initScreens(k) {
         top.style.transition = "transform .28s ease, opacity .28s"; top.style.transform = `translateX(${dir * 130}%) rotate(${dir * 8}deg)`; top.style.opacity = "0"; setTimeout(next, 260);
       };
       top.querySelectorAll("[data-gone]").forEach((g) => g.addEventListener("click", () => dismiss(1)));
-      let x0 = null;
-      top.addEventListener("pointerdown", (e) => { if (e.target.closest("button, a")) return; x0 = e.clientX; top.setPointerCapture(e.pointerId); });
+      let x0 = null, onPicture = false; // a tap on the picture opens the event, a drag still swipes the card away
+      top.addEventListener("pointerdown", (e) => { if (e.button || e.target.closest("button, a")) return; onPicture = !!e.target.closest(".fd-poster"); x0 = e.clientX; top.setPointerCapture(e.pointerId); });
       top.addEventListener("pointermove", (e) => { if (x0 == null) return; const dx = e.clientX - x0; top.style.transition = "none"; top.style.transform = `translateX(${dx}px) rotate(${dx / 30}deg)`; });
-      const end = (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 70) dismiss(dx > 0 ? 1 : -1); else { top.style.transition = still() ? "none" : "transform .3s cubic-bezier(.34,1.56,.64,1)"; top.style.transform = ""; } };
+      const end = (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (e.type === "pointerup" && onPicture && Math.abs(dx) < 8) location.hash = top.querySelector(".fd-cap a").getAttribute("href"); else if (Math.abs(dx) > 70) dismiss(dx > 0 ? 1 : -1); else { top.style.transition = still() ? "none" : "transform .3s cubic-bezier(.34,1.56,.64,1)"; top.style.transform = ""; } };
       top.addEventListener("pointerup", end); top.addEventListener("pointercancel", end);
     }
   }
