@@ -2762,6 +2762,37 @@ label .info-btn, .section-sub .info-btn { vertical-align: -0.2em; margin-left: 0
 .welcome-msg[data-tone="bad"] { color: var(--jam); }
 .welcome .check { margin: 0.4em 0 1em; align-items: flex-start; }
 .welcome .check span { text-transform: none; line-height: 1.4; }
+/* "Hosting with PBJ" look on the welcome form, matching the one in For You */
+.wk-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8em; }
+.wk-kind { position: relative; display: flex; align-items: center; gap: 0.8em; min-height: 4.8em; padding: 0.9em 1em; background: var(--card); border: 1px solid var(--line); border-radius: 16px; cursor: pointer; }
+.wk-kind input, .wk-when input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.wk-kind svg { flex: none; width: 1.7em; height: 1.7em; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.wk-kind b { min-width: 0; font-family: var(--display); font-weight: 700; font-size: 1.1em; line-height: 1.15; letter-spacing: -0.3px; text-transform: uppercase; overflow-wrap: anywhere; }
+.wk-kind:hover, .wk-when label:hover { background: color-mix(in srgb, var(--bread) 22%, var(--card)); }
+.wk-kind:has(input:checked), .wk-when label:has(input:checked) { background: var(--bread); color: var(--brown); border-color: transparent; }
+.wk-kind:has(input:focus-visible), .wk-when label:has(input:focus-visible), .wk-switch:focus-visible { outline: 2px solid var(--jam); outline-offset: 2px; }
+.wk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wk-about { margin: 0.7em 0 0; min-height: 1.3em; text-align: center; text-transform: uppercase; opacity: 0.65; }
+.wk-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(18em, 1fr)); column-gap: 1.2em; align-items: start; }
+.wk-phone { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6em; }
+.wk-phone select.box { width: auto; cursor: pointer; font: inherit; color: inherit; }
+.wk-link { position: relative; }
+.wk-link svg { position: absolute; left: 1.1em; top: 50%; translate: 0 -50%; width: 1.4em; height: 1.4em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; opacity: 0.7; pointer-events: none; }
+.wk-link .box { padding-left: 3.3em; }
+.wk-call { display: flex; align-items: center; justify-content: space-between; gap: 1.2em; margin: 0.4em 0 1em; text-transform: uppercase; }
+.wk-call b { font-weight: 400; min-width: 0; }
+.wk-switch { flex: none; width: 4.2em; height: 2.4em; border-radius: 999px; border: 1px solid var(--ink); background: var(--card); position: relative; cursor: pointer; padding: 0; }
+.wk-switch::after { content: ""; position: absolute; top: 50%; left: 0.3em; width: 1.6em; height: 1.6em; margin-top: -0.8em; border-radius: 50%; background: var(--ink); transition: transform .25s cubic-bezier(.34,1.56,.64,1); }
+.wk-switch[aria-checked="true"] { background: var(--bread); }
+.wk-switch[aria-checked="true"]::after { transform: translateX(1.7em); }
+.wk-when { display: flex; flex-wrap: wrap; gap: 0.7em; margin: 0 0 1em; padding: 0; border: 0; text-transform: uppercase; }
+.wk-when[hidden] { display: none; }
+.wk-when legend { float: left; width: 100%; padding: 0; margin-bottom: 0.1em; }
+.wk-when legend i { font-style: normal; font-size: 0.85em; opacity: 0.5; margin-left: 0.4em; }
+.wk-when label { display: flex; align-items: center; min-height: 44px; padding: 0 1.2em; border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.wk-small { margin: 0 0 1em; font-size: 0.85em; text-transform: uppercase; opacity: 0.65; line-height: 1.4; }
+@media (max-width: 700px) { .wk-kinds { grid-template-columns: 1fr 1fr; } .wk-kind { gap: 0.6em; padding: 0.9em 0.8em; } .wk-kind b { font-size: 1em; } .wk-fields { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .wk-switch::after { transition: none; } }
 .kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(13em, 1fr)); gap: 0.8em; }
 .kind { position: relative; cursor: pointer; display: block; }
 .kind input { position: absolute; opacity: 0; width: 1px; height: 1px; }

@@ -3,8 +3,8 @@
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { authReady, client, cameFromLink, sendLink, signOut, takeNext, fetchMe, saveMe, googleButtonHtml, wireGoogle } from "./auth.js";
 
-import { HOST_KINDS, currentKind } from "./hostKinds.js";
-import { canRing, NEED_NUMBER } from "./phone.js";
+import { HOST_KINDS, KIND_ICON, currentKind } from "./hostKinds.js";
+import { canRing, splitPhone, joinPhone, needsCode, DIAL_CODES, NEED_NUMBER, NEED_CODE } from "./phone.js";
 
 // Only show a photo from a normal web address (never javascript: or anything odd saved in the profile)
 const safeImg = (u) => (/^https:\/\/[^\s'"()<>]+$/.test(u || "") ? u : "");
@@ -180,7 +180,10 @@ export function profileForm(app, after, session, me) {
     document.title = "Welcome — PeanutButterJelly.fun";
     // Anything already on their profile (made in For You) isn't asked again
     const need = { photo: !me.avatar_url && !me.full_name, name: !me.full_name, kind: !me.host_kind, phone: !canRing(me.phone), link: !me.link, about: !me.about };
-    const kinds = HOST_KINDS.map(([k, d]) => `<label class="kind"><input type="radio" name="kind" value="${esc(k)}" /><span><b>${esc(k)}</b><small>${esc(d)}</small></span></label>`).join("");
+    // the same cards, phone box and call switch as "Hosting with PBJ" in For You
+    const kinds = HOST_KINDS.map(([k, d]) => `<label class="wk-kind"><input type="radio" name="kind" value="${esc(k)}" data-about="${esc(d)}" /><svg viewBox="0 0 24 24" aria-hidden="true">${KIND_ICON[k] || ""}</svg><b>${esc(k)}</b><span class="wk-sr">: ${esc(d)}</span></label>`).join("");
+    const phone = splitPhone(me.phone);
+    const LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.6 1.6M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.6-1.6"/></svg>';
     app.innerHTML = `<div class="welcome">
       <div class="create-head"><h1 class="cut">Welcome to PBJ</h1>
         <p>${me.full_name ? "Just the hosting details we don't have yet. The rest comes from your profile." : "A few quick things about you, then you can list your first event."}</p></div>
@@ -193,22 +196,36 @@ export function profileForm(app, after, session, me) {
         ${need.name ? `<div class="field" id="w-f-name"><label for="w-name">Your name <span class="req">*</span></label>
           <input id="w-name" class="box" type="text" autocomplete="name" maxlength="120" placeholder="e.g. Asha Kulkarni" />
           <p class="err">Please add your name.</p></div>` : ""}
-        ${need.kind ? `<div class="field" id="w-f-kind"><span class="lab">Who are you? <span class="req">*</span></span>
-          <div class="kinds">${kinds}</div>
+        ${need.kind ? `<div class="field" id="w-f-kind"><span class="lab">I'm hosting as <span class="req">*</span></span>
+          <div class="wk-kinds">${kinds}</div>
+          <p class="wk-about" aria-hidden="true"></p>
           <p class="err">Pick the one closest to you.</p></div>` : ""}
-        ${need.phone ? `<div class="field"><label for="w-phone">Phone / WhatsApp <span class="opt">Optional · private</span></label>
-          <input id="w-phone" class="box" type="tel" autocomplete="tel" maxlength="40" value="${esc(me.phone)}" /></div>` : ""}
-        ${need.link ? `<div class="field"><label for="w-link">Instagram or website <span class="opt">Optional · private</span></label>
-          <input id="w-link" class="box" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300" /></div>` : ""}
+        <div class="wk-fields">
+        ${need.phone ? `<div class="field"><label for="w-phone">Phone / WhatsApp <span class="opt" data-need>Optional</span></label>
+          <div class="wk-phone"><select id="w-code" class="box" aria-label="Country code">${DIAL_CODES.map(([c, n]) => `<option value="${c}" ${phone.code === c ? "selected" : ""}>${n} ${c}</option>`).join("")}<option value="" ${phone.code ? "" : "selected"}>Other</option></select>
+          <input id="w-phone" class="box" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="32" value="${esc(phone.number)}" /></div></div>` : ""}
+        ${need.link ? `<div class="field"><label for="w-link">Instagram or website <span class="opt">Optional</span></label>
+          <div class="wk-link">${LINK}<input id="w-link" class="box" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300" /></div></div>` : ""}
+        </div>
         ${need.about ? `<div class="field"><label for="w-about">Tell us about you <span class="opt">Optional · on your public profile</span></label>
           <textarea id="w-about" class="box" rows="3" maxlength="600" placeholder="What do you host, and where in Mumbai?"></textarea></div>` : ""}
-        <label class="check"><input type="checkbox" id="w-call" ${me.wants_call ? "checked" : ""} /><span>I'm keen to be a PBJ pilot host. Book me a quick call: we'll reach out within 2 working days. Your number is only used for this call and your events.</span></label>
+        <div class="wk-call"><b id="w-call-t">Book me a pilot host call</b><button type="button" id="w-call" class="wk-switch" role="switch" aria-checked="${Boolean(me.wants_call)}" aria-labelledby="w-call-t" aria-describedby="w-call-note"></button></div>
+        <fieldset class="wk-when" ${me.wants_call ? "" : "hidden"}><legend>Best time <i>optional</i></legend>${[["evening", "Weekday evening"], ["weekend", "Weekend"]].map(([v, l]) => `<label><input type="radio" name="when" value="${v}" ${me.call_when === v ? "checked" : ""} /><span>${l}</span></label>`).join("")}</fieldset>
+        <p class="wk-small" id="w-call-note">We'll reach out within 2 working days. Your number is private: only used for this call and your events.</p>
         <p class="welcome-msg" role="status" aria-live="polite"></p>
         <div class="nav"><button class="btn ghost" type="button" data-out>Sign out</button><button class="btn" type="submit">Take me to my dashboard</button></div>
       </form></div>`;
     after();
     const form = app.querySelector("form"), msg = form.querySelector(".welcome-msg"), go = form.querySelector("[type=submit]");
     const $ = (id) => form.querySelector("#" + id);
+    form.querySelectorAll("[name=kind]").forEach((r) => r.addEventListener("change", () => { form.querySelector(".wk-about").textContent = r.dataset.about; }));
+    const callOn = () => $("w-call").getAttribute("aria-checked") === "true";
+    const phoneNow = () => ($("w-phone") ? joinPhone($("w-code").value, $("w-phone").value) : me.phone);
+    const needs = () => { const on = callOn(); form.querySelector(".wk-when").hidden = !on; const n = form.querySelector("[data-need]"); if (n) n.textContent = on ? "Needed for the call" : "Optional"; };
+    $("w-call").addEventListener("click", () => { $("w-call").setAttribute("aria-checked", String(!callOn())); needs(); settled(); });
+    const settled = () => { if (msg.textContent === NEED_NUMBER || msg.textContent === NEED_CODE) msg.textContent = ""; }; // the warning goes once they act on it
+    $("w-phone")?.addEventListener("input", settled);
+    needs();
     // The photo: uploading locks the picker (so two uploads can't race), and photos that end up unused are deleted
     const original = me.avatar_url || null;
     let avatar = original, uploading = false;
@@ -251,14 +268,15 @@ export function profileForm(app, after, session, me) {
       if (!kind) { form.querySelector("[name=kind]").focus(); return; }
       if (uploading) { msg.textContent = "Wait a moment, your photo is still uploading."; return; }
       // a pilot call needs a number to ring
-      if ($("w-call").checked && !canRing($("w-phone") ? $("w-phone").value : me.phone)) { msg.textContent = NEED_NUMBER; msg.dataset.tone = "bad"; $("w-phone")?.focus(); return; }
+      if ($("w-phone") && needsCode($("w-code").value, $("w-phone").value)) { msg.textContent = NEED_CODE; msg.dataset.tone = "bad"; $("w-phone").focus(); return; }
+      if (callOn() && !canRing(phoneNow())) { msg.textContent = NEED_NUMBER; msg.dataset.tone = "bad"; $("w-phone")?.focus(); return; }
       go.disabled = true; msg.textContent = "Saving…"; msg.dataset.tone = "";
       const blank = (v) => v.trim() || null;
       const typed = (id, kept) => ($(id) ? blank($(id).value) : kept);
       try {
         const saved = await saveMe(session, {
-          full_name: name, host_kind: kind, avatar_url: avatar, phone: typed("w-phone", me.phone), link: typed("w-link", me.link),
-          about: typed("w-about", me.about), wants_call: $("w-call").checked, onboarded: true,
+          full_name: name, host_kind: kind, avatar_url: avatar, phone: $("w-phone") ? phoneNow() || null : me.phone, link: typed("w-link", me.link),
+          about: typed("w-about", me.about), wants_call: callOn(), call_when: callOn() ? form.querySelector("[name=when]:checked")?.value || null : null, onboarded: true,
         });
         if (original && original !== avatar) removeImages(session, [original]); // the replaced photo stops being reachable
         resolve(saved);
