@@ -160,7 +160,7 @@ def test_broadcasts_are_saved_and_chat_messages_can_be_removed(admin):
     bad = next(m for m in msgs if m["body"] == "Something nasty")
     assert c.delete(f"/api/admin/messages/{bad['id']}", headers=login()).status_code == 204
     assert "Something nasty" not in json.dumps(c.get(f"/api/chats/{chat_id}", headers=token(fan)).json())
-    sent = c.post("/api/admin/broadcasts", json={"title": "Welcome", "body": "PB&J is live in Mumbai"}, headers=login()).json()
+    sent = c.post("/api/admin/broadcasts", json={"title": "Welcome", "body": "PBJ is live in Mumbai"}, headers=login()).json()
     assert sent["audience"] == "everyone" and sent["id"] in [b["id"] for b in c.get("/api/admin/broadcasts", headers=login()).json()]
 
 

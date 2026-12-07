@@ -128,8 +128,8 @@ def run_jobs(db: Connection) -> dict:
 
 # ---------- push messages ----------
 
-PUSH_TITLES = {"event_alert": "New on PB&J", "reminder": "Coming up", "friend_activity": "Friends", "requested": "New request",
-               "joined": "New guest", "accepted": "You're in", "declined": "PB&J", "removed": "PB&J", "waitlisted": "Waiting list", "spot_open": "A spot opened", "comment": "New comment"}
+PUSH_TITLES = {"event_alert": "New on PBJ", "reminder": "Coming up", "friend_activity": "Friends", "requested": "New request",
+               "joined": "New guest", "accepted": "You're in", "declined": "PBJ", "removed": "PBJ", "waitlisted": "Waiting list", "spot_open": "A spot opened", "comment": "New comment"}
 
 
 def push_url(kind: str, event_id: str | None) -> str:
@@ -226,7 +226,7 @@ def send_pushes(db: Connection, send=None) -> int:
     for n, sub, tries in jobs:
         if sub["id"] in gone:
             continue
-        payload = json.dumps({"title": PUSH_TITLES.get(n["kind"], "PB&J"), "body": n["body"], "url": push_url(n["kind"], n["event_id"]),
+        payload = json.dumps({"title": PUSH_TITLES.get(n["kind"], "PBJ"), "body": n["body"], "url": push_url(n["kind"], n["event_id"]),
                               "tag": f"n{n['id']}"})  # same tag on a retry, so a browser that already got it shows it once
         try:
             send(sub, payload)

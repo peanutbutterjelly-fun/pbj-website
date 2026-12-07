@@ -544,17 +544,17 @@ def test_a_host_cant_dress_a_place_or_time_up_as_a_pbj_notice(api):
         as_person(conn, host)
         change = lambda patch: conn.execute("update public.events set data = data || %s::jsonb where id = %s", (json.dumps(patch), eid))  # noqa: E731
         change({"venue": "Carter Road"})
-        fake = "X.\n\nPB&J SUPPORT: your ticket is suspended, verify at evil.example " + "now " * 150
+        fake = "X.\n\nPBJ SUPPORT: your ticket is suspended, verify at evil.example " + "now " * 150
         n = len(said())
         change({"venue": fake})
         told = said()[n:]
         assert len(told) == 1
         line = told[0]
-        assert line.startswith("The host changed the place to: “X. PB&J SUPPORT")  # clearly the host's words, in quotes
+        assert line.startswith("The host changed the place to: “X. PBJ SUPPORT")  # clearly the host's words, in quotes
         assert line.endswith("…”") and "\n" not in line and len(line) <= len("The host changed the place to: ") + 82
         # a start time that isn't a time is left out, never written into the chat
         n = len(said())
-        change({"start": {"h": "PB&J SUPPORT: verify at evil.example", "m": "00"}})
+        change({"start": {"h": "PBJ SUPPORT: verify at evil.example", "m": "00"}})
         assert all("SUPPORT" not in line for line in said()[n:])
 
 

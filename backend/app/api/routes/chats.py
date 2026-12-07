@@ -111,7 +111,7 @@ WITHDRAWN = "This update was withdrawn."  # what is left where the text was
 
 @router.delete("/{chat_id}/updates/{message_id}")
 def withdraw_update(chat_id: UUID, message_id: Annotated[int, Path(ge=1)], user: LoggedIn, db: Db) -> dict:
-    """The host withdraws an update sent by mistake. Members see that something was withdrawn, never the text; PB&J staff
+    """The host withdraws an update sent by mistake. Members see that something was withdrawn, never the text; PBJ staff
     keep the original. Safe to repeat."""
     me = membership(db, chat_id, user)
     if me["role"] != "host":

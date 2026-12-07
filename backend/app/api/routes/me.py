@@ -44,7 +44,7 @@ class ProfileUpdate(BaseModel):
     instagram: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.]{1,40}$")
     youtube: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.@-]{1,60}$")
     x_handle: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_]{1,40}$")
-    # People pick these themselves. "exclusive" is given by the PB&J team only.
+    # People pick these themselves. "exclusive" is given by the PBJ team only.
     badge: Literal["vibes", "sponty", "newbie", "pro"] | None = None
     birthday: date | None = None
     # who can see the events this person went to ("I went"): everyone, only people they follow back... see activity.py

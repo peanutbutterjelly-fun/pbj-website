@@ -1,4 +1,4 @@
-"""What members and visitors send to, or read from, the back office: reporting something, and PB&J's live picks.
+"""What members and visitors send to, or read from, the back office: reporting something, and PBJ's live picks.
   - POST /api/reports   a signed-in member flags an event, a person, a chat or a message (staff see it in the back office)
   - GET  /api/featured  the "What you missed" highlights and "Lists for you" that staff chose (anyone can read them)
 """
