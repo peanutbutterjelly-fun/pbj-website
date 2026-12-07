@@ -202,3 +202,16 @@ def test_the_database_keeps_a_private_profile_private(api):
     assert read(stranger) == ([], 0, 1)  # private: no "I went" notes, no follower or following rows
     assert read(ravi)[:2] == ([], 1)  # a follower sees only their own row
     assert read(asha) == ([("secret note",)], 2, 1)  # the owner sees everything
+
+
+def test_signed_out_visitors_cannot_call_the_privacy_checks(api):
+    c, pg = api
+    asha = person(pg, "asha_fn")
+    for fn in ("is_public_profile", "can_see_attended"):
+        with psycopg.connect(pg, autocommit=True) as conn:
+            conn.execute("set role anon")
+            with pytest.raises(psycopg.errors.InsufficientPrivilege):
+                conn.execute(f"select public.{fn}(%s)", (asha,))
+        with psycopg.connect(pg, autocommit=True) as conn:  # signed in, they still work (the database rules need them)
+            as_person(conn, person(pg, f"reader_{fn}"))
+            assert conn.execute(f"select public.{fn}(%s)", (asha,)).fetchone()[0] in (True, False)

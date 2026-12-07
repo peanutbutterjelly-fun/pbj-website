@@ -18,3 +18,17 @@ revoke all on public.push_subscriptions from anon, authenticated;
 alter table public.notifications add column pushed_at timestamptz;
 update public.notifications set pushed_at = now();
 create index notifications_unpushed_idx on public.notifications (id) where pushed_at is null;
+
+-- push_retries   a pop-up that didn't get through because the push service was busy (or slow) is tried again later, for that
+--                one browser only, waiting longer each time, and given up after a few tries. Only the server reads or writes it.
+create table public.push_retries (
+  notification_id bigint not null references public.notifications (id) on delete cascade,
+  subscription_id bigint not null references public.push_subscriptions (id) on delete cascade,
+  attempts        int not null default 1,
+  next_at         timestamptz not null,
+  primary key (notification_id, subscription_id)
+);
+create index push_retries_due_idx on public.push_retries (next_at);
+create index push_retries_subscription_idx on public.push_retries (subscription_id);
+alter table public.push_retries enable row level security; -- no policy: nobody but the server (database owner) gets in
+revoke all on public.push_retries from anon, authenticated;
