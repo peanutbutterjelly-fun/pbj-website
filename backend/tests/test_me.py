@@ -33,7 +33,7 @@ class FakeDb:
                         "onboarded_at": None, "handle": None, "instagram": None, "youtube": None, "x_handle": None,
                         "badge": "vibes", "birthday": "2002-09-21", "attended_visibility": "followers", "email": "private@example.com",
                         "created_at": None, "updated_at": None, "call_when": None, "call_status": None,
-                        "notify_event_alerts": True, "notify_reminders": True, "notify_friends": True}
+                        "notify_event_alerts": True, "notify_reminders": True, "notify_friends": True, "public_profile": True}
         self.last = None
         self.updates = []
         self.fail_with = None  # an error the next update raises, like the database would
@@ -192,7 +192,7 @@ def test_public_profile_needs_no_login_and_hides_private_fields(client):
     r = c.get("/api/people/Asha_K")  # no login, capitals ignored
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == PUBLIC
+    assert set(body) == PUBLIC | {"private"}  # "private" says whether this is the short version (name and photo only)
     assert body["handle"] == "asha_k" and body["badge"] == "vibes" and body["about"] == "Hunting hidden gems"
     assert c.get("/api/people/nobody_here").status_code == 404
     assert c.get("/api/people/a").status_code == 422

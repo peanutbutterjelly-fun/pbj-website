@@ -112,10 +112,12 @@ function signInScreen(app, after, linkError) {
     // Same email link either way: a new address makes the account, a known one signs in. Only the words and the extra boxes change.
     const WORDS = { create: ["Your PBJ Account", "So only you can see and manage your events. No password: we email you a link.", "Create my account", "Already have an account?", "Sign in"],
                     back: ["Welcome back", "Type your email and we send you a sign-in link. No password.", "Email me a link", "New here?", "Create an account"] };
-    let mode = "create";
+    let mode = "create", headLetters = [];
     const words = () => {
       const [t, sub, btn, q, sw] = WORDS[mode], h = app.querySelector("h1");
-      h.textContent = t; delete h.dataset.cut; h.removeAttribute("aria-label"); after(); // the page's headline lettering is redone for the new words
+      // the headline lettering is redone for the new words, and the old letters are let go so switching back and forth doesn't pile them up
+      headLetters.forEach((l) => l.dispose());
+      h.textContent = t; delete h.dataset.cut; h.removeAttribute("aria-label"); headLetters = after(h.parentElement) || [];
       app.querySelector(".signin-sub").textContent = sub; form.querySelector("[data-go]").textContent = btn;
       form.querySelector("[data-q]").textContent = q; form.querySelector("[data-switch]").textContent = sw;
       form.querySelectorAll(".su-extra").forEach((f) => { f.hidden = mode === "back"; });
@@ -167,7 +169,7 @@ function signInScreen(app, after, linkError) {
     });
     // Signing in on another tab (or the link opening this one) lets them straight in
     const sb = await client();
-    const { data } = sb.auth.onAuthStateChange((_ev, s) => { if (s) { data.subscription.unsubscribe(); resolve(s); } });
+    const { data } = sb.auth.onAuthStateChange((_ev, s) => { if (s) { data.subscription.unsubscribe(); headLetters.forEach((l) => l.dispose()); headLetters = []; resolve(s); } });
   });
 }
 
