@@ -42,14 +42,11 @@
 /* Section header and add row */
 .sp-bar { display: flex; justify-content: space-between; align-items: center; gap: 1em; margin: 0 0 1.6em; flex-wrap: wrap; }
 .sp-bar .back { margin: 0; }
-.sp-add { display: grid; grid-template-columns: 1fr 15em auto; gap: 0.8em; margin-bottom: 1.6em; }
 
 /* Inputs and drop-downs: same height, room for the arrow */
 .sp-in, .sp-form input, .sp-form textarea { width: 100%; height: 3.2em; border: 1px solid var(--ink); border-radius: 16px; background: var(--card); padding: 0 1.2em; text-transform: uppercase; }
 .sp-form textarea { height: auto; min-height: 8em; padding: 1em 1.2em; resize: vertical; line-height: 1.4; }
 .sp-in:focus, .sp-form input:focus, .sp-form textarea:focus, .dd-btn:focus-visible { outline: 3px solid var(--bread); outline-offset: 1px; border-color: var(--strawberry); }
-.sp-add .btn { min-height: 0; height: 3.2em; padding: 0 2em; }
-.sp-add.bad input { border-color: var(--strawberry); animation: spNo .3s; }
 @keyframes spNo { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
 /* Event cards */
@@ -185,7 +182,6 @@
   .sp-name { flex-direction: column; align-items: center; }
   .sp-counts { gap: 1.8em; justify-content: center; }
   .sp-tiles { gap: 0.6em; }
-  .sp-add { grid-template-columns: 1fr; }
   .sp-post { grid-template-columns: 3.6em 1fr; gap: 1em 1.1em; }
   .sp-post .pic { width: 2.4em; height: 2.4em; font-size: 1.5em; }
   .sp-post .side { grid-column: 1 / -1; justify-content: space-between; }
@@ -193,9 +189,8 @@
   .sp-form label { grid-template-columns: 1fr; gap: 0.5em; }
   .sp-row { padding: 1.1em 1.2em; }
   .btn, .sp-tile { min-height: 48px; }
-  .sp-add .btn { height: 3.2em; }
 }
-@media (prefers-reduced-motion: reduce) { .sp-tile, .sp-ico, .sp-link, .sp-switch::after { transition: none; } .sp-tile:hover, .sp-ico:hover, .sp-link:hover { transform: none; } .sp-add.bad input { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sp-tile, .sp-ico, .sp-link, .sp-switch::after { transition: none; } .sp-tile:hover, .sp-ico:hover, .sp-link:hover { transform: none; } }
 .sp.narrow { max-width: 84em; }
 .sp.narrow .sp-form { max-width: none; margin: 0; }
 
@@ -412,10 +407,11 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .fd-h { margin: 2.8em 0 1.1em; }
 .fd-chips + .fd-invite, .fd-chips + .sp-posts { margin-top: 0.6em; }
 .fd-invite + .fd-h { margin-top: 2.8em; }
-.fd-feed { gap: 2.2em; }
+.fd-feed { gap: 2.7em; } /* room under each post's comment bubble, so it reads as belonging to its own post */
 .fd-post, .fd-post-in { grid-template-columns: 3.4em 1fr; gap: 1em; }
 .fd-body { gap: 0.8em; }
-.fd-acts { margin-top: -0.2em; padding-right: 0.3em; }
+.fd-acts { margin-top: -0.55em; padding-right: 0.3em; }
+.fd-feed.a { margin-bottom: 2.7em; } /* the second list of posts starts right after this one: keep the same space between them as inside each list */
 .fd-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3em 0.6em; }
 .fd-ev { box-shadow: 0 2px 0 rgba(70, 55, 33, 0.06); }
 .fd-row { margin-top: 2.8em; } .fd-row .fd-h { margin: 0 0 1.1em; }
@@ -544,7 +540,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
   .sp-ico { width: 3.7em; height: 3.7em; min-width: 3.7em; }
   .fd-chip { min-height: 3.7em; }
   .fd-city, .fd-tabs button { min-height: 3.7em; display: inline-flex; align-items: center; }
-  .dd-btn, .dd.pill .dd-btn, .sp-in, .sp-add .btn, .btn.small { min-height: 3.7em; height: 3.7em; }
+  .dd-btn, .dd.pill .dd-btn, .sp-in, .btn.small { min-height: 3.7em; height: 3.7em; }
   .sp-form input { height: 3.7em; }
   .fd-save { width: 3.7em; height: 3.7em; }
   .fd-poster .fd-save { width: 3.7em; height: 3.7em; }
@@ -1010,6 +1006,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 }
 /* Empty tickets sit a normal step below the section above, not floating in a tall empty area */
 .sp-posts:has(> .empty), .pe-list:has(> .empty) { display: block; min-height: 0; padding: 1.4em 0 2em; }
+.mp-list:has(> .empty) { padding: 1.4em 0 2em; } /* "No posts yet" gets the same space above it as the Saved tickets */
 /* Phone profile: even spacing between every block */
 @media (max-width: 767px) {
   .pe-head { gap: 1.3em; }
@@ -1711,10 +1708,9 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 .dp-clear { height: 3em; border: 1px solid var(--line); border-radius: 4px; background: var(--page); color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; }
 /* "Were you there?" strip on someone else's past event */
 .ep-acts:empty { display: none; }
-.ep-ask { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.8em 1em 0.8em 1.2em; margin: 1.2em 0; border-radius: 12px; background: #fffffa; border: 1px solid var(--line); box-shadow: none; }
+.ep-ask { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.8em 1em 0.8em 1.2em; margin: 1.2em 0; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: none; }
 .ep-ask b { font-weight: 400; }
-.ep-ask .create-btn { box-shadow: 3px 3px 0 var(--brown); min-height: 0; padding: 0.7em 1.4em; border-radius: 8px; margin: 0 3px 3px 0; flex: none; text-decoration: none; }
-.ep-ask .create-btn:hover { background: var(--bread); }
+.ep-ask .create-btn { box-shadow: 3px 3px 0 var(--brown); min-height: 44px; padding: 0.7em 1.4em; border-radius: 8px; margin: 0 3px 3px 0; flex: none; text-decoration: none; }
 .ep-ask .create-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brown); }
 .ep-note { display: block; margin-top: 0.4em; opacity: 0.6; font-size: 0.85em; }.fd-didgo { margin-bottom: 1.2em; }
 .fd-didgo a { text-decoration: underline; }

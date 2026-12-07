@@ -37,7 +37,13 @@ export function openCoverAdjust(src, spot, onDone) {
   frame.addEventListener("keydown", (e) => { const d = { ArrowLeft: [-12, 0], ArrowRight: [12, 0], ArrowUp: [0, -12], ArrowDown: [0, 12] }[e.key]; if (d) { e.preventDefault(); move(s, ...d); } });
   zoom.addEventListener("input", () => { s = cleanSpot({ ...s, z: zoom.value }); paint(); });
   const close = () => { document.removeEventListener("keydown", onKey); window.removeEventListener("hashchange", close); back.classList.remove("show"); setTimeout(() => back.remove(), 200); before?.focus?.(); };
-  const onKey = (e) => { if (e.key === "Escape") close(); };
+  const onKey = (e) => {
+    if (e.key === "Escape") return close();
+    if (e.key !== "Tab") return;
+    // keep keyboard focus inside the window: Tab from the last control goes back to the first, Shift+Tab from the first to the last
+    const f = [...back.querySelectorAll("[tabindex='0'], input, button")], i = f.indexOf(document.activeElement);
+    if (i < 0 || (e.shiftKey ? i === 0 : i === f.length - 1)) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+  };
   document.addEventListener("keydown", onKey); window.addEventListener("hashchange", close);
   back.addEventListener("click", (e) => {
     if (e.target === back || e.target.closest("[data-cancel]")) close();

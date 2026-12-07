@@ -118,8 +118,10 @@ export function initEvents(k) {
       ${who.length ? `<div class="ep-who">${who.map((p) => `<a href="#/u/${esc(p.handle.slice(1))}" title="${esc(p.name)}">${bread({ name: p.name })}</a>`).join("")}</div>` : ""}`;
     app.querySelectorAll("[data-went]").forEach((b) => b.addEventListener("click", () => openWent(id, () => renderEvent(id))));
     // A real, finished event: the turnout is the number the host ticked in at the door, not a guess
-    if (past && e.real && e.eventId) rsvpState(e.eventId).then((st) => {
-      const t = app.querySelector("#ep-turnout"); if (!t?.isConnected || !st) return;
+    // (the line is found before asking, so if the person moves to another event meanwhile, this count lands nowhere)
+    const turnout = app.querySelector("#ep-turnout");
+    if (past && e.real && e.eventId && turnout) rsvpState(e.eventId).then((st) => {
+      const t = turnout; if (!t.isConnected || !st) return;
       const said = st.said_went ? `${st.said_went} ${st.said_went === 1 ? "member says" : "members say"} they went` : "";
       if (st.checked_in) t.innerHTML = `${st.checked_in} ${st.checked_in === 1 ? "person" : "people"} came<small class="ep-note">Counted at the door${said ? ` · ${said}` : ""}</small>`;
       else if (said) t.innerHTML = `${said}<small class="ep-note">Not counted at the door</small>`;
@@ -242,13 +244,16 @@ export function initEvents(k) {
     const spots = new Map(); // the chosen part of a photo, for when it is the cover
     if (old?.spot && photos.length) spots.set(photos[0], old.spot);
     const srcOf = (p) => (typeof p === "string" ? safeImg(p) : p.preview);
+    // previews of new photos hold memory until released: free one when its photo is removed, and all of them when the form is left
+    const freePreview = (p) => { if (typeof p !== "string") URL.revokeObjectURL(p.preview); };
+    window.addEventListener("hashchange", () => photos.forEach(freePreview), { once: true });
     const paint = () => {
       grid.innerHTML = photos.map((p, i) => `<figure class="rf-ph"><img src="${esc(srcOf(p))}" alt="Photo ${i + 1}"${i === 0 && spots.has(p) ? ` style="${spotStyle(spots.get(p))}"` : ""} /><button type="button" class="rm" data-rm="${i}" aria-label="Remove photo ${i + 1}">×</button>${i === 0 ? `<figcaption>Cover</figcaption><button type="button" class="act" data-adj>Adjust</button>` : `<button type="button" class="act" data-cover="${i}">Make cover</button>`}</figure>`).join("");
       app.querySelector(".rf-add").hidden = photos.length >= MAX_PHOTOS;
     };
     grid.addEventListener("click", (ev) => {
       const rm = ev.target.closest("[data-rm]"), mk = ev.target.closest("[data-cover]");
-      if (rm) { photos.splice(+rm.dataset.rm, 1); paint(); }
+      if (rm) { photos.splice(+rm.dataset.rm, 1).forEach(freePreview); paint(); }
       else if (mk) { photos.unshift(...photos.splice(+mk.dataset.cover, 1)); paint(); grid.querySelector("[data-adj]")?.focus(); }
       else if (ev.target.closest("[data-adj]")) { const p = photos[0]; openCoverAdjust(srcOf(p), spots.get(p), (spot) => { spots.set(p, spot); paint(); grid.querySelector("[data-adj]")?.focus(); }); }
     });
