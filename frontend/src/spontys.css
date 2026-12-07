@@ -1677,6 +1677,9 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 /* For you: hosts' newest published events (src/realEvents.js) */
 .fd-listed-list { display: grid; gap: 0.8em; margin: 0 0 2em; }
 
+/* the lists heading keeps its distance from the tiles (the "soon" chips that used to sit between them are gone) */
+.sp-tiles ~ .sp-bar { margin-top: 2.6em; }
+
 /* Find people: the search bar is white with a thin border and a yellow border when typing, like the one in Ask FUN */
 .pp-bar { background: var(--card); border: 1.5px solid var(--line); padding: 0 1.6em; }
 .pp-bar input { color: var(--ink); }
