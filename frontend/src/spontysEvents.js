@@ -152,7 +152,7 @@ export function initEvents(k) {
         });
         slot.querySelector("[data-giveback]")?.addEventListener("click", async (b) => {
           b.currentTarget.disabled = true;
-          toast((await giveBackTicket(e.eventId)) ? "Spot given back" : "Didn't work. Try again.");
+          toast((await giveBackTicket(e.eventId)) ? "Done. Your spot is free again" : "We couldn't do that just now. Try again in a bit");
           paintRsvp(await rsvpState(e.eventId));
         });
       };
