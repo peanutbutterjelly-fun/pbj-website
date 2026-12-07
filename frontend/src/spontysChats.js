@@ -5,7 +5,8 @@ import { personBy } from "./people.js";
 import { markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden } from "./chatSync.js";
 import { savedUserId } from "./auth.js";
 import { PREFIX, read, write } from "./spontysStore.js";
-import { notifications, seenAt, waitingDoubts, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
+import { myPosts } from "./spontysPost.js";
+import { notifications, seenAt, canRun, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d"; };
 
@@ -89,17 +90,27 @@ export function initChats(k) {
     const name = (k.profile().name || "you").toLowerCase(), list = memberChats();
     app.innerHTML = `<header class="fd-top msg"><span></span><h1 class="cut">${esc(name)}</h1><button type="button" class="sp-ico" data-people aria-label="Find people">${ic("userplus", "1.3em")}</button></header>
       <div class="mg-cols"><div class="mg-side"><section class="ch-how"><b>Updates from your hosts</b><p>Buy a ticket and the event's chat opens here. Only the host posts updates. Joined a Sponty plan? You're added once the planner accepts you.</p></section>
-      <a class="mg-entry" href="#/edit/hosting"><b>Want to host?</b><span>Set up your host profile to run events and group chats</span>${waitingDoubts() ? `<i class="bl-dot">${waitingDoubts()}</i>` : ""}</a></div>
+      <a class="mg-entry" href="#/edit/hosting"><b>Want to host?</b><span>Set up your host profile to run events and group chats</span></a></div>
       <div class="mg-main">
       <h2 class="fd-h cut">Group chats</h2>
       ${list.length ? `<div class="ch-list">${list.map((c) => { const kept = [...c.messages].reverse().filter((x) => !x.retracted), m = kept.find((x) => x.role !== "system") || kept[0], n = unreadIn(c);
         return `<a class="ch-row ${n ? "unread" : ""}" href="#/chat/${esc(c.id)}">${tile(c)}<span class="ch-mid"><b>${esc(c.title)}</b><small class="ch-last">${m?.role === "update" ? `<span class="ch-tag">Update</span> ` : m?.role === "question" ? `<span class="ch-tag">Question</span> ` : ""}${esc(m ? (m.from === "me" ? "You: " : m.role === "member" ? who(c, m.from) + ": " : "") + m.text : "")}</small><small class="ch-kind">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${c.count ?? c.members.length} going${isClosed(c) ? " · Closed" : ""}${isMuted(c.id) ? " · Muted" : ""}</small></span><span class="ch-end"><small>${m ? ago(m.at) : ""}</small>${n ? `<i class="bl-dot ${isMuted(c.id) ? "muted" : ""}">${n}</i>` : ""}</span></a>`; }).join("")}</div>`
       : `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket for an event, or get accepted into a sponty plan, and its group chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`}</div></div>`;
     // Find people buttons here are handled by the shared tap handler in spontysScreens.js (one tap, one window)
-    // People already set up as hosts get the way into their dashboard instead
-    const entry = app.querySelector(".mg-entry"), asHost = () => { entry.href = "/dashboard.html"; entry.querySelector("b").textContent = "Run a chat"; entry.querySelector("span").textContent = "Open the host dashboard to send updates and answer doubts"; };
-    if (waitingDoubts()) asHost();
+    // People who really host or plan (a host role on the account, a hosting or sponty plan post, or a chat they run) get the way into
+    // their dashboard instead, with a count of members' doubts waiting for them (never their own questions)
+    const entry = app.querySelector(".mg-entry"), asHost = () => {
+      entry.href = "/dashboard.html"; entry.querySelector("b").textContent = "Run a chat"; entry.querySelector("span").textContent = "Open the host dashboard to send updates and answer doubts";
+      const n = chatList().reduce((t, c) => t + pendingDoubts(c).filter((d) => d.from !== "me").length, 0); if (n) entry.insertAdjacentHTML("beforeend", `<i class="bl-dot">${n}</i>`);
+    };
+    if (myPosts().some((p) => p.type === "host" || p.type === "plan") || chatList().some((c) => canRun(c, k.profile().handle))) asHost();
     else if (k.account.configured()) k.account.hosting().then((d) => { if (d?.host_kind && entry.isConnected) asHost(); }).catch(() => {});
+    // Hosting details live on the account: signed-out people are asked to sign in first instead of landing on a page without them
+    entry.addEventListener("click", (e) => {
+      if (entry.getAttribute("href") !== "#/edit/hosting" || k.account.isSignedIn()) return;
+      e.preventDefault();
+      k.account.ready().then(() => { if (k.account.isSignedIn()) location.hash = "#/edit/hosting"; else k.account.openSheet("Sign in to set up hosting."); });
+    });
   }
 
   /** One question card in the chat: tap an option to answer; counts show once you have answered or it has closed. */
