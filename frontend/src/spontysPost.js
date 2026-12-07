@@ -12,7 +12,21 @@ const KEY = PREFIX + "posts";
 const MAX_PHOTOS = 3;
 const PHOTO_MAX = 1280; // the longest side of a saved photo, in pixels
 export const myPosts = () => read(KEY, []);
-export const removePost = (id) => write(KEY, myPosts().filter((p) => p.id !== id));
+const PLACES = PREFIX + "places";
+// The profile list a post drops its event into: Favorites or Recommend for a rated "I went", otherwise Going ("" = none)
+const listFor = (type, rate) => (type === "went" ? (rate === "fav" ? "fav" : rate === "rec" ? "rec" : "going") : type === "going" ? "going" : "");
+/** Deletes a post, and takes its event back out of the list the post put it in. Entries the person added on their own stay.
+ *  Returns false (and changes nothing) when the browser couldn't save. */
+export const removePost = (id) => {
+  const post = myPosts().find((p) => p.id === id);
+  if (!write(KEY, myPosts().filter((p) => p.id !== id))) return false;
+  if (!post) return true;
+  const list = listFor(post.type, post.rate), all = read(PLACES, []);
+  // Newer posts remember the list entry they made; older ones are matched by the event's name and the list the post picked.
+  const mine = (x) => (post.placeId ? x.id === post.placeId : x.src === post.title && x.list === list);
+  if (list && all.some(mine)) write(PLACES, all.filter((x) => !mine(x)));
+  return true;
+};
 
 /** The four kinds of post: label, small picture, and the line that says what it is. */
 export const TYPES = {
@@ -189,15 +203,15 @@ export function openPost(opts) {
       const hit = v ? picks.filter((x) => (x.title + " " + x.area + " " + x.kind).toLowerCase().includes(v)) : picks;
       lab.textContent = v ? (hit.length ? "Matches" : "No match yet") : "Suggested";
       const own = v
-        ? `<button type="button" class="po-row own" data-own="${esc(q.value.trim())}"><span class="po-pic">✨</span><span class="po-rt"><b>Post about “${esc(q.value.trim().slice(0, 60))}”</b><small>Your own event, plan or hidden gem</small></span><span class="po-add" aria-hidden="true">${PLUS}</span></button>`
+        ? `<button type="button" class="po-row own" data-own="${esc(q.value.trim().slice(0, 80))}"><span class="po-pic">✨</span><span class="po-rt"><b>Post about “${esc(q.value.trim().slice(0, 60))}”</b><small>Your own event, plan or hidden gem</small></span><span class="po-add" aria-hidden="true">${PLUS}</span></button>`
         : `<button type="button" class="po-row own" data-own=""><span class="po-pic">✨</span><span class="po-rt"><b>Something else</b><small>Your own event, plan or hidden gem</small></span><span class="po-add" aria-hidden="true">${PLUS}</span></button>`;
       list.innerHTML = hit.map((x) => row(x, picks.indexOf(x))).join("") + own;
     };
     q.addEventListener("input", draw); draw();
     list.addEventListener("click", (e) => {
-      const b = e.target.closest(".po-row"); if (!b) return;
+      const b = e.target.closest(".po-row"); if (!b) return; // (a name typed into the search is kept to 80 characters, like the name box)
       if (b.dataset.i !== undefined) { const x = picks[+b.dataset.i]; Object.assign(st, { ref: x.title, title: x.title, area: AREAS.includes(x.area) ? x.area : "Other", type: x.past ? "went" : "going" }); }
-      else Object.assign(st, { ref: null, title: b.dataset.own, type: "went" });
+      else Object.assign(st, { ref: null, title: b.dataset.own.slice(0, 80), type: "went" });
       stepWrite();
     });
     q.focus({ preventScroll: true });
@@ -256,15 +270,19 @@ export function openPost(opts) {
       text.value = (text.value && !/\s$/.test(text.value) ? text.value + " " : text.value) + b.dataset.start; st.text = text.value.slice(0, 280); text.value = st.text;
       $("#po-count").textContent = st.text.length + "/280"; text.focus();
     });
-    const ph = $("#po-ph");
+    const ph = $("#po-ph"), save = $(".po-save"), saveLabel = save.textContent;
     const drawPhotos = () => { ph.innerHTML = photoRow(); bindPhotos(); };
+    // While a photo is still being made smaller, "Post it" waits, so the post is never saved without it
+    let busy = 0;
+    const setBusy = (d) => { busy += d; save.disabled = busy > 0; save.textContent = busy > 0 ? "Adding photo…" : saveLabel; };
     const bindPhotos = () => {
       ph.querySelectorAll("input").forEach((inp) => inp.addEventListener("change", async (e) => {
-        for (const f of [...e.target.files].slice(0, MAX_PHOTOS - st.photos.length)) {
+        setBusy(1);
+        try { for (const f of [...e.target.files].slice(0, MAX_PHOTOS - st.photos.length)) {
           const r = await prepPhoto(f);
           if (r) { st.big[st.photos.length] = r.big; st.photos.push(r.small); }
           else toast(/heic|heif/i.test(f.type + f.name) ? "That photo is a HEIC file, which this browser can't open. Export it as a JPEG and try again." : "One of those couldn't be opened as a picture");
-        }
+        } } finally { setBusy(-1); }
         drawPhotos();
       }));
       ph.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); st.photos.splice(+b.dataset.rm, 1); st.big.splice(+b.dataset.rm, 1); drawPhotos(); }));
@@ -275,7 +293,8 @@ export function openPost(opts) {
       }));
     };
     bindPhotos(); wireVar();
-    $(".po-save").addEventListener("click", async () => {
+    save.addEventListener("click", async () => {
+      if (busy) return;
       const title = (st.ref ? st.title : ($("#po-name")?.value ?? st.title)).trim();
       const story = text.value.trim(), link = st.link.trim();
       if (!title) { say("Give it a name first."); $("#po-name")?.focus(); return; }
@@ -289,11 +308,12 @@ export function openPost(opts) {
         rate: st.type === "went" ? st.rate : "", vibes: st.type === "went" ? st.vibes.slice() : [], buddy: st.type === "going" && st.buddy,
         when: host ? st.when : "", spots: host ? st.spots : 0, at: Date.now() };
       if (edit) { post.id = edit.id; post.at = edit.at; post.edited = Date.now(); }
+      // The same event also lands in the right list on the profile. The post remembers that entry, so deleting the post can take it out again.
+      const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: st.area, list, src: title } : null;
+      if (place) post.placeId = place.id;
       if (!write(KEY, edit ? myPosts().map((x) => (x.id === edit.id ? post : x)) : [post, ...myPosts()])) { say("Couldn't save. The browser storage is full, so try fewer photos."); return; }
-      // The same event also lands in the right list on the profile.
-      const list = st.type === "went" ? (st.rate === "fav" ? "fav" : st.rate === "rec" ? "rec" : "going") : st.type === "going" ? "going" : "";
       const gone = edit ? edit.title : title; // an edit may have changed the name, so clear the old list entry too
-      if (list || edit) writePlaces([...(list ? [{ id: newId(), title, area: st.area, list, src: title }] : []), ...places().filter((x) => x.src !== title && x.src !== gone)]);
+      if (list || edit) writePlaces([...(place ? [place] : []), ...places().filter((x) => x.src !== title && x.src !== gone)]);
       close(); toast(edit ? "Saved ✓" : "Posted ✓"); onSaved?.(post);
     });
   }

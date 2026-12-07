@@ -218,7 +218,8 @@ function renderProfile() {
     let timer = 0;
     b.addEventListener("click", () => {
       if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Delete?"; b.setAttribute("aria-label", "Tap again to delete this post"); timer = setTimeout(() => { b.classList.remove("armed"); b.textContent = "×"; b.setAttribute("aria-label", "Delete this post"); }, 4000); return; }
-      clearTimeout(timer); removePost(b.dataset.pdel); renderProfile(); toast("Post deleted");
+      clearTimeout(timer);
+      if (removePost(b.dataset.pdel)) { renderProfile(); toast("Post deleted"); } else toast("Couldn't delete the post. Try again.");
     });
   });
   else if (pview !== "saved") screens.ev.bindOwn(app, renderProfile);
@@ -504,6 +505,9 @@ route();
 loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/profile.*|)$/.test(location.hash)) route(); }).finally(startActivitySync); // follows, picks and "I went" sync once the real events are known
 // PB&J's picks from the back office arrive a moment later too: redraw the For you page (or an open list) once they are here
 loadFeatured().then((ok) => { if (ok && /^(#\/?(feed)?|#\/list\/.*|)$/.test(location.hash)) route(); });
+// Follows, picks and "I went" from the account arrive a moment later too (the first pull): redraw the screens that show them, keeping the
+// scroll place (not Ask FUN, a form or a chat, where someone may be typing)
+window.addEventListener("pbj-activity-pulled", () => { if (/^(#\/?(feed)?|#\/e\/.*|#\/u\/.*|#\/list\/.*|#\/profile.*|)$/.test(location.hash)) { const y = window.scrollY; route(); window.scrollTo({ top: y }); } });
 // Real tickets and group chats come from the server a moment later, then refresh while the page is open
 startChatSync();
 window.addEventListener("pbj-report-failed", (e) => toast(e.detail));

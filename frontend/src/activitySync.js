@@ -8,6 +8,8 @@ import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
 import { PEOPLE } from "./people.js";
 import { EVENTS } from "./eventsData.js";
 import { PREFIX, read, write } from "./spontysStore.js";
+import { fetchEventsByIds } from "./eventsStore.js";
+import { asLineupEvent } from "./realEvents.js";
 
 const PLACES = PREFIX + "places", FOLLOW = PREFIX + "follow", ATT = PREFIX + "attended";
 const OWNER = PREFIX + "activity-owner"; // whose picks and follows this browser holds
@@ -90,7 +92,22 @@ function dropUnowned() {
   } finally { applying = false; }
 }
 
-/** Adds what the account has (and this browser doesn't) to this browser's copy. */
+/** "I went" is mostly about past events, which aren't in the lineup (it only has events still to come). Fetch the ones the account
+ *  mentions and add them to the event list, so they can be matched, shown on the profile and opened. Returns how many were added. */
+const asked = new Set(); // events already looked up this visit (one that is gone for good is not asked about again)
+async function addPastEvents(srv) {
+  const real = realBy(), known = new Set([...real.values()].map((e) => e.eventId));
+  const missing = [...srv.attended.keys()].filter((id) => !known.has(id) && !asked.has(id)).slice(0, 200);
+  if (!missing.length) return 0;
+  missing.forEach((id) => asked.add(id));
+  const list = await fetchEventsByIds(missing).catch(() => []);
+  const have = new Set(EVENTS.map((e) => e.title));
+  const add = list.filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.title));
+  EVENTS.push(...add);
+  return add.length;
+}
+
+/** Adds what the account has (and this browser doesn't) to this browser's copy. Returns true if anything was added. */
 function pull(srv) {
   const real = realBy(), byId = new Map([...real.values()].map((e) => [e.eventId, e]));
   applying = true;
@@ -113,6 +130,7 @@ function pull(srv) {
     const fol = read(FOLLOW, []), set = new Set(fol.map((h) => String(h).toLowerCase()));
     const add = [...srv.follows].filter((h) => !set.has("@" + h));
     if (add.length) write(FOLLOW, [...fol, ...add.map((h) => "@" + h)]);
+    return changed || attChanged || add.length > 0;
   } finally { applying = false; }
 }
 
@@ -126,6 +144,7 @@ export async function syncActivity({ pullFirst = false } = {}) {
     const s = await currentSession().catch(() => null);
     if (!s) { pulledFor = null; return false; }
     const srv = await theirs(s); if (!srv) return false;
+    const addedEvents = await addPastEvents(srv);
     // picks and follows left here by a different account are dropped first, so they are never copied onto this one
     if (savedUserId() !== s.user.id) { again = true; return false; } // the account changed while we were reading: start over
     const owner = read(OWNER, "");
@@ -133,7 +152,8 @@ export async function syncActivity({ pullFirst = false } = {}) {
     if (owner && owner !== s.user.id) [PLACES, FOLLOW, ATT, SYNCED].forEach((k) => { try { localStorage.removeItem(k); } catch { /* storage blocked: nothing was kept */ } });
     if (owner !== s.user.id) write(OWNER, s.user.id);
     // the first sync for an account always brings its copy in first, so this browser never wipes what the account already has
-    if (pullFirst || pulledFor !== s.user.id || !read(SYNCED, null)) { pull(srv); pulledFor = s.user.id; }
+    // what was brought in shows straight away: the open screen is redrawn (spontys.js), no need to move to another screen
+    if (pullFirst || pulledFor !== s.user.id || !read(SYNCED, null)) { const got = pull(srv); pulledFor = s.user.id; if (got || addedEvents) window.dispatchEvent(new Event("pbj-activity-pulled")); }
     if (savedUserId() !== s.user.id) { again = true; return false; }
     await push(s, wanted(), srv);
     return true;
