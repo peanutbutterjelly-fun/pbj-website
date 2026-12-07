@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.auth import LoggedIn, OptionalUser
 from app.config import get_settings
 from app.db import get_db
+from app.notifier import friend_went
 
 router = APIRouter(tags=["activity"])
 Db = Annotated[Connection, Depends(get_db)]
@@ -48,7 +49,7 @@ def _event(db: Connection, event_id: str, user_id: UUID) -> dict:
 
 
 def _person(db: Connection, handle: str) -> dict:
-    row = db.execute(f"select id, {PERSON}, attended_visibility from public.profiles where lower(handle) = %s", (handle.lower(),)).fetchone()
+    row = db.execute(f"select id, {PERSON}, attended_visibility, public_profile from public.profiles where lower(handle) = %s", (handle.lower(),)).fetchone()
     if row is None:
         raise HTTPException(404, "Person not found")
     return row
@@ -88,6 +89,8 @@ def unfollow(handle: Handle, user: LoggedIn, db: Db) -> Response:
 def follow_counts(handle: Handle, user: OptionalUser, db: Db) -> dict:
     """Follower and following counts are public; whether *you* follow them needs a login."""
     them = _person(db, handle)
+    if not them["public_profile"] and not (user and user.id == them["id"]):
+        return {"private": True, "followers": None, "following": None, "you_follow": False}  # a private profile shows no counts
     row = db.execute(
         """select (select count(*) from public.follows where followee_id = %(id)s) as followers,
                   (select count(*) from public.follows where follower_id = %(id)s) as following,
@@ -95,6 +98,43 @@ def follow_counts(handle: Handle, user: OptionalUser, db: Db) -> dict:
         {"id": them["id"], "me": user.id if user else None},
     ).fetchone()
     return {**row, "you_follow": bool(user) and row["you_follow"]}
+
+
+SHOWN_PEOPLE = 200
+
+
+def _follow_list(handle: str, user, db: Connection, who: str) -> dict:
+    """The people who follow someone ('followers') or whom they follow ('following'). Same privacy as the counts: a private profile shows nothing."""
+    them = _person(db, handle)
+    if not them["public_profile"] and not (user and user.id == them["id"]):
+        return {"private": True, "people": []}
+    mine, theirs = ("follower_id", "followee_id") if who == "followers" else ("followee_id", "follower_id")
+    # Members who turned "Public profile" off are left out of other people's lists, or the lists of public people they
+    # follow (and who follow them) would add up to their own hidden lists. They still see themselves, and the list's owner
+    # sees everyone on their own list (the database shows people their own follow rows anyway).
+    viewer = user.id if user else None
+    rows = db.execute(
+        f"""select {", ".join("p." + c.strip() for c in PERSON.split(","))}, p.public_profile
+            from public.follows f join public.profiles p on p.id = f.{mine}
+            where f.{theirs} = %(them)s and p.handle is not null
+              and (p.public_profile or p.id = %(viewer)s or f.{theirs} = %(viewer)s)
+            order by f.created_at desc limit {SHOWN_PEOPLE}""",
+        {"them": them["id"], "viewer": viewer},
+    ).fetchall()
+    for p in rows:  # someone with a private profile shows only their name, handle and photo, as on their profile page
+        if not p.pop("public_profile"):
+            p.pop("badge", None)
+    return {"private": False, "people": rows}
+
+
+@router.get("/people/{handle}/followers")
+def followers(handle: Handle, user: OptionalUser, db: Db) -> dict:
+    return _follow_list(handle, user, db, "followers")
+
+
+@router.get("/people/{handle}/following")
+def following(handle: Handle, user: OptionalUser, db: Db) -> dict:
+    return _follow_list(handle, user, db, "following")
 
 
 @router.get("/me/following")
@@ -220,14 +260,18 @@ class AttendanceIn(BaseModel):
 @router.put("/events/{event_id}/attendance")
 def i_went(event_id: EventId, body: AttendanceIn, user: LoggedIn, db: Db) -> dict:
     ev = _event(db, event_id, user.id)
+    if ev["status"] == "cancelled":
+        raise HTTPException(409, "This event was cancelled")
     if not ev["started"]:
         raise HTTPException(409, "You can say you went once the event has started")
-    return db.execute(
+    row = db.execute(
         """insert into public.attendances (user_id, event_id, mood, note) values (%s, %s, %s, %s)
            on conflict (user_id, event_id) do update set mood = excluded.mood, note = excluded.note
            returning event_id, mood, note, created_at""",
         (user.id, event_id, body.mood, body.note),
     ).fetchone()
+    friend_went(db, user.id, event_id)  # people who follow them hear about it (once), if their privacy choice allows
+    return row
 
 
 @router.delete("/events/{event_id}/attendance", status_code=204)
@@ -248,8 +292,8 @@ def their_attendances(handle: Handle, user: OptionalUser, db: Db) -> dict:
     me = user.id if user else None
     allowed = (
         me == them["id"]
-        or them["attended_visibility"] == "public"
-        or (them["attended_visibility"] == "followers" and me is not None and db.execute(
+        or (them["public_profile"] and them["attended_visibility"] == "public")
+        or (them["public_profile"] and them["attended_visibility"] == "followers" and me is not None and db.execute(
             "select 1 from public.follows where follower_id = %s and followee_id = %s", (me, them["id"])).fetchone() is not None)
     )
     if not allowed:

@@ -1,6 +1,7 @@
 // Spontys dashboard screens: For You feed, Search, Messages and the "+" menu (modelled on Corner's app, see INSPIRATION.md).
 // The events come from src/eventsData.js (the same sample lineup as the Events tab). Hosts, lists and "what you missed" are built from them.
 // Nothing is sent anywhere yet: saves, likes and follows are kept in this browser (localStorage).
+import { openComments } from "./comments.js";
 import { needVerified } from "./verify.js";
 import { openPost, myPosts, TYPES, shortDate } from "./spontysPost.js";
 import { EVENTS } from "./eventsData.js";
@@ -61,7 +62,7 @@ const RX = {
 };
 
 export function initScreens(k) {
-  const { app, esc, svg, toast, bread, places, writePlaces, newId, enhanceSelects } = k;
+  const { app, esc, svg, toast, bread, places, writePlaces, newId, enhanceSelects, account } = k;
   /** Each event's pick (love, like or curious), read from the saved lists. */
   const reactions = () => { const m = {}; places().forEach((x) => { const r = x.src && Object.keys(RX).find((id) => RX[id].list === x.list); if (r && !m[x.src]) m[x.src] = r; }); return m; };
   const ic = (n, s = "1.2em") => `<span class="ic" style="width:${s};height:${s}">${svg(ICONS[n] || "")}</span>`;
@@ -98,6 +99,11 @@ export function initScreens(k) {
   const planCard = (po) => { const acc = planState(po.id) === "accepted", left = Math.max(0, po.plan.spots - (acc ? 1 : 0));
     return `<div class="th-plan"><span class="th-plan-t"><b>${esc(po.plan.title)}</b><small>${esc(po.plan.when)} · ${esc(po.plan.area)}</small><small>Free · <span data-left="${esc(po.id)}">${left}</span> spot${left === 1 ? "" : "s"} left</small></span>
       ${planBtn(po)}</div>`; };
+  /** The comment bubble: opens the comments on a host's real event; for anything else it still says "coming soon". */
+  const cmtBtn = (ev) => (ev?.real ? `<a class="fd-cmt" href="#/e/${esc(ev.id)}" data-cm="${esc(ev.eventId)}" data-title="${esc(ev.title)}" aria-label="Comments">${ic("comment", "1.5em")}</a>` : `<button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button>`);
+  /** The comment bubble on a post: opens that post's comments (a shared sample post, or one of your own). */
+  const postBtn = (key, who) => `<button type="button" class="fd-cmt" data-cm="${esc(key)}" data-title="${esc(who)}" aria-label="Comments">${ic("comment", "1.5em")}</button>`;
+  const ownBtn = (id) => { const uid = account.session()?.user.id; return `<button type="button" class="fd-cmt" ${uid ? `data-cm="mine:${esc(uid)}:${esc(id)}"` : ""} data-cmown="${esc(id)}" data-title="Your post" aria-label="Comments">${ic("comment", "1.5em")}</button>`; };
   const person = (po) => personBy(po.by);
   /** One post in the thread: who, their badge, what they said, and the event or plan it points at. */
   const threadPost = (po) => {
@@ -106,7 +112,7 @@ export function initScreens(k) {
     return `<article class="fd-post th-post"><a class="fd-av th-av" href="#/u/${esc(pe.handle.slice(1))}" aria-label="${esc(pe.name)}'s profile">${bread({ name: pe.name })}</a><div class="fd-body">
       <header class="th-head"><span class="th-who"><a class="th-name" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a><small>${esc(pe.handle)} · ${esc(po.ago)}</small></span>${fBtn(pe.handle)}</header>${bdg(pe.badge)}
       <p class="fd-text">${esc(po.text)}</p>${ev ? evCard(ev) : ""}${past ? pastRow(past) : ""}${po.plan ? planCard(po) : ""}
-      <div class="fd-acts"><button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button></div></div></article>`;
+      <div class="fd-acts">${postBtn("post:" + po.id, pe.name + "'s post")}</div></div></article>`;
   };
   const thread = (list) => list.map(threadPost).join("");
   /** Your own posts (made with "+" > add an event or gem), laid out like everyone else's. Kept in this browser for now, so only you see them. */
@@ -126,7 +132,7 @@ export function initScreens(k) {
       ${po.photos?.length ? `<div class="mp-photos n${po.photos.length}">${po.photos.map((u) => (safeImg(u) ? `<img src="${esc(safeImg(u))}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />` : "")).join("")}</div>` : ""}
       ${tags.length ? `<div class="po-chips mp-tags">${tags.map((x) => `<span class="po-chip">${esc(x)}</span>`).join("")}</div>` : ""}
       ${card}${po.link ? `<a class="mp-link" href="${esc(po.link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}
-      <div class="fd-acts"><button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button></div></div></article>`;
+      <div class="fd-acts">${ownBtn(po.id)}</div></div></article>`;
   };
   const mineFeed = () => myPosts().map(ownPost).join("");
 
@@ -200,7 +206,14 @@ export function initScreens(k) {
         // asking to join (or opening a plan's chat) needs a verified identity; withdrawing a request never does
         if (st === "requested") go(); else needVerified("join").then((ok) => { if (ok) go(); });
         return; }
+      const cm = ev.target.closest(".fd-cmt"); if (cm) {
+        ev.preventDefault();
+        let key = cm.dataset.cm;
+        if (!key && cm.dataset.cmown) { const uid = account.session()?.user.id; if (!uid) { toast("Sign in to comment on your posts"); account.openSheet(); return; } key = `mine:${uid}:${cm.dataset.cmown}`; }
+        openComments(key, cm.dataset.title || "this event", account, cm.getAttribute("href"), k.cut); return;
+      } // the comments open in a window, right here
       const so = ev.target.closest("[data-soon]"); if (so) { toast(so.dataset.soon); return; }
+      if (ev.target.closest("[data-people]")) { openPeople(); return; }
       if (ev.target.closest("[data-invite]")) invite();
     });
   };
@@ -353,6 +366,7 @@ export function initScreens(k) {
     } else app.innerHTML = head + `
       <div class="fd-chips">${CHIPS.map(([n, c]) => `<button type="button" class="fd-chip ${chip === n ? "on" : ""}" data-chip="${n}" aria-pressed="${chip === n}"><i style="background:${c}"></i>${n}</button>`).join("")}</div>
       <div class="fd-cols"><div class="fd-main">
+      ${chip ? "" : ev.askCard()}
       ${chip ? "" : ch.updatesCard()}
       ${!chip && ups.some((e) => e.real) ? `<h2 class="fd-h cut fd-listed">Just listed</h2><div class="fd-listed-list">${ups.filter((e) => e.real).slice(0, 4).map(listedRow).join("")}</div>` : ""}
       <h2 class="fd-h cut fd-new">${chip ? esc(chip) + " for you" : "New for you"}</h2>
@@ -367,16 +381,17 @@ export function initScreens(k) {
         <div class="fd-poster" style="--bg:${hl[0].paper === "cream" ? "var(--crust)" : PAPER[hl[0].paper] || "var(--bread)"}"><span class="fd-big" aria-hidden="true">${esc(hl[0].title.slice(0, 1))}</span>
           ${rxBtn(hl[0], "poster")}
           <div class="fd-cap"><b>${esc(hl[0].title)}</b><em>${esc(hl[0].category)}</em><small>${esc(hl[0].area)} · ${esc(hl[0].price)}</small></div></div>
-        <div class="fd-macts"><button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button>
-          <div class="fd-pill">${hl.length > 1 ? `<button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button>` : ""}</div></div>
+        <div class="fd-macts">${cmtBtn(hl[0])}
+          ${hl.length > 1 ? `<div class="fd-pill"><button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button></div>` : ""}</div>
         </section></div>` : ""}
       ${listsBlock()}
-      <div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-soon="Search people from the messages tab">find people</button></div>
+      <div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>
       ${peopleStrip(suggest(6))}
       </aside></div>
       <p class="sp-sub fd-note">Sample people and events for now. The real ones arrive with PB&J's hosts.</p>`;
+    ev.bindOwn(app.querySelector(".fd-didgo") || document.createElement("div"), renderFeed);
     app.querySelector("[data-cities]")?.addEventListener("click", openCities);
-    app.querySelector("[data-bell]")?.addEventListener("click", () => { location.hash = "#/messages"; });
+    app.querySelector("[data-bell]")?.addEventListener("click", () => { location.hash = "#/notifications"; });
     app.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; renderFeed(); }));
     app.querySelectorAll("[data-chip]").forEach((b) => b.addEventListener("click", () => { chip = chip === b.dataset.chip ? null : b.dataset.chip; renderFeed(); }));
     const top = app.querySelector(".fd-missed.top");
@@ -391,7 +406,7 @@ export function initScreens(k) {
       };
       top.querySelectorAll("[data-gone]").forEach((g) => g.addEventListener("click", () => dismiss(1)));
       let x0 = null;
-      top.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; x0 = e.clientX; top.setPointerCapture(e.pointerId); });
+      top.addEventListener("pointerdown", (e) => { if (e.target.closest("button, a")) return; x0 = e.clientX; top.setPointerCapture(e.pointerId); });
       top.addEventListener("pointermove", (e) => { if (x0 == null) return; const dx = e.clientX - x0; top.style.transition = "none"; top.style.transform = `translateX(${dx}px) rotate(${dx / 30}deg)`; });
       const end = (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 70) dismiss(dx > 0 ? 1 : -1); else { top.style.transition = still() ? "none" : "transform .3s cubic-bezier(.34,1.56,.64,1)"; top.style.transform = ""; } };
       top.addEventListener("pointerup", end); top.addEventListener("pointercancel", end);
@@ -590,7 +605,7 @@ export function initScreens(k) {
         <div class="sp-idrow"><p class="sp-handle">${esc(pe.handle)}</p>${bdg(pe.badge)}</div>
         <div class="sp-counts pe-counts"><div role="button" tabindex="0" data-count="hosted"><b>${hosted.length}</b><span>hosted</span></div><div role="button" tabindex="0" data-count="attended"><b>${att.length}</b><span>attended</span></div><div role="button" tabindex="0" data-count="followers"><b data-fc="${esc(h)}">${pe.followers + (on ? 1 : 0)}</b><span>followers</span></div><div role="button" tabindex="0" data-count="following"><b>${pe.following}</b><span>following</span></div></div>
         <p class="sp-bio">${esc(pe.bio)}</p><p class="sp-meta">${esc(pe.area)}, Mumbai · joined ${esc(pe.joined)}</p>
-        <div class="pe-btns">${fBtn(h, "big")}<button type="button" class="btn small ghost" data-soon="Messages are coming soon">Message</button></div></div></section></div><div class="pe-right">
+        <div class="pe-btns">${fBtn(h, "big")}</div></div></section></div><div class="pe-right">
       <div class="pe-seg" role="tablist"><button type="button" role="tab" class="${view === "posts" ? "on" : ""}" data-pt="posts" aria-selected="${view === "posts"}">Posts <b>${posts.length}</b></button><button type="button" role="tab" class="${view === "hosted" ? "on" : ""}" data-pt="hosted" aria-selected="${view === "hosted"}">Hosted <b>${hosted.length}</b></button><button type="button" role="tab" class="${view === "attended" ? "on" : ""}" data-pt="attended" aria-selected="${view === "attended"}">Attended <b>${att.length}</b></button></div>
       <div class="pe-list">${view === "posts"
         ? (posts.length ? `<div class="pe-posts">${thread(posts)}</div>` : `<div class="empty"><h2>No posts yet</h2><p>${esc(pe.name)} hasn't posted anything yet.</p></div>`)
@@ -609,7 +624,7 @@ export function initScreens(k) {
 
   /* ---------- "+" menu ---------- */
   function openPlus(done) {
-    const rows = [["circlePlus", "add an event or gem", "post"], ["list", "create a list", "Lists are coming soon"], ["collab", "collaborative list", "Collaborative lists are coming soon"], ["tray", "import from Instagram & YouTube", "Imports are coming soon"], ["pin", "import from Google Maps", "Imports are coming soon"], ["doc", "import docs, notes & texts", "Imports are coming soon"]];
+    const rows = [["circlePlus", "add an event or gem", "post"]];
     const back = document.createElement("div"); back.className = "pl-back";
     back.innerHTML = `<div class="pl-sheet" role="menu">${rows.map(([i, t, a], n) => `<button type="button" role="menuitem" data-a="${esc(a)}" style="--n:${n}">${ic(i, "1.6em")}<span>${esc(t)}</span></button>`).join("")}</div>`;
     const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 220); done?.(); };
@@ -627,5 +642,5 @@ export function initScreens(k) {
   wire(app);
   const ch = initChats({ ...k, ic, KINDS, PAPER, openPeople });
   const ev = initEvents({ ...k, ic, when, PAPER, KINDS, bdg, fBtn, places, writePlaces, ch });
-  return { openFollowList, renderList, editPost: (po, done) => postSheet(po, done), renderFeed, renderSearch, renderPerson, renderMessages: ch.renderMessages, renderChat: ch.renderChat, openPlus, ic, ev, ch };
+  return { openFollowList, renderList, editPost: (po, done) => postSheet(po, done), renderFeed, renderSearch, renderPerson, renderMessages: ch.renderMessages, renderNotifications: ch.renderNotifications, renderChat: ch.renderChat, openPlus, ic, ev, ch };
 }
