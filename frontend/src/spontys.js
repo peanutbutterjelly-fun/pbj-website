@@ -194,7 +194,7 @@ function renderProfile() {
         <div class="sp-name"><h1 class="cut">${esc(p.name || "Your name")}</h1>
           <div class="sp-icons"><a class="sp-ico" href="#/edit" aria-label="Edit profile">${svg(I.pen)}</a><a class="sp-ico" href="#/settings" aria-label="Settings">${svg(I.dots)}</a></div></div>
         <div class="sp-idrow"><p class="sp-handle">@${esc(handle)}</p><span class="bd bd-${badgeOf(p.badge) || "vibes"}">${esc(BADGES[badgeOf(p.badge) || "vibes"].label)}</span>${isVerified() ? `<span class="sp-idok">ID verified ✓</span>` : ""}</div>
-        <div class="sp-counts"><div role="button" tabindex="0" data-count="events"><b>${list.length}</b><span>events</span></div><div role="button" tabindex="0" data-count="following"><b>${read(PREFIX + "follow", []).length || 1}</b><span>following</span></div><div role="button" tabindex="0" data-count="followers"><b>0</b><span>followers</span></div></div>
+        <div class="sp-counts"><div role="button" tabindex="0" data-count="events"><b>${screens.ev.counts().attended}</b><span>events</span></div><div role="button" tabindex="0" data-count="following"><b>${read(PREFIX + "follow", []).length || 1}</b><span>following</span></div><div role="button" tabindex="0" data-count="followers"><b>0</b><span>followers</span></div></div>
         ${p.bio ? `<p class="sp-bio">${esc(p.bio)}</p>` : ""}<p class="sp-meta">${esc(p.cities)}</p>
         ${complete ? "" : `<div class="sp-nudge"><a class="btn" href="#/edit">Complete your profile</a></div>`}
       </div>
@@ -228,7 +228,7 @@ function renderProfile() {
   app.querySelectorAll(".sp-counts [data-count]").forEach((c) => {
     const go = () => {
       const w = c.dataset.count;
-      if (w === "events") { pview = "saved"; tile = "all"; renderProfile(); app.querySelector(".pe-seg")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      if (w === "events") { pview = "attended"; renderProfile(); app.querySelector(".pe-seg")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       if (!account.isSignedIn()) { toast("Sign in to see this list"); account.openSheet(); return; }
       screens.openFollowList(w, handle, p.name);
     };
