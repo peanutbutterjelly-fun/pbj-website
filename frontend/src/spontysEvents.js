@@ -118,8 +118,10 @@ export function initEvents(k) {
       ${who.length ? `<div class="ep-who">${who.map((p) => `<a href="#/u/${esc(p.handle.slice(1))}" title="${esc(p.name)}">${bread({ name: p.name })}</a>`).join("")}</div>` : ""}`;
     app.querySelectorAll("[data-went]").forEach((b) => b.addEventListener("click", () => openWent(id, () => renderEvent(id))));
     // A real, finished event: the turnout is the number the host ticked in at the door, not a guess
-    if (past && e.real && e.eventId) rsvpState(e.eventId).then((st) => {
-      const t = app.querySelector("#ep-turnout"); if (!t?.isConnected || !st?.checked_in) return;
+    // (the line is found before asking, so if the person moves to another event meanwhile, this count lands nowhere)
+    const turnout = app.querySelector("#ep-turnout");
+    if (past && e.real && e.eventId && turnout) rsvpState(e.eventId).then((st) => {
+      const t = turnout; if (!t.isConnected || !st?.checked_in) return;
       t.innerHTML = `${st.checked_in} ${st.checked_in === 1 ? "person" : "people"} came<small class="ep-note">Counted at the door</small>`;
     });
     // A real event: the ticket is taken from the server (free RSVP), and the event's chat opens in Messages
