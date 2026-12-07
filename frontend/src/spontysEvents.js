@@ -132,7 +132,7 @@ export function initEvents(k) {
     // A real event: the ticket is taken from the server (free RSVP), and the event's chat opens in Messages
     const slot = app.querySelector("#ep-rsvp");
     if (slot && !past) {
-      const link = `<a class="ep-quiet" href="${esc(e.link)}">Full event page →</a>`;
+      const link = `<a class="fd-rx big ep-page" href="${esc(e.link)}" aria-label="Full event page" title="Full event page"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6M11 13 20 4M15 4h5v5"/></svg></a>`;
       const paintRsvp = (st) => {
         if (!slot.isConnected || !st || st.me?.is_host) return;
         const acts = slot.closest(".ep-acts");

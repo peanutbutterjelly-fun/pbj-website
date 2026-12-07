@@ -1722,13 +1722,13 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 /* "Were you there?" strip on someone else's past event */
 .ep-acts:empty { display: none; }
 
-/* Upcoming event: one booking card. Spots left on top, the main button full width with the heart beside it, the rest as a quiet link below */
-.ep-acts.ep-go { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 0.9em; gap: 0 0.9em; background: var(--card); border: 1px solid var(--line); border-radius: 26px; padding: 1.2em; }
+/* Upcoming event: small and left-aligned. Main button, then heart and event page as round icons; spots left sits underneath */
 .ep-go #ep-rsvp { display: contents; }
-.ep-go .ep-left { grid-column: 1 / -1; grid-row: 1; text-align: center; margin-bottom: 1em; text-transform: uppercase; }
-.ep-go .btn { grid-column: 1; grid-row: 2; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 3.6em; margin: 0; text-align: center; }
-.ep-go .fd-rx { grid-column: 2; grid-row: 2; }
-.ep-go .ep-quiet { grid-column: 1 / -1; grid-row: 3; justify-self: center; margin-top: 0.8em; padding: 0.6em 1em; background: none; border: 0; font: inherit; color: inherit; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.ep-go .btn { order: 1; margin: 0; }
+.ep-go .fd-rx { order: 2; }
+.ep-go .ep-page { order: 3; text-decoration: none; }
+.ep-go .ep-left { order: 4; flex-basis: 100%; margin-top: 0.2em; opacity: 0.65; text-transform: uppercase; }
+.ep-go .ep-quiet { order: 5; flex-basis: 100%; justify-self: start; text-align: left; padding: 0.4em 0; background: none; border: 0; font: inherit; color: inherit; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .ep-ask { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.8em 1em 0.8em 1.2em; margin: 1.2em 0; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: none; }
 .ep-ask b { font-weight: 400; }
 .ep-ask .create-btn { box-shadow: 3px 3px 0 var(--brown); min-height: 44px; padding: 0.7em 1.4em; border-radius: 8px; margin: 0 3px 3px 0; flex: none; text-decoration: none; }
