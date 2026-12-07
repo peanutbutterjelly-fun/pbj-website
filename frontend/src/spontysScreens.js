@@ -438,6 +438,13 @@ export function initScreens(k) {
   const NS = "http://www.w3.org/2000/svg", sv = (tag, at = {}, parent) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); parent?.append(n); return n; };
 
   let onResize = null, resume = null; // resume: the Ask FUN question you left to look at an event
+  // Going anywhere but the event and straight back to Ask FUN forgets it, so a #/search?q= link always shows its own question
+  const hashPath = (u) => { const h = (u.includes("#") ? u.slice(u.indexOf("#")) : "").split("?")[0]; try { return decodeURIComponent(h); } catch { return h; } };
+  addEventListener("hashchange", (e) => {
+    if (!resume) return;
+    const from = hashPath(e.oldURL), to = hashPath(e.newURL), ev = hashPath(resume.href);
+    if (to !== ev && !(from === ev && to === "#/search")) resume = null;
+  });
   function renderSearch(q0 = "") {
     document.title = "Ask FUN — PeanutButterJelly.fun";
     app.innerHTML = `<div class="fs" id="fs">
@@ -516,7 +523,7 @@ export function initScreens(k) {
     res.addEventListener("pointerover", (ev) => { const c = ev.target.closest(".fs-ev[data-n]"); if (c) hiPin(+c.dataset.n); });
     res.addEventListener("pointerleave", () => hiPin(0));
     // tapping a result opens the event; remember the question so Back brings the same answers
-    res.addEventListener("click", (ev) => { const a = ev.target.closest("a.ev-go"); if (a) resume = { q: asked, href: a.getAttribute("href") }; });
+    res.addEventListener("click", (ev) => { const a = ev.target.closest("a.ev-go"); if (a) resume = { q: a.closest(".as-answer")?.dataset.q || asked, href: a.getAttribute("href") }; }); // the question whose answer was tapped
     app.querySelector("#fs-x").addEventListener("click", () => renderSearch());
 
     // ----- the thread -----
@@ -559,7 +566,7 @@ export function initScreens(k) {
       const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
       const rows = [["🔎", `scanning ${plural(upcoming().length, "upcoming event")} on PBJ`, `${events.length} look like a match`], ["📍", areas.length ? `checking ${areas.slice(0, 3).join(", ")}` : "checking the neighbourhoods", `${plural(areas.length, "neighbourhood")} in play`], ["👀", `looking for ${ws.slice(0, 4).join(", ") || "anything fun"}`, `found ${plural(events.length, "event")}`], ["💛", "matching it with your saves", mine.length ? `${plural(mine.length, "pick")} of yours fit` : "nothing saved for this yet"]];
       if (!quiet && !(await stepsList(box, rows, id))) return;
-      const ans = document.createElement("div"); ans.className = "as-answer fs-card"; box.append(ans);
+      const ans = document.createElement("div"); ans.className = "as-answer fs-card"; ans.dataset.q = q; box.append(ans);
       if (events.length) {
         const main = events.length > 4 ? events.slice(0, 3) : events, rest = events.slice(main.length); shown = events.slice();
         ans.innerHTML = `<h2 class="fs-h">${esc(q)}</h2>${main.map((e, i) => evBig(e, i + 1)).join("")}
@@ -592,7 +599,7 @@ export function initScreens(k) {
     if (onResize) removeEventListener("resize", onResize);
     onResize = () => { if (!fs.isConnected) { removeEventListener("resize", onResize); onResize = null; } else if (fs.classList.contains("live")) paint(fitView(pins.map((p) => [p.x, p.y]))); };
     addEventListener("resize", onResize);
-    const back = resume; resume = null;
+    const back = resume && (!q0 || q0 === resume.q) ? resume : null; resume = null; // a question in the address always wins
     if (back) go(back.q, true).then(() => { const a = res.querySelector(`a.ev-go[href="${back.href}"]`); if (!a) return; const more = a.closest("details"); if (more) more.open = true; a.scrollIntoView({ block: "center" }); });
     else if (q0) go(q0);
   }
