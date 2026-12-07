@@ -218,13 +218,14 @@ export function profileForm(app, after, session, me) {
     after();
     const form = app.querySelector("form"), msg = form.querySelector(".welcome-msg"), go = form.querySelector("[type=submit]");
     const $ = (id) => form.querySelector("#" + id);
-    form.querySelectorAll("[name=kind]").forEach((r) => r.addEventListener("change", () => { form.querySelector(".wk-about").textContent = r.dataset.about; }));
+    form.querySelectorAll("[name=kind]").forEach((r) => r.addEventListener("change", () => { form.querySelector(".wk-about").textContent = r.dataset.about; $("w-f-kind")?.classList.remove("bad"); }));
     const callOn = () => $("w-call").getAttribute("aria-checked") === "true";
     const phoneNow = () => ($("w-phone") ? joinPhone($("w-code").value, $("w-phone").value) : me.phone);
     const needs = () => { const on = callOn(); form.querySelector(".wk-when").hidden = !on; const n = form.querySelector("[data-need]"); if (n) n.textContent = on ? "Needed for the call" : "Optional"; };
     $("w-call").addEventListener("click", () => { $("w-call").setAttribute("aria-checked", String(!callOn())); needs(); settled(); });
     const settled = () => { if (msg.textContent === NEED_NUMBER || msg.textContent === NEED_CODE) msg.textContent = ""; }; // the warning goes once they act on it
     $("w-phone")?.addEventListener("input", settled);
+    $("w-code")?.addEventListener("change", settled);
     needs();
     // The photo: uploading locks the picker (so two uploads can't race), and photos that end up unused are deleted
     const original = me.avatar_url || null;
