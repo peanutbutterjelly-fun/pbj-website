@@ -129,9 +129,12 @@ export async function fetchListedEvents() {
 }
 
 // Several events by their ids, past ones too (for "I went" on another device). Same public read as one event below.
+// Only real event ids go into the filter (the database allows nothing else); anything odd is dropped.
+const EVENT_ID = /^[a-z0-9-]{3,40}$/;
 export async function fetchEventsByIds(ids) {
-  if (!eventsOnline() || !ids.length) return [];
-  return rest(`select=id,status,data&id=in.(${ids.map((id) => `"${encodeURIComponent(id)}"`).join(",")})&limit=200`);
+  const good = [...new Set((ids || []).filter((id) => typeof id === "string" && EVENT_ID.test(id)))].slice(0, 200);
+  if (!eventsOnline() || !good.length) return [];
+  return rest(`select=id,status,data&id=in.(${good.map((id) => `"${id}"`).join(",")})&limit=200`);
 }
 
 // One event by its id: anyone sees it once it's listed. The host also sees their own draft (when `session` is given).

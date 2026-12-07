@@ -450,10 +450,10 @@ def test_a_changed_date_or_place_is_told_to_the_chat(api):
         assert said() == []  # other edits stay quiet
         change("""data = data || '{"venue": "Carter Road", "city": "Mumbai"}'""")
         change("""data = data || '{"venue": "Bandstand"}'""")
-        assert said()[-1] == "The place changed: Bandstand."
+        assert said()[-1] == "The host changed the place to: “Bandstand”"
         n = len(said())
         change("starts_on = starts_on + 1, ends_on = ends_on + 1")
-        assert len(said()) == n + 1 and said()[-1].startswith("The date or time changed: ")
+        assert len(said()) == n + 1 and said()[-1].startswith("The host changed the date or time: ")
         change("""data = data || '{"start": {"h": "21", "m": "30"}}'""")
         assert said()[-1].endswith("21:30.")
         # a hidden address is never written into the chat
@@ -468,7 +468,7 @@ def test_a_changed_date_or_place_is_told_to_the_chat(api):
         change("starts_on = starts_on + 1, ends_on = ends_on + 1")
         assert len(said()) == n
         change("status = 'published'")
-        assert len(said()) == n + 1 and said()[-1].startswith("The date or time changed: ")
+        assert len(said()) == n + 1 and said()[-1].startswith("The host changed the date or time: ")
         change("status = 'draft'")
         change("status = 'published'")
         assert len(said()) == n + 1  # listed again with nothing changed
@@ -503,14 +503,14 @@ def test_every_part_of_a_place_or_time_is_told_once(api):
             return said()[n:]
 
         moved = ["The place changed. Open the event to see the new one."]
-        assert save(venue="Bandstand", venueAddress="1 Sea Road", venueLat=19.1, venueLon=72.8) == ["The place is now set: Bandstand."]
+        assert save(venue="Bandstand", venueAddress="1 Sea Road", venueLat=19.1, venueLon=72.8) == ["The host set the place to: “Bandstand”"]
         assert save() == []
         assert save(showEnd=False, end={"h": "23", "m": "00"}) == []  # guests don't see this end time
         for changes, ending in (({"start": {"h": "21", "m": "30"}, "showEnd": True}, "23:00"), ({"end": {"h": "23", "m": "45"}}, "23:45")):
             told = save(**changes)
             assert len(told) == 1 and told[0].endswith(f" · 21:30 to {ending}.")
-        assert save(city="Thane") == ["The place changed: Bandstand, Thane."]
-        assert save(venueAddress="2 Sea Road") == ["The address changed: Bandstand, 2 Sea Road."]
+        assert save(city="Thane") == ["The host changed the place to: “Bandstand, Thane”"]
+        assert save(venueAddress="2 Sea Road") == ["The host changed the address to: “Bandstand, 2 Sea Road”"]
         assert len(save(venueLat=19.2)) == 1
         # hiding or showing the same place says nothing; moving a hidden one never names it
         assert save(hideLocation=True) == [] and save() == []
@@ -524,11 +524,58 @@ def test_every_part_of_a_place_or_time_is_told_once(api):
         assert save(hideLocation=False) == []
         assert save(venue="", venueAddress="", venueLat=None, venueLon=None) == ["The place is no longer set. The host will share the new one."]
         assert save(city="") == ["The place is no longer set. The host will share the new one."]
-        assert save(venue="Bandstand") == ["The place is now set: Bandstand."]
+        assert save(venue="Bandstand") == ["The host set the place to: “Bandstand”"]
         with pytest.raises(psycopg.errors.InsufficientPrivilege):  # it holds hidden addresses
             conn.execute("select * from public.event_told")
         # a listed event whose date wasn't known gets its first one
         conn.execute("reset role")
         conn.execute("update public.event_told set timing = timing || %s::jsonb where event_id = %s", (json.dumps({"from": None, "to": None}), eid))
         told = save()
-        assert len(told) == 1 and told[0].startswith("The date is now set: ")
+        assert len(told) == 1 and told[0].startswith("The host set the date: ")
+
+
+def test_a_host_cant_dress_a_place_or_time_up_as_a_pbj_notice(api):
+    c, pg = api
+    host, fan = person(pg, "host19"), person(pg, "fan19")
+    eid = event(pg, host)
+    chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(fan)).json()["chat_id"]
+    said = lambda: [m["body"] for m in c.get(f"/api/chats/{chat_id}", headers=token(fan)).json()["messages"]]  # noqa: E731
+    with psycopg.connect(pg, autocommit=True) as conn:
+        as_person(conn, host)
+        change = lambda patch: conn.execute("update public.events set data = data || %s::jsonb where id = %s", (json.dumps(patch), eid))  # noqa: E731
+        change({"venue": "Carter Road"})
+        fake = "X.\n\nPB&J SUPPORT: your ticket is suspended, verify at evil.example " + "now " * 150
+        n = len(said())
+        change({"venue": fake})
+        told = said()[n:]
+        assert len(told) == 1
+        line = told[0]
+        assert line.startswith("The host changed the place to: “X. PB&J SUPPORT")  # clearly the host's words, in quotes
+        assert line.endswith("…”") and "\n" not in line and len(line) <= len("The host changed the place to: ") + 82
+        # a start time that isn't a time is left out, never written into the chat
+        n = len(said())
+        change({"start": {"h": "PB&J SUPPORT: verify at evil.example", "m": "00"}})
+        assert all("SUPPORT" not in line for line in said()[n:])
+
+
+def test_a_staff_hidden_event_tells_its_chat_nothing(api):
+    c, pg = api
+    host, fan = person(pg, "host20"), person(pg, "fan20")
+    eid = event(pg, host)
+    chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(fan)).json()["chat_id"]
+    said = lambda: [m["body"] for m in c.get(f"/api/chats/{chat_id}", headers=token(fan)).json()["messages"]]  # noqa: E731
+    with psycopg.connect(pg, autocommit=True) as staff:
+        staff.execute("update public.events set hidden_at = now(), hidden_reason = 'spam' where id = %s", (eid,))
+    n = len(said())
+    with psycopg.connect(pg, autocommit=True) as conn:
+        as_person(conn, host)
+        conn.execute("""update public.events set data = data || '{"venue": "Bandstand"}', starts_on = starts_on + 1, ends_on = ends_on + 1
+                        where id = %s""", (eid,))
+        conn.execute("""update public.events set data = data || '{"hideLocation": true, "venue": "Secret flat"}' where id = %s""", (eid,))
+        conn.execute("""insert into public.event_private (event_id, data) values (%s, '{"venue": {"venue": "Secret flat"}}')
+                        on conflict (event_id) do update set data = excluded.data""", (eid,))
+        conn.execute("""update public.event_private set data = '{"venue": {"venue": "Other flat"}}' where event_id = %s""", (eid,))
+    assert said()[n:] == []
+    with psycopg.connect(pg, autocommit=True) as staff:  # shown again: the date change is told then
+        staff.execute("update public.events set hidden_at = null, hidden_reason = null where id = %s", (eid,))
+    assert any(line.startswith("The host changed the date or time: ") for line in said()[n:])

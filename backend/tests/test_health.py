@@ -9,3 +9,20 @@ def test_health():
     response = client.get("/api/health")
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
+
+
+def test_api_help_pages_are_off_unless_switched_on(monkeypatch):
+    from app import config
+    from app.main import create_app
+
+    def pages(on: str) -> list[int]:
+        monkeypatch.setenv("API_DOCS", on)
+        config.get_settings.cache_clear()
+        try:
+            local = TestClient(create_app())
+            return [local.get(path).status_code for path in ("/docs", "/redoc", "/openapi.json")]
+        finally:
+            config.get_settings.cache_clear()
+
+    assert pages("false") == [404, 404, 404]  # the live server never lists its routes
+    assert pages("true") == [200, 200, 200]  # a local .env can switch them on
