@@ -133,7 +133,7 @@ export function initChats(k) {
       const nearBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 240;
       let html = "", day = "", prev = null, shownNew = false;
       // Automatic notes stay brief: only the newest date change, and no welcome paragraph (the yellow box already says it)
-      const isDate = (m) => m.role === "system" && /^The date (or time changed|is now set):/.test(m.text);
+      const isDate = (m) => m.role === "system" && /^(The host (set the date|changed the date or time)|The date (or time changed|is now set)):/.test(m.text); // the server's wording, then the older one
       const lastDate = [...cur.messages].reverse().find(isDate);
       const shown = cur.messages.filter((m) => !(isDate(m) && m !== lastDate) && !(m.role === "system" && m.text.startsWith("This is the group chat for this event.")));
       if (!shown.length) html = `<p class="ch-empty">No updates yet. ${esc(cur.host.name)} will post here, and you'll see it the moment they do.</p>`;
