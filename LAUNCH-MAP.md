@@ -136,7 +136,7 @@ Today almost everything is kept in the browser. At launch these live in the data
 - **In the app**: realtime (Supabase Realtime) so a host's update appears the second it is sent.
 - **Email**: a mail service (for example Resend or SES).
 - **Text / WhatsApp** for guests: a provider (MSG91 or Gupshup). **India needs sender registration (DLT) for texts and approved templates for WhatsApp, which takes time. Start this early.**
-- **Push** to phones once the app is installable (web app / PWA).
+- **Pop-ups on phones**: dropped from the website by the owner (#128, closed). Later, only with a PBJ mobile app. The website keeps the bell and Notifications page.
 - A **preferences** screen already exists; it then controls real sending. A "stop" rule per chat.
 
 ### 5. Host and planner tools (the missing half of the chats)
