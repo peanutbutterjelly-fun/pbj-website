@@ -39,7 +39,7 @@ export function toLocalNotifications(n) {
     unread: Number(n?.unread) || 0, // everything unread, including older ones not loaded yet
     items: list.map((x) => ({
       id: x.id, kind: x.kind, title: x.body, body: x.event_title || "", read_at: x.read_at, created_at: x.created_at,
-      link: x.kind === "requested" || x.kind === "joined" ? "/dashboard.html" : x.event_id ? `#/e/db-${x.event_id}` : "#/messages",
+      link: x.kind === "requested" || x.kind === "joined" ? "/dashboard.html" : x.event_id ? `#/e/db-${x.event_id}` : "#/notifications",
     })),
   };
 }

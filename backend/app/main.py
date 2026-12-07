@@ -52,7 +52,9 @@ async def _notifier_loop() -> None:
 
 def create_app() -> FastAPI:
     settings = get_settings()
-    app = FastAPI(title=settings.app_name, lifespan=lifespan)
+    docs = settings.api_docs  # off on the live server: the help pages would list every route
+    app = FastAPI(title=settings.app_name, lifespan=lifespan, docs_url="/docs" if docs else None,
+                  redoc_url="/redoc" if docs else None, openapi_url="/openapi.json" if docs else None)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
