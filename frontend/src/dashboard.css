@@ -2773,8 +2773,7 @@ label .info-btn, .section-sub .info-btn { vertical-align: -0.2em; margin-left: 0
 .wk-kind:has(input:checked), .wk-when label:has(input:checked) { background: var(--bread); color: var(--brown); border-color: transparent; }
 .wk-kind:has(input:focus-visible), .wk-when label:has(input:focus-visible), .wk-switch:focus-visible { outline: 2px solid var(--jam); outline-offset: 2px; }
 .wk-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.wk-about { width: fit-content; max-width: 100%; margin: 0.8em auto 0; padding: 0.45em 1.1em; border-radius: 999px; background: var(--bread); color: var(--brown); font-weight: 700; text-align: center; text-transform: uppercase; } /* what the picked role means, highlighted */
-.wk-about:empty { visibility: hidden; }
+.wk-about { margin: 0.8em 0 0; min-height: 1.3em; color: var(--jam); font-weight: 700; text-align: center; text-transform: uppercase; } /* what the picked role means, in jam pink */
 .wk-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(18em, 1fr)); column-gap: 1.2em; align-items: start; }
 .wk-phone { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.6em; }
 .wk-phone select.box { width: auto; cursor: pointer; font: inherit; color: inherit; }
