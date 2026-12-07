@@ -881,8 +881,10 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .tk-in small { text-transform: uppercase; }
 .tk-card b { font-family: var(--mono); font-weight: 700; font-size: 1.4em; line-height: 1; letter-spacing: 0.08em; user-select: all; }
 .ch-col .tk-card.tk-card.tk-card b { font-size: 1.4em !important; } /* the chat page sets one text size for everything; the code stays readable */
-.ep-mine { margin-bottom: 1em; padding: 1.4em; display: grid; gap: 0.6em; }
-.ep-mine p { margin: 0; text-transform: uppercase; }
+/* What you said about a past event: the same slim card as "Were you there?", which it replaces */
+.sp-card.ep-mine { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0.2em 1em; margin: 1.2em 0; padding: 0.6em 0.6em 0.6em 1.2em; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: none; text-align: left; }
+.ep-mine .fd-link { grid-column: 2; grid-row: 1; min-height: 44px; padding: 0 0.8em; margin: 0; }
+.ep-mine p { grid-column: 1 / -1; margin: 0 0 0.6em; text-transform: uppercase; opacity: 0.65; }
 .ep-h { font-size: calc(var(--h) * 0.4); margin: 1.6em 0 0.6em; text-align: left; }
 .ep-text { margin: 0; line-height: 1.5; text-transform: uppercase; }
 .ep-best { margin: 0.8em 0 0; opacity: 0.8; text-transform: uppercase; }
