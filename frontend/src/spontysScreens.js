@@ -562,7 +562,7 @@ export function initScreens(k) {
         <div class="sp-idrow"><p class="sp-handle">${esc(pe.handle)}</p>${bdg(pe.badge)}</div>
         <div class="sp-counts pe-counts"><div><b>${hosted.length}</b><span>hosted</span></div><div><b>${att.length}</b><span>attended</span></div><div><b data-fc="${esc(h)}">${pe.followers + (on ? 1 : 0)}</b><span>followers</span></div><div><b>${pe.following}</b><span>following</span></div></div>
         <p class="sp-bio">${esc(pe.bio)}</p><p class="sp-meta">${esc(pe.area)}, Mumbai · joined ${esc(pe.joined)}</p>
-        <div class="pe-btns">${fBtn(h, "big")}<button type="button" class="btn small ghost" data-soon="Messages are coming soon">Message</button></div></div></section></div><div class="pe-right">
+        <div class="pe-btns">${fBtn(h, "big")}</div></div></section></div><div class="pe-right">
       <div class="pe-seg" role="tablist"><button type="button" role="tab" class="${view === "posts" ? "on" : ""}" data-pt="posts" aria-selected="${view === "posts"}">Posts <b>${posts.length}</b></button><button type="button" role="tab" class="${view === "hosted" ? "on" : ""}" data-pt="hosted" aria-selected="${view === "hosted"}">Hosted <b>${hosted.length}</b></button><button type="button" role="tab" class="${view === "attended" ? "on" : ""}" data-pt="attended" aria-selected="${view === "attended"}">Attended <b>${att.length}</b></button></div>
       <div class="pe-list">${view === "posts"
         ? (posts.length ? `<div class="pe-posts">${thread(posts)}</div>` : `<div class="empty"><h2>No posts yet</h2><p>${esc(pe.name)} hasn't posted anything yet.</p></div>`)
