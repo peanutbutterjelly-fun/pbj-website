@@ -837,6 +837,18 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .wd-mood span { font-size: 2em; line-height: 1; }
 .wd-note { display: grid; gap: 0.6em; text-transform: uppercase; }
 .wd-note textarea { min-height: 6em; border: 1px solid var(--ink); border-radius: 16px; background: var(--card); padding: 0.9em 1.1em; resize: vertical; text-transform: uppercase; }
+/* The "How was it?" box, at the site's normal small text size so it isn't oversized on computers or phones */
+.wd-card:has(.wd-moods) { width: min(28em, 100%); font-size: calc(var(--u) * 0.75); border-radius: 22px; padding: 1.6em; gap: 1.1em; }
+.wd-card:has(.wd-moods) :is(p, small, label, textarea, button) { font-size: 1em; line-height: 1.2; letter-spacing: normal; }
+.wd-card:has(.wd-moods) h2 { font-size: 2em; }
+.wd-card:has(.wd-moods) .sp-sub { margin-top: -0.5em; }
+.wd-card:has(.wd-moods) .wd-mood { border-radius: 14px; padding: 0.8em 0.3em; gap: 0.5em; }
+.wd-card:has(.wd-moods) .wd-mood span { font-size: 1.8em; }
+.wd-card:has(.wd-moods) textarea { min-height: 5em; border-radius: 12px; }
+.wd-card:has(.wd-moods) .wd-btns { flex-wrap: nowrap; }
+.wd-card:has(.wd-moods) .btn { min-height: 40px; padding: 0 1.4em; white-space: nowrap; }
+.wd-card:has(.wd-moods) textarea::placeholder { font-size: calc(var(--u) * 0.75); }
+@media (pointer: coarse) { .wd-card:has(.wd-moods) textarea { font-size: max(16px, 1em); } .wd-card:has(.wd-moods) .btn { min-height: 44px; } }
 .ep-hero { position: relative; margin-top: 1em; aspect-ratio: 16 / 7; border-radius: 28px; border: 1px solid var(--line); background-size: cover; background-position: center; display: grid; place-items: center; overflow: hidden; }
 .ep-emoji { font-size: 5em; line-height: 1; }
 .ep-st { position: absolute; top: 1em; left: 1em; background: var(--page); color: var(--ink); border-radius: 999px; padding: 0.4em 1em; text-transform: uppercase; }
