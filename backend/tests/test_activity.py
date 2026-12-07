@@ -101,7 +101,7 @@ def test_i_went_only_once_it_started(api):
     assert [a["event_id"] for a in c.get("/api/me/attendances", headers=token(asha)).json()] == [past]
     # the event page shows how many members said they went: a bare number, even for someone whose list is private
     assert c.get(f"/api/events/{past}/rsvp").json()["said_went"] == 1
-    c.patch("/api/me", json={"attended_visibility": "private"}, headers=token(asha))
+    assert c.patch("/api/me", json={"attended_visibility": "private"}, headers=token(asha)).status_code == 200
     state = c.get(f"/api/events/{past}/rsvp").json()
     assert state["said_went"] == 1 and "asha_w" not in str(state)
     assert c.get(f"/api/events/{upcoming}/rsvp").json()["said_went"] == 0
