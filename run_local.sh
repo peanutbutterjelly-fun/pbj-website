@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs ALL of PB&J on this computer. Nothing here talks to the live Supabase, Railway or Vercel.
+# Runs ALL of PBJ on this computer. Nothing here talks to the live Supabase, Railway or Vercel.
 #   database + sign-in + photo storage   local Supabase (in Docker)
 #   server (backend/)                    http://localhost:8000
 #   website (frontend/)                  http://localhost:5173

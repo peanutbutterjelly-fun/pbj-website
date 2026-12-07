@@ -1,4 +1,4 @@
-"""The back office: what PB&J staff use to run the platform (the screen lives at backoffice.peanutbutterjelly.fun).
+"""The back office: what PBJ staff use to run the platform (the screen lives at backoffice.peanutbutterjelly.fun).
 
 Every route here needs the back office login (admin_auth.py); anyone else gets 401 and never sees a thing.
   - overview: the numbers on the first screen
@@ -257,7 +257,7 @@ def change_report(report_id: UUID, body: ReportChange, db: Db) -> dict:
                           "where id = %s returning id, status, resolved_at", (body.status, body.status, report_id)).fetchone(), "Report")
 
 
-# ---- PB&J picks: highlights and lists ----
+# ---- PBJ picks: highlights and lists ----
 
 FEATURED_COLUMNS = "id, kind, title, subtitle, query, event_ids, position, live, created_at, updated_at"
 

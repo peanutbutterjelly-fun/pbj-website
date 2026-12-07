@@ -1,4 +1,4 @@
-"""Dummy data for the LOCAL copy of PB&J only (run with ./run_local.sh seed, while ./run_local.sh is running).
+"""Dummy data for the LOCAL copy of PBJ only (run with ./run_local.sh seed, while ./run_local.sh is running).
 
 Accounts are made in the local sign-in service, events go into the local database the way the dashboard saves them, and tickets,
 requests, chats, follows and picks go through the local server, so everything behaves as it would for real. Running it again
@@ -140,7 +140,7 @@ def main():
     call(f"{API}/api/events/{market}/attendance", "PUT", token=tokens["riya"], body={"mood": "loved", "note": "The pickle stall wins."})
 
     with psycopg.connect(DB, autocommit=True) as db:
-        db.execute("insert into public.featured (kind, title, event_ids, position) values ('highlight', 'PB&J pick (dummy)', %s, 0)", ([clay],))
+        db.execute("insert into public.featured (kind, title, event_ids, position) values ('highlight', 'PBJ pick (dummy)', %s, 0)", ([clay],))
         db.execute("insert into public.featured (kind, title, event_ids, position) values ('list', 'This week (dummy)', %s, 1)", ([cycle, sketch, crawl],))
 
     print("\nDummy data is in. Sign in with one of these (the email arrives at http://127.0.0.1:54324):")

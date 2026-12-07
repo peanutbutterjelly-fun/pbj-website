@@ -11,7 +11,7 @@ The events themselves are made, edited, published and cancelled by the host in t
     once while spots last. A full plan takes asks onto a waiting list, in the order people asked. "exclusive" and "open"
     give the ticket at once (and say "full" when there are no spots).
   - data.tickets: the free tickets ("paid" not set, enabled, status Live) and their quantities are the spots.
-    PB&J doesn't sell paid tickets yet, so an event with only paid tickets takes no RSVPs here.
+    PBJ doesn't sell paid tickets yet, so an event with only paid tickets takes no RSVPs here.
 Getting a ticket (or being accepted) joins the event's group chat, which opens with its host when the first guest gets in.
 People are told what happens to their ask (and planners about new asks) through public.notifications (see mine.py).
 At the door the host ticks guests in by name or by the 8-character code on their ticket.
