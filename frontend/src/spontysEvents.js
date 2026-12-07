@@ -80,7 +80,7 @@ export function initEvents(k) {
     back.querySelector("form").addEventListener("submit", (ev) => {
       ev.preventDefault(); const f = new FormData(ev.target);
       if (!save(ATT, [{ ref: id, mood: f.get("mood"), note: String(f.get("note") || "").trim(), at: Date.now() }, ...attended().filter((a) => a.ref !== id)])) return toast("Couldn't save. Try again.");
-      toast(cur ? "Saved" : "Added to your attended events"); close(); after?.();
+      toast(cur ? "Saved" : "Added to attended"); close(); after?.();
     });
     requestAnimationFrame(() => { back.classList.add("show"); back.querySelector("textarea").focus({ preventScroll: true }); });
   }
@@ -147,12 +147,12 @@ export function initEvents(k) {
         slot.querySelector("[data-take]")?.addEventListener("click", async (b) => {
           b.currentTarget.disabled = true;
           const r = await takeTicket(e.eventId);
-          toast(r.ok ? (r.status === "requested" ? "Request sent. The planner decides, and we'll tell you" : r.status === "waitlist" ? "You're on the waiting list. We'll tell you if a spot opens" : "You're in. The group chat is in Messages") : r.message);
+          toast(r.ok ? (r.status === "requested" ? "Request sent!" : r.status === "waitlist" ? "You're on the list" : "You're in!") : r.message);
           paintRsvp(await rsvpState(e.eventId));
         });
         slot.querySelector("[data-giveback]")?.addEventListener("click", async (b) => {
           b.currentTarget.disabled = true;
-          toast((await giveBackTicket(e.eventId)) ? "Done. Your spot is free again" : "We couldn't do that just now. Try again in a bit");
+          toast((await giveBackTicket(e.eventId)) ? "Spot given back" : "Didn't work. Try again.");
           paintRsvp(await rsvpState(e.eventId));
         });
       };
@@ -264,7 +264,7 @@ export function initEvents(k) {
       const files = [...ev.target.files].slice(0, MAX_PHOTOS - photos.length); ev.target.value = "";
       const signedIn = await currentSession().catch(() => null);
       for (const f of files) {
-        if (!signedIn) { const d = await shrink(f); if (d) photos.push(d); else toast("One of those couldn't be opened as a picture"); continue; }
+        if (!signedIn) { const d = await shrink(f); if (d) photos.push(d); else toast("Couldn't open that photo"); continue; }
         try { const blob = await shrinkImage(f, PHOTO_SIDE, PHOTO_SIDE); photos.push({ blob, preview: URL.createObjectURL(blob) }); } // uploaded on Publish
         catch (e) { toast(imageMessage(e)); }
       }

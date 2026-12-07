@@ -281,7 +281,7 @@ export function openPost(opts) {
         try { for (const f of [...e.target.files].slice(0, MAX_PHOTOS - st.photos.length)) {
           const r = await prepPhoto(f);
           if (r) { st.big[st.photos.length] = r.big; st.photos.push(r.small); }
-          else toast(/heic|heif/i.test(f.type + f.name) ? "That photo is a HEIC file, which this browser can't open. Export it as a JPEG and try again." : "One of those couldn't be opened as a picture");
+          else toast(/heic|heif/i.test(f.type + f.name) ? "HEIC won't open here. Use a JPEG." : "Couldn't open that photo");
         } } finally { setBusy(-1); }
         drawPhotos();
       }));

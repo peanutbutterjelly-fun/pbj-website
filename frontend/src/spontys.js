@@ -21,7 +21,7 @@ import { PREFIX, read, write as store, clearAll, esc, safeImg } from "./spontysS
 const app = document.getElementById("app");
 const PROFILE = PREFIX + "profile", PLACES = PREFIX + "places", PREFS = PREFIX + "prefs";
 /** Saves to this browser and says so when it couldn't. Returns true when it worked. */
-const write = (k, v) => store(k, v) || (toast("Couldn't save. Try a smaller photo."), false);
+const write = (k, v) => store(k, v) || (toast("Try a smaller photo"), false);
 // Did this visit start on this page? (Back buttons go back only when there is somewhere inside the app to go back to.)
 if (!history.state?.pbjFirst) history.replaceState({ ...(history.state || {}), pbjFirst: true }, "");
 const firstPage = () => Boolean(history.state?.pbjFirst);
@@ -284,13 +284,13 @@ function renderEdit() {
       photo = out;
       const pre = app.querySelector("#sp-pre"); pre.outerHTML = bread({ ...p, photo }, "sp-pre");
     };
-    img.onerror = () => { URL.revokeObjectURL(url); toast("That file couldn't be opened as a picture"); };
+    img.onerror = () => { URL.revokeObjectURL(url); toast("Couldn't open that photo"); };
     img.src = url;
   });
   const host = hostingFields(app.querySelector("#sp-host"), app.querySelector("#hs-go"));
   // Leaving for the dashboard with unsaved changes: say so once, and go on the second tap
   let warned = false;
-  app.querySelector("#hs-go a").addEventListener("click", (e) => { if (!editTouched || warned) return; e.preventDefault(); warned = true; toast("Press Save first, or tap again to leave without saving"); });
+  app.querySelector("#hs-go a").addEventListener("click", (e) => { if (!editTouched || warned) return; e.preventDefault(); warned = true; toast("Not saved. Tap again to leave."); });
   app.querySelector("#sp-edit").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target)), err = app.querySelector("#sp-err"), btn = e.target.querySelector("[type=submit]");
@@ -306,7 +306,7 @@ function renderEdit() {
     if (r.ok && hosting) r = await account.saveHosting(hosting);
     btn.disabled = false;
     if (!r.ok) { err.textContent = r.message; err.hidden = false; err.scrollIntoView({ block: "center" }); return; }
-    toast(asking ? "Saved. We'll reach out within 2 working days." : "Saved"); location.hash = "#/profile";
+    toast(asking ? "Saved. We'll be in touch." : "Saved"); location.hash = "#/profile";
   });
 }
 
