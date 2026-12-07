@@ -837,18 +837,26 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .wd-mood span { font-size: 2em; line-height: 1; }
 .wd-note { display: grid; gap: 0.6em; text-transform: uppercase; }
 .wd-note textarea { min-height: 6em; border: 1px solid var(--ink); border-radius: 16px; background: var(--card); padding: 0.9em 1.1em; resize: vertical; text-transform: uppercase; }
-/* The "How was it?" box, at the site's normal small text size so it isn't oversized on computers or phones */
-.wd-card:has(.wd-moods) { width: min(28em, 100%); font-size: calc(var(--u) * 0.75); border-radius: 22px; padding: 1.6em; gap: 1.1em; }
-.wd-card:has(.wd-moods) :is(p, small, label, textarea, button) { font-size: 1em; line-height: 1.2; letter-spacing: normal; }
-.wd-card:has(.wd-moods) h2 { font-size: 2em; }
-.wd-card:has(.wd-moods) .sp-sub { margin-top: -0.5em; }
-.wd-card:has(.wd-moods) .wd-mood { border-radius: 14px; padding: 0.8em 0.3em; gap: 0.5em; }
-.wd-card:has(.wd-moods) .wd-mood span { font-size: 1.8em; }
+/* The "How was it?" box: three faces, one tap saves, a note if you want one. Same small text as the rest of the site */
+.wd-card:has(.wd-moods) { width: min(22em, 100%); font-size: calc(var(--u) * 0.75); border-radius: 22px; padding: 1.8em 1.4em; gap: 1.2em; justify-items: center; outline: none; }
+.wd-card:has(.wd-moods) :is(label, textarea, button) { font-size: 1em; line-height: 1.2; letter-spacing: normal; }
+.wd-card:has(.wd-moods) h2 { font-size: 2em; text-align: center; }
+.wd-card:has(.wd-moods) [hidden] { display: none; }
+.wd-card:has(.wd-moods) .wd-moods { display: flex; gap: 1.2em; }
+.wd-card:has(.wd-moods) .wd-mood { position: relative; width: 4.8em; height: 4.8em; padding: 0; border-radius: 50%; place-content: center; transition: transform 0.2s cubic-bezier(.34,1.56,.64,1); }
+.wd-card:has(.wd-moods) .wd-mood:hover { transform: scale(1.1); }
+.wd-card:has(.wd-moods) .wd-mood:has(input:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+.wd-card:has(.wd-moods) .wd-mood span { font-size: 2.4em; }
+.wd-card:has(.wd-moods) .wd-mood small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wd-card:has(.wd-moods) .wd-add { background: none; border: 0; padding: 0.8em 1em; color: inherit; font-family: inherit; text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.wd-card:has(.wd-moods) .wd-note { justify-self: stretch; }
 .wd-card:has(.wd-moods) textarea { min-height: 5em; border-radius: 12px; }
-.wd-card:has(.wd-moods) .wd-btns { flex-wrap: nowrap; }
-.wd-card:has(.wd-moods) .btn { min-height: 40px; padding: 0 1.4em; white-space: nowrap; }
+.wd-card:has(.wd-moods) .wd-btns { justify-content: center; }
+.wd-card:has(.wd-moods) .wd-btns:not(:has(button:not([hidden]))) { display: none; }
+.wd-card:has(.wd-moods) .btn { min-height: 40px; padding: 0 1.8em; }
 .wd-card:has(.wd-moods) textarea::placeholder { font-size: calc(var(--u) * 0.75); }
 @media (pointer: coarse) { .wd-card:has(.wd-moods) textarea { font-size: max(16px, 1em); } .wd-card:has(.wd-moods) .btn { min-height: 44px; } }
+@media (prefers-reduced-motion: reduce) { .wd-card:has(.wd-moods) .wd-mood { transition: none; } }
 .ep-hero { position: relative; margin-top: 1em; aspect-ratio: 16 / 7; border-radius: 28px; border: 1px solid var(--line); background-size: cover; background-position: center; display: grid; place-items: center; overflow: hidden; }
 .ep-emoji { font-size: 5em; line-height: 1; }
 .ep-st { position: absolute; top: 1em; left: 1em; background: var(--page); color: var(--ink); border-radius: 999px; padding: 0.4em 1em; text-transform: uppercase; }

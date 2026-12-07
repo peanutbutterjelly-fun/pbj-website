@@ -66,23 +66,31 @@ export function initEvents(k) {
     const e = find(id); if (!e) return;
     const cur = attended().find((a) => a.ref === id);
     const back = document.createElement("div"); back.className = "wd-back";
-    back.innerHTML = `<form class="wd-card" role="dialog" aria-modal="true" aria-label="How was it?"><h2>How was it?</h2><p class="sp-sub">${esc(e.title)}</p>
-      <div class="wd-moods">${MOODS.map(([m, em, l]) => `<label class="wd-mood ${(cur?.mood || "love") === m ? "on" : ""}"><input type="radio" name="mood" value="${m}" ${(cur?.mood || "love") === m ? "checked" : ""} /><span>${em}</span><small>${l}</small></label>`).join("")}</div>
-      <label class="wd-note">A note for others (optional)<textarea name="note" maxlength="200" placeholder="What made it good?">${esc(cur?.note || "")}</textarea></label>
-      <div class="wd-btns">${cur ? '<button type="button" class="btn small ghost" data-remove>Remove</button>' : '<button type="button" class="btn small ghost" data-cancel>Cancel</button>'}<button type="submit" class="btn small">${cur ? "Save" : "Add to attended"}</button></div></form>`;
+    back.innerHTML = `<form class="wd-card" role="dialog" aria-modal="true" aria-label="How was it? ${esc(e.title)}" tabindex="-1"><h2>How was it?</h2>
+      <div class="wd-moods">${MOODS.map(([m, em, l]) => `<label class="wd-mood ${cur?.mood === m ? "on" : ""}" title="${l}"><input type="radio" name="mood" value="${m}" ${(cur?.mood || "love") === m ? "checked" : ""} /><span>${em}</span><small>${l}</small></label>`).join("")}</div>
+      <button type="button" class="wd-add" data-note ${cur?.note ? "hidden" : ""}>Add a note</button>
+      <label class="wd-note" ${cur?.note ? "" : "hidden"}>A note for others<textarea name="note" maxlength="200" placeholder="What made it good?">${esc(cur?.note || "")}</textarea></label>
+      <div class="wd-btns">${cur ? '<button type="button" class="btn small ghost" data-remove>Remove</button>' : ""}<button type="submit" class="btn small" ${cur?.note ? "" : "hidden"}>Save</button></div></form>`;
     document.body.append(back);
     const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 200); };
     const onKey = (ev) => { if (ev.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
     back.addEventListener("click", (ev) => { if (ev.target === back || ev.target.closest("[data-cancel]")) close(); });
     back.querySelectorAll(".wd-mood input").forEach((r) => r.addEventListener("change", () => back.querySelectorAll(".wd-mood").forEach((l) => l.classList.toggle("on", l.contains(r) && r.checked))));
+    // One tap on a face saves. Once the note box is open, a tap only picks the face and "Save" keeps both.
+    const noteBox = back.querySelector(".wd-note");
+    back.querySelectorAll(".wd-mood").forEach((l) => l.addEventListener("click", (ev) => { if (ev.detail && ev.target.tagName !== "INPUT" && noteBox.hidden) setTimeout(() => back.querySelector("form").requestSubmit(), 0); }));
+    back.querySelector("[data-note]").addEventListener("click", (ev) => {
+      ev.currentTarget.hidden = true; noteBox.hidden = false; back.querySelector("[type=submit]").hidden = false;
+      back.querySelector(".wd-mood input:checked").closest(".wd-mood").classList.add("on"); back.querySelector("textarea").focus();
+    });
     back.querySelector("[data-remove]")?.addEventListener("click", () => { if (!save(ATT, attended().filter((a) => a.ref !== id))) return toast("Couldn't save. Try again."); toast("Removed from attended"); close(); after?.(); });
     back.querySelector("form").addEventListener("submit", (ev) => {
       ev.preventDefault(); const f = new FormData(ev.target);
       if (!save(ATT, [{ ref: id, mood: f.get("mood"), note: String(f.get("note") || "").trim(), at: Date.now() }, ...attended().filter((a) => a.ref !== id)])) return toast("Couldn't save. Try again.");
       toast(cur ? "Saved" : "Added to your attended events"); close(); after?.();
     });
-    requestAnimationFrame(() => { back.classList.add("show"); back.querySelector("textarea").focus({ preventScroll: true }); });
+    requestAnimationFrame(() => { back.classList.add("show"); back.querySelector("form").focus({ preventScroll: true }); });
   }
 
   const viewPhoto = (src) => {
