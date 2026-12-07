@@ -486,7 +486,7 @@ function route() {
   app.classList.toggle("wide", h.startsWith("#/search"));
   app.classList.toggle("pwide", h.startsWith("#/u/"));
   app.classList.toggle("msgwide", h.startsWith("#/messages")); app.classList.toggle("chwide", h.startsWith("#/chat/"));
-  app.classList.toggle("feedwide", !/^#\/(profile|edit|settings|messages|chat\/|search|u\/|e\/|recap|list\/)/.test(h));
+  app.classList.toggle("feedwide", !/^#\/(profile|edit|settings|messages|notifications|chat\/|search|u\/|e\/|recap|list\/)/.test(h));
   if (h.startsWith("#/edit")) renderEdit();
   else if (h.startsWith("#/settings")) renderSettings();
   else if (h.startsWith("#/profile")) {
@@ -495,6 +495,7 @@ function route() {
     renderProfile();
   }
   else if (h.startsWith("#/messages")) screens.renderMessages();
+  else if (h.startsWith("#/notifications")) screens.renderNotifications();
   else if (h.startsWith("#/chat/")) screens.renderChat(decode(h.slice(7).split("?")[0]));
   else if (h.startsWith("#/e/")) screens.ev.renderEvent(decode(h.slice(4).split("?")[0]));
   else if (h.startsWith("#/recap")) screens.ev.renderRecapForm(h.split("/")[2]);

@@ -1728,5 +1728,10 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .ep-note { display: block; margin-top: 0.4em; opacity: 0.6; font-size: 0.85em; }
 .fd-didgo { margin-bottom: 1.2em; }
 .fd-didgo a { text-decoration: underline; }
-
-
+.nt-page { display: grid; gap: 1em; align-content: start; }
+.nt-page .nt-day { margin: 1.2em 0 0.4em; }
+.nt-page .nt-day:first-child { margin-top: 0; }
+.nt-chips { margin-bottom: 0.4em; }
+.nt-back { justify-self: start; }
+.ch-notes.nt-list .ch-row { grid-template-columns: 5em minmax(0, 1fr) auto; padding-left: 0.9em; }
+@media (max-width: 767px) { .ch-notes.nt-list .ch-row { grid-template-columns: 4.4em minmax(0, 1fr) auto; } }
