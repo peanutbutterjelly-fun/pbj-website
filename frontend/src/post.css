@@ -298,9 +298,11 @@ textarea.po-in { min-height: 7em; line-height: 1.35; }
 .po-find .po-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; align-content: start; }
 .po-find .po-list::-webkit-scrollbar { display: none; }
 .po-find #po-lab { margin: 6px 0 4px; }
-.po-find .po-search { margin-top: 12px; height: 56px; padding: 0 22px; border: 0; border-radius: 999px; background: #463721; color: #f8f8f0; box-shadow: 0 6px 18px rgba(70, 55, 33, 0.28); }
-.po-find .po-search svg { color: #f8f8f0; }
-.po-find .po-search input::placeholder { color: #f8f8f0; opacity: 0.6; }
+/* white, like the search bar on Find people */
+.po-find .po-search { margin-top: 12px; height: 56px; padding: 0 22px; border: 1.5px solid var(--line); border-radius: 999px; background: var(--card); color: var(--ink); }
+.po-find .po-search:focus-within { border-color: var(--bread); box-shadow: none; }
+.po-find .po-search svg { display: none; }
+.po-find .po-search input::placeholder { color: var(--ink); opacity: 0.7; text-transform: uppercase; }
 .po-find .po-row { border-bottom: 0; }
 /* No bold in the list */
 .po-rt b { font-weight: 400; }
