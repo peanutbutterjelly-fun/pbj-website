@@ -389,7 +389,7 @@ function renderSettings() {
   const att = app.querySelector("#sp-att"); att.value = ["public", "followers", "private"].includes(p.attendedVisibility) ? p.attendedVisibility : "followers"; enhanceSelects(app);
   att.addEventListener("change", async () => {
     const next = { ...profile(), attendedVisibility: att.value }; if (!write(PROFILE, next)) return;
-    const r = await account.save(next); toast(r.ok ? "Saved" : r.message);
+    const r = await account.saveAttended(att.value); toast(r.ok ? "Saved" : r.message); // only this setting is sent
   });
   app.querySelector("#sp-bday").addEventListener("change", async (e) => {
     const next = { ...profile(), birthday: e.target.value }; if (!write(PROFILE, next)) return;

@@ -28,7 +28,7 @@ const toRemote = (p) => ({
   // People pick their badge themselves, except "exclusive": that one is given by the team, so it is never sent
   ...(["vibes", "sponty", "newbie", "pro"].includes(p.badge) ? { badge: p.badge } : {}),
   ...(p.handle ? { handle: String(p.handle).toLowerCase() } : {}),
-  ...(["public", "followers", "private"].includes(p.attendedVisibility) ? { attended_visibility: p.attendedVisibility } : {}), // who sees the events you went to
+  // (who sees the events you went to is never sent from here: only the drop-down in Settings sends it, see saveAttended)
 });
 const fromRemote = (me) => ({ name: me.full_name || "", handle: me.handle || "", cities: me.city || "Mumbai", bio: me.about || "", instagram: me.instagram || "", youtube: me.youtube || "", x: me.x_handle || "", birthday: me.birthday || "", photo: me.avatar_url || "", badge: me.badge || "vibes", attendedVisibility: me.attended_visibility || "followers" });
 /** Does this browser's copy hold anything the person typed (any field, not only the name)? */
@@ -110,6 +110,18 @@ export function initAccount({ esc, toast, onProfile }) {
     if (!session) return { ok: false, message: "Sign in to save your hosting details." };
     try { await saveMe(session, { ...(d.host_kind ? { host_kind: d.host_kind } : {}), phone: clean(d.phone), link: clean(d.link), wants_call: Boolean(d.wants_call), call_when: d.wants_call ? clean(d.call_when) : null }); return { ok: true }; }
     catch (err) { return hostingProblem(err); }
+  }
+
+  /** Who sees the events you went to. Sent on its own, only when the person changes it, so an old copy in another tab can never
+   *  widen it. Changes are sent one after another, so the last choice is the one that stays. */
+  let attQueue = Promise.resolve();
+  function saveAttended(value) {
+    const run = async () => {
+      if (!readyDone) await ready;
+      if (!session) return { ok: true, local: true };
+      try { await saveMe(session, { attended_visibility: value }); return { ok: true }; } catch (err) { return problem(err); }
+    };
+    return (attQueue = attQueue.then(run, run));
   }
 
   async function cancelCall() {
@@ -307,5 +319,5 @@ export function initAccount({ esc, toast, onProfile }) {
     btn?.addEventListener("pointerenter", () => start().catch(() => {}), { once: true });
   }
 
-  return { session: () => session, isSignedIn: () => Boolean(session), email: () => session?.user.email || "", openSheet, deleteForGood, save, hosting, saveHosting, cancelCall, pull, nudge, configured, ready: () => ready };
+  return { session: () => session, isSignedIn: () => Boolean(session), email: () => session?.user.email || "", openSheet, deleteForGood, save, saveAttended, hosting, saveHosting, cancelCall, pull, nudge, configured, ready: () => ready };
 }
