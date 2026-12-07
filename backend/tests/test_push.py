@@ -27,8 +27,13 @@ def keys_on(monkeypatch):
     return public
 
 
-def sub(c, who, endpoint=CHROME):
-    return c.put("/api/me/push", json={"endpoint": endpoint, "keys": KEYS}, headers=token(who))
+def chrome(who):
+    """This person's own Chrome address (a browser address belongs to one account at a time)."""
+    return f"{CHROME}-{str(who)[:8]}"
+
+
+def sub(c, who, endpoint=None):
+    return c.put("/api/me/push", json={"endpoint": endpoint or chrome(who), "keys": KEYS}, headers=token(who))
 
 
 def rows(pg, uid):
@@ -59,22 +64,78 @@ def test_only_real_push_services_are_accepted(api, keys_on):
     assert sub(c, me, "https://updates.push.services.mozilla.com/wpush/v2/abcdefghijkl").status_code == 204
     assert sub(c, me, "https://web.push.apple.com/QabcdefghijklmnopQ").status_code == 204
     assert sub(c, me, "https://jmt17.google.com/fcm/send/fAnM0hV9dxs:APA91bExample").status_code == 204  # what Chrome hands out now
+    assert sub(c, me, "https://wns2-par02p.notify.windows.com/w/?token=BQYAAAB%2bAbc%3d").status_code == 204
     for bad in ("https://docs.google.com/document/d/abcdefghijklmnop", "https://evil.google.com/other/fcm/send/abcdefghij"):
         assert sub(c, me, bad).status_code == 422, bad
     assert c.put("/api/me/push", json={"endpoint": CHROME, "keys": KEYS}).status_code == 401
 
 
+@pytest.mark.parametrize("bad", [
+    "https://www.google.com/fcm/send/../../amp/s/evil.example/x",  # a library tidies the .. away and lands on google.com/amp/...
+    "https://jmt17.google.com/fcm/send/../../amp/s/evil.example/x",
+    "https://jmt17.google.com/fcm/send/%2e%2e/%2e%2e/amp/s/evil.example/x",
+    "https://jmt17.google.com/fcm/send/%2E%2E/x/abcdefghij",
+    "https://jmt17.google.com/fcm/send//evil.example/abcdefghij",
+    "https://jmt17.google.com/fcm/send/..\\..\\amp/abcdefghij",
+    "https://jmt17.google.com/fcm/send/./abcdefghijklmnop",
+    "https://jmt17.google.com/other/fcm/send/abcdefghij",
+    "https://www.google.com/fcm/send/abcdefghijklmnop",  # not a push service any more: only Chrome's exact address
+    "https://fcm.googleapis.com/fcm/send/abcdefghij#frag",
+    "https://FCM.googleapis.com/fcm/send/abcdefghijklmnop",
+    "https://fcm.googleapis.com./fcm/send/abcdefghijklmnop",
+    "https://fcm.googleapis.com:443/fcm/send/abcdefghijklm",
+    "https://:@fcm.googleapis.com/fcm/send/abcdefghijklmnop",
+    "https://fcm.googleapis.com/fcm/send/abc def ghijklmnop",
+    "https://fcm.googleapis.com/fcm/send/abc%2fdefghijklmnop",
+    "https://evil.example/.push.apple.com/abcdefghijklmnop",
+    "https://push.apple.com.evil.example/abcdefghijklmnop",
+])
+def test_push_addresses_that_could_land_elsewhere_are_refused(api, keys_on, bad):
+    c, pg = api
+    assert sub(c, person(pg, f"ssrf_{abs(hash(bad)) % 10**8}"), bad).status_code == 422
+    assert not push_routes.allowed_endpoint(bad)
+
+
+def test_the_server_never_follows_a_redirect_when_sending():
+    pytest.importorskip("requests")
+    session = notifier._no_redirects_session()
+    seen = {}
+
+    def fake(self, *args, **kwargs):
+        seen.update(kwargs)
+        return types.SimpleNamespace(status_code=302)
+
+    import requests
+
+    original = requests.Session.request
+    requests.Session.request = fake
+    try:
+        session.post("https://fcm.googleapis.com/fcm/send/abcdefghij", data=b"x")
+    finally:
+        requests.Session.request = original
+    assert seen["allow_redirects"] is False and session.max_redirects == 0
+
+
+def test_a_stored_address_is_checked_again_before_sending(monkeypatch):
+    pytest.importorskip("pywebpush")
+    with pytest.raises(ValueError):
+        notifier._web_push({"endpoint": "https://www.google.com/fcm/send/../../amp/s/evil.example/x", "p256dh": "x", "auth": "y"}, "{}")
+
+
 def test_signing_up_is_safe_to_repeat_and_belongs_to_one_person(api, keys_on):
     c, pg = api
     a, b = person(pg, "a_p3"), person(pg, "b_p3")
-    assert sub(c, a).status_code == 204 and sub(c, a).status_code == 204
+    assert sub(c, a, CHROME).status_code == 204 and sub(c, a, CHROME).status_code == 204
     assert [r["endpoint"] for r in rows(pg, a)] == [CHROME]
-    sub(c, b)  # the same browser, a different account signed in
-    assert rows(pg, a) == [] and len(rows(pg, b)) == 1
-    assert c.delete("/api/me/push", params={"endpoint": CHROME}, headers=token(a)).status_code == 204  # not a's: nothing happens
-    assert len(rows(pg, b)) == 1
-    assert c.delete("/api/me/push", params={"endpoint": CHROME}, headers=token(b)).status_code == 204
-    assert rows(pg, b) == []
+    assert sub(c, b, CHROME).status_code == 409  # someone else sending in a's address doesn't take a's pop-ups
+    assert [r["endpoint"] for r in rows(pg, a)] == [CHROME] and rows(pg, b) == []
+    unsub = lambda who: c.request("DELETE", "/api/me/push", json={"endpoint": CHROME}, headers=token(who))
+    assert unsub(b).status_code == 204  # not b's: nothing happens
+    assert len(rows(pg, a)) == 1
+    assert unsub(a).status_code == 204
+    assert rows(pg, a) == []
+    assert sub(c, b, CHROME).status_code == 204 and len(rows(pg, b)) == 1  # once a signed out there, b can use it
+    assert unsub(b).status_code == 204
 
 
 def test_there_is_a_limit_per_person(api, keys_on):
@@ -95,13 +156,14 @@ def drain(pg):
     """Mark every note left by earlier tests as sent, so a batch holds only this test's."""
     with psycopg.connect(pg, autocommit=True) as conn:
         conn.execute("update public.notifications set pushed_at = now() where pushed_at is null")
+        conn.execute("delete from public.push_retries")
 
 
 def test_each_note_goes_out_once_to_every_browser(api, keys_on):
     c, pg = api
     me, other = person(pg, "me_p5"), person(pg, "other_p5")
     drain(pg)
-    sub(c, me); sub(c, me, "https://updates.push.services.mozilla.com/wpush/v2/abcdefghijkl"); sub(c, other, "https://web.push.apple.com/QabcdefghijklmnopQ")
+    sub(c, me); sub(c, me, "https://updates.push.services.mozilla.com/wpush/v2/abcdefghijkl-p5"); sub(c, other, "https://web.push.apple.com/QabcdefghijklmnopQ-p5")
     eid = event(pg, person(pg, "host_p5"))
     n = note(pg, me, event_id=eid)
     note(pg, other, "Someone went", kind="friend_activity")
@@ -141,6 +203,16 @@ def pushed_at(pg, nid):
         return conn.execute("select pushed_at from public.notifications where id = %s", (nid,)).fetchone()[0]
 
 
+def retries(pg, nid):
+    with psycopg.connect(pg, autocommit=True, row_factory=dict_row) as conn:
+        return conn.execute("select subscription_id, attempts from public.push_retries where notification_id = %s", (nid,)).fetchall()
+
+
+def due_now(pg):
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.push_retries set next_at = now()")
+
+
 def test_a_failed_send_is_tried_again_and_sending_holds_no_locks(api, keys_on):
     c, pg = api
     me = person(pg, "me_p8")
@@ -158,10 +230,57 @@ def test_a_failed_send_is_tried_again_and_sending_holds_no_locks(api, keys_on):
 
     with psycopg.connect(pg, row_factory=dict_row) as conn:  # not autocommit, like the server's pooled connection
         assert notifier.send_pushes(conn, send=busy) == 0
-    assert pushed_at(pg, n) is None  # put back for the next round
+    assert [r["attempts"] for r in retries(pg, n)] == [1]  # kept for a later round
     seen = []
+    assert run(pg, lambda s, p: seen.append(1)) == 0 and seen == []  # not straight away: it waits first
+    due_now(pg)
     assert run(pg, lambda s, p: seen.append(json.loads(p)["tag"])) == 1 and seen == [f"n{n}"]
-    assert pushed_at(pg, n) is not None and run(pg, lambda s, p: seen.append(1)) == 0
+    assert retries(pg, n) == [] and run(pg, lambda s, p: seen.append(1)) == 0
+
+
+class Status(Exception):
+    def __init__(self, code):
+        self.response = types.SimpleNamespace(status_code=code)
+
+
+def test_only_the_browser_that_failed_is_tried_again_and_not_forever(api, keys_on):
+    c, pg = api
+    me = person(pg, "me_p11")
+    drain(pg)
+    sub(c, me); sub(c, me, "https://updates.push.services.mozilla.com/wpush/v2/abcdefghijkl-p11")
+    n = note(pg, me)
+    calls = []
+
+    def chrome_busy(s, p):
+        calls.append(s["endpoint"])
+        if "fcm" in s["endpoint"]:
+            raise Status(503)
+
+    assert run(pg, chrome_busy) == 1 and len(calls) == 2
+    for _ in range(10):
+        due_now(pg)
+        run(pg, chrome_busy)
+    assert calls[2:] == [chrome(me)] * (notifier.PUSH_TRIES - 1)  # Firefox isn't sent it again; Chrome is tried 5 times in all
+    assert retries(pg, n) == []
+
+
+@pytest.mark.parametrize("code", [400, 401, 403, 413, 302])
+def test_a_refused_send_is_not_tried_again(api, keys_on, code):
+    c, pg = api
+    me = person(pg, f"me_p12_{code}")
+    drain(pg)
+    sub(c, me)
+    n = note(pg, me)
+    calls = []
+
+    def refuse(s, p):
+        calls.append(1)
+        raise Status(code)
+
+    run(pg, refuse)
+    due_now(pg)
+    run(pg, refuse)
+    assert calls == [1] and retries(pg, n) == [] and len(rows(pg, me)) == 1
 
 
 def test_old_notes_do_not_pop_up(api, keys_on):

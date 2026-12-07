@@ -38,3 +38,9 @@ drop policy "read follows" on public.follows;
 create policy "read follows" on public.follows for select to authenticated
   using ((select auth.uid()) in (follower_id, followee_id)
     or (public.is_public_profile(follower_id) and public.is_public_profile(followee_id)));
+
+-- Only signed-in people need these two checks (the rules above, and the "I went" rule, are for signed-in readers, and a rule
+-- runs with the reader's own rights). Signed-out visitors can't call them to probe who is public or who follows whom;
+-- the server (database owner) still can.
+revoke execute on function public.is_public_profile(uuid), public.can_see_attended(uuid) from public, anon;
+grant execute on function public.is_public_profile(uuid), public.can_see_attended(uuid) to authenticated;
