@@ -249,7 +249,7 @@ export function initScreens(k) {
   }
 
   /* ---------- Followers / Following (tap the counts on a profile) ---------- */
-  function openFollowList(kind, handle, name) {
+  function openFollowList(kind, handle, name, mine) {
     const title = kind === "followers" ? "Followers" : "Following", slug = String(handle).replace(/^@/, "");
     const back = document.createElement("div"); back.className = "pp-back";
     back.innerHTML = `<div class="pp-card" role="dialog" aria-modal="true" aria-label="${title}"><h2 class="pp-title cut">${title}</h2><button type="button" class="pp-x" aria-label="Close">${ic("close", "1.6em")}</button>
@@ -264,14 +264,26 @@ export function initScreens(k) {
     list.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) close(); });
     requestAnimationFrame(() => back.classList.add("show"));
     const s = k.account.session();
+    const row = (p) => { const h = "@" + p.handle, known = personBy(h.toLowerCase()), who = `<b>${esc(p.full_name || p.handle)}</b><small>@${esc(p.handle)}</small>`;
+      return `<div class="pp-row"><span class="pp-av">${bread({ name: p.full_name || p.handle, photo: p.avatar_url })}</span>${known ? `<a class="pp-who" href="#/u/${esc(p.handle)}" data-close>${who}</a>` : `<span class="pp-who">${who}</span>`}<span></span></div>`; };
+    // Your own "Following" is the same list the number counts: this browser's follows, with real people's names and photos from the account
+    if (mine && kind === "following") {
+      const paint = (real) => {
+        const by = new Map(real.map((p) => [p.handle.toLowerCase(), p]));
+        if (!follows().length) return say("Not following anyone yet.");
+        list.innerHTML = follows().map((h) => { const slug = String(h).replace(/^@/, ""); return row(by.get(slug.toLowerCase()) || { handle: slug, full_name: personBy(h)?.name }); }).join("");
+      };
+      if (!s) return paint([]);
+      apiCall(s, "/api/me/following").then((r) => { if (back.isConnected) paint(r); }).catch(() => { if (back.isConnected) paint([]); });
+      return;
+    }
     if (personBy("@" + slug.toLowerCase())) say(`${name || "This person"} is a sample profile, so these numbers are made up. Real followers show up here once real people join.`);
     else if (!s) say("Sign in to see this list.");
     else apiCall(s, `/api/people/${encodeURIComponent(slug)}/${kind}`).then((r) => {
       if (!back.isConnected) return;
       if (r.private) return say("This profile is private.");
       if (!r.people.length) return say(kind === "followers" ? "No followers yet." : "Not following anyone yet.");
-      list.innerHTML = r.people.map((p) => { const h = "@" + p.handle, known = personBy(h.toLowerCase()), who = `<b>${esc(p.full_name || p.handle)}</b><small>@${esc(p.handle)}</small>`;
-        return `<div class="pp-row"><span class="pp-av">${bread({ name: p.full_name || p.handle, photo: p.avatar_url })}</span>${known ? `<a class="pp-who" href="#/u/${esc(p.handle)}" data-close>${who}</a>` : `<span class="pp-who">${who}</span>`}<span></span></div>`; }).join("");
+      list.innerHTML = r.people.map(row).join("");
     }).catch(() => say("Couldn't load this list. Check your connection and try again."));
   }
 

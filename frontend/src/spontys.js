@@ -194,7 +194,7 @@ function renderProfile() {
         <div class="sp-name"><h1 class="cut">${esc(p.name || "Your name")}</h1>
           <div class="sp-icons"><a class="sp-ico" href="#/edit" aria-label="Edit profile">${svg(I.pen)}</a><a class="sp-ico" href="#/settings" aria-label="Settings">${svg(I.dots)}</a></div></div>
         <div class="sp-idrow"><p class="sp-handle">@${esc(handle)}</p><span class="bd bd-${badgeOf(p.badge) || "vibes"}">${esc(BADGES[badgeOf(p.badge) || "vibes"].label)}</span>${isVerified() ? `<span class="sp-idok">ID verified ✓</span>` : ""}</div>
-        <div class="sp-counts"><div role="button" tabindex="0" data-count="events"><b>${list.length}</b><span>events</span></div><div role="button" tabindex="0" data-count="following"><b>${read(PREFIX + "follow", []).length || 1}</b><span>following</span></div><div role="button" tabindex="0" data-count="followers"><b>0</b><span>followers</span></div></div>
+        <div class="sp-counts"><div role="button" tabindex="0" data-count="events"><b>${list.length}</b><span>events</span></div><div role="button" tabindex="0" data-count="following"><b>${read(PREFIX + "follow", []).length}</b><span>following</span></div><div role="button" tabindex="0" data-count="followers"><b>0</b><span>followers</span></div></div>
         ${p.bio ? `<p class="sp-bio">${esc(p.bio)}</p>` : ""}<p class="sp-meta">${esc(p.cities)}</p>
         ${complete ? "" : `<div class="sp-nudge"><a class="btn" href="#/edit">Complete your profile</a></div>`}
       </div>
@@ -209,9 +209,9 @@ function renderProfile() {
       <div class="side"><select aria-label="List">${TILES.filter((t) => t[0] !== "all").map(([k, l]) => `<option value="${k}" ${x.list === k ? "selected" : ""}>${l}</option>`).join("")}</select><button class="x" aria-label="Remove">×</button></div></article>`).join("")
       : `<div class="empty"><h2>Nothing here yet</h2><p>${tile === "all" ? "Save events with the bookmark and they will show up here, ready to sort into your lists." : "Nothing in this list yet. Move something here from another list."}</p></div>`}</div>`;
   enhanceSelects(app);
-  // the real follower and following counts come from the account (made-up people live only in this browser). The handle is the one the
+  // the real follower count comes from the account. Following stays this browser's list: it also has the made-up people, who live only here. The handle is the one the
   // account has saved, never one made up from the name here (that could be someone else's). They are your own counts, so a private profile still sees them.
-  if (account.isSignedIn()) { const s = account.session(); fetchMe(s).then((me) => (me?.handle ? apiCall(s, `/api/people/${encodeURIComponent(me.handle)}/follows`) : null)).then((c) => { const b = app.querySelectorAll(".sp-counts:not(.pe-counts) b"); if (c && b[2] && app.isConnected) { b[1].textContent = c.following; b[2].textContent = c.followers; } }).catch(() => {}); }
+  if (account.isSignedIn()) { const s = account.session(); fetchMe(s).then((me) => (me?.handle ? apiCall(s, `/api/people/${encodeURIComponent(me.handle)}/follows`) : null)).then((c) => { const b = app.querySelectorAll(".sp-counts:not(.pe-counts) b"); if (c && b[2] && app.isConnected) { b[2].textContent = c.followers; } }).catch(() => {}); }
   if (pview !== "saved") app.querySelectorAll(".sp-bar, .sp-posts").forEach((n) => { n.hidden = true; });
   if (pview === "posts") app.querySelectorAll("[data-pedit]").forEach((b) => b.addEventListener("click", () => { const po = myPosts().find((x) => x.id === b.dataset.pedit); if (po) screens.editPost(po, renderProfile); }));
   // Deleting a post takes two taps: the first turns the button into "Delete?", the second really deletes it. It relaxes back after a few seconds.
@@ -230,7 +230,7 @@ function renderProfile() {
       const w = c.dataset.count;
       if (w === "events") { pview = "saved"; tile = "all"; renderProfile(); app.querySelector(".pe-seg")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       if (!account.isSignedIn()) { toast("Sign in to see this list"); account.openSheet(); return; }
-      screens.openFollowList(w, handle, p.name);
+      screens.openFollowList(w, handle, p.name, true);
     };
     c.addEventListener("click", go); c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
   });
