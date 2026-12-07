@@ -66,13 +66,14 @@ export function initEvents(k) {
     const e = find(id); if (!e) return;
     const cur = attended().find((a) => a.ref === id);
     const back = document.createElement("div"); back.className = "wd-back";
-    back.innerHTML = `<form class="wd-card" role="dialog" aria-modal="true" aria-label="How was it? ${esc(e.title)}" tabindex="-1"><h2>How was it?</h2>
+    back.innerHTML = `<form class="wd-card" role="dialog" aria-modal="true" aria-label="How was it? ${esc(e.title)}" tabindex="-1"><h2 class="cut">How was it?</h2>
       <div class="wd-moods">${MOODS.map(([m, em, l]) => `<label class="wd-mood ${cur?.mood === m ? "on" : ""}" title="${l}"><input type="radio" name="mood" value="${m}" ${(cur?.mood || "love") === m ? "checked" : ""} /><span>${em}</span><small>${l}</small></label>`).join("")}</div>
       <button type="button" class="wd-add" data-note ${cur ? "hidden" : ""}>Add a note</button>
       <label class="wd-note" ${cur ? "" : "hidden"}>A note for others<textarea name="note" maxlength="200" placeholder="What made it good?">${esc(cur?.note || "")}</textarea></label>
       <div class="wd-btns">${cur ? '<button type="button" class="btn small ghost" data-remove>Remove</button>' : ""}<button type="submit" class="btn small" ${cur ? "" : "hidden"}>Save</button></div></form>`;
     document.body.append(back);
-    const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 200); };
+    const letters = k.cut(back); // the title is cut like the site's headlines
+    const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); };
     const onKey = (ev) => { if (ev.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
     back.addEventListener("click", (ev) => { if (ev.target === back || ev.target.closest("[data-cancel]")) close(); });
