@@ -323,6 +323,9 @@ function renderEdit() {
 
 /* Hosting details inside Edit profile (signed in only). read() gives what to save, or null when they never loaded, so a failed load can't wipe them. */
 const CALL_SAYS = { new: "Call requested. We'll reach out within 2 working days.", contacted: "We've reached out to you.", booked: "Your call is booked.", done: "Your call is done. To ask again, switch it off, save, then switch it on." };
+// #/edit/hosting scrolls to Hosting with PBJ once per visit, not again when the page redraws (a background profile pull)
+let hostJump = true;
+window.addEventListener("hashchange", () => { hostJump = true; });
 function hostingFields(box, go) {
   let loaded = false, asked = false; // asked: a call request is already saved
   let first = null; // the phone as it was loaded: { saved, code, number }
@@ -376,7 +379,7 @@ function hostingFields(box, go) {
     asked = Boolean(d.wants_call);
     loaded = true;
   };
-  if (account.configured()) account.hosting().then((d) => { if (!box.isConnected || !d) return; box.hidden = false; go.hidden = false; draw(d); })
+  if (account.configured()) account.hosting().then((d) => { if (!box.isConnected || !d) return; box.hidden = false; go.hidden = false; draw(d); if (hostJump && location.hash === "#/edit/hosting") { hostJump = false; box.scrollIntoView({ block: "start" }); } })
     .catch(() => { if (!box.isConnected) return; box.hidden = false; body.innerHTML = `<p class="sp-sub">Couldn't load these just now. They stay as they were.</p>`; });
   /* Why this can't be saved yet (and takes the person to the box), or "" when all is well */
   const check = () => {
