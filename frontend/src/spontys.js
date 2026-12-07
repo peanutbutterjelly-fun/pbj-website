@@ -202,7 +202,7 @@ function renderProfile() {
     <div class="pe-seg" role="tablist">${[["saved", "Saved", list.length], ["attended", "Attended", screens.ev.counts().attended], ["hosted", "Hosted", screens.ev.counts().hosted], ["posts", "Posts", myPosts().length]].map(([k, l, n]) => `<button type="button" role="tab" class="${pview === k ? "on" : ""}" data-pv="${k}" aria-selected="${pview === k}">${l} <b>${n}</b></button>`).join("")}</div>
     ${pview === "saved" ? "" : pview === "posts" ? ownPosts() : screens.ev.ownTab(pview)}
     <div class="sp-tiles" role="tablist" ${pview === "saved" ? "" : "hidden"}>${TILES.map(([k, label, ico]) => `<button type="button" class="sp-tile ${tile === k ? "on" : ""}" data-tile="${k}" role="tab" aria-selected="${tile === k}">${svg(I[ico])}<b>${count(k)}</b><span>${label}</span></button>`).join("")}</div>
-    <div class="sp-soon" aria-label="Coming soon"><span class="chip">Import from Instagram Reels &amp; YouTube Shorts · soon</span><span class="chip">Friends · soon</span></div>
+    <div class="sp-soon" aria-label="Coming soon"><span class="chip">Friends · soon</span></div>
     <div class="sp-bar"><h2 class="cut">${esc(TILES.find((t) => t[0] === tile)[1])}</h2></div>
     <div class="sp-posts">${shown.length ? shown.map((x) => `<article class="sp-post" data-id="${esc(x.id)}"><div class="pic">${esc(x.title.slice(0, 1).toUpperCase())}</div>
       <div><h3>${esc(x.title)}</h3><p>${esc(x.area)}</p></div>
