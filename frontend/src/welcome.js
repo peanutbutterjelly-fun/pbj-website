@@ -181,7 +181,7 @@ export function profileForm(app, after, session, me) {
     // Anything already on their profile (made in For You) isn't asked again
     const need = { photo: !me.avatar_url && !me.full_name, name: !me.full_name, kind: !me.host_kind, phone: !canRing(me.phone), link: !me.link, about: !me.about };
     // the same cards, phone box and call switch as "Hosting with PBJ" in For You
-    const kinds = HOST_KINDS.map(([k, d]) => `<label class="wk-kind"><input type="radio" name="kind" value="${esc(k)}" data-about="${esc(d)}" /><svg viewBox="0 0 24 24" aria-hidden="true">${KIND_ICON[k] || ""}</svg><b>${esc(k)}</b><span class="wk-sr">: ${esc(d)}</span></label>`).join("");
+    const kinds = HOST_KINDS.map(([k, d, tag]) => `<label class="wk-kind"><input type="radio" name="kind" value="${esc(k)}" data-about="${esc(d)}" /><svg viewBox="0 0 24 24" aria-hidden="true">${KIND_ICON[k] || ""}</svg><b>${esc(k)}${tag ? ` <i class="wk-tag">${esc(tag)}</i>` : ""}</b><span class="wk-sr">: ${esc(d)}</span></label>`).join("");
     const phone = splitPhone(me.phone);
     const LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.7-5.7l-1.6 1.6M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.7 5.7l1.6-1.6"/></svg>';
     app.innerHTML = `<div class="welcome">
