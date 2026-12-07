@@ -139,9 +139,14 @@ export function initEvents(k) {
         if (acts.nextElementSibling?.matches(".tk-card")) acts.nextElementSibling.remove();
         if (st.me?.ticket === "going") acts.insertAdjacentHTML("afterend", ticketCard(st.me.code));
         const t = st.me?.ticket;
-        if (t === "going") slot.innerHTML = `<a class="btn" href="#/chat/s:${esc(st.me.chat_id || "")}">✓ You're going · open chat</a><button type="button" class="ep-quiet" data-giveback>Give back</button>`;
-        else if (t === "requested") slot.innerHTML = `<button type="button" class="btn ghost" disabled>Requested · waiting for the host</button><button type="button" class="ep-quiet" data-giveback>Withdraw</button>`;
-        else if (t === "waitlist") slot.innerHTML = `<button type="button" class="btn ghost" disabled>On the waiting list · #${st.me.waitlist_position || "?"}</button><button type="button" class="ep-quiet" data-giveback>Leave the list</button>`;
+        // Once you've tapped in: a status pill, the heart, a round ✕ to step back, and one line saying what happens next
+        const svg = (d) => `<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+        const clock = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), tick = svg('<path d="m5 13 4 4L19 7"/>');
+        const drop = (label) => `<button type="button" class="fd-rx big ep-drop" data-giveback="${label}" aria-label="${label}" title="${label}">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button>`;
+        const note = (text) => `<span class="ep-left">${text}</span>`;
+        if (t === "going") slot.innerHTML = `<a class="ep-status" href="#/chat/s:${esc(st.me.chat_id || "")}">${tick}You're going</a>${drop("Give back your spot")}${note("Tap the yellow button for the group chat")}`;
+        else if (t === "requested") slot.innerHTML = `<span class="ep-status">${clock}Request sent</span>${drop("Withdraw request")}${note("Waiting for the host to say yes")}`;
+        else if (t === "waitlist") slot.innerHTML = `<span class="ep-status">${clock}On the list · #${st.me.waitlist_position || "?"}</span>${drop("Leave the list")}${note("We'll tell you if a spot opens")}`;
         else if (st.open) slot.innerHTML = `<button type="button" class="btn" data-take>${st.waitlist ? (st.spots_left === 0 ? "Join the waiting list" : "I'm in") : "Reserve a spot"}</button>${st.spots_left != null && !(st.waitlist && st.spots_left === 0) ? `<span class="ep-left">${st.spots_left} spot${st.spots_left === 1 ? "" : "s"} left</span>` : ""}${link}`;
         else return;
         slot.querySelector("[data-take]")?.addEventListener("click", async (b) => {
@@ -151,7 +156,9 @@ export function initEvents(k) {
           paintRsvp(await rsvpState(e.eventId));
         });
         slot.querySelector("[data-giveback]")?.addEventListener("click", async (b) => {
-          b.currentTarget.disabled = true;
+          const x = b.currentTarget; // an ✕ is easy to hit by accident, so it takes two taps
+          if (!x.dataset.sure) { x.dataset.sure = "1"; toast(`Tap ✕ again to ${x.dataset.giveback.toLowerCase()}`); setTimeout(() => delete x.dataset.sure, 4000); return; }
+          x.disabled = true;
           toast((await giveBackTicket(e.eventId)) ? "Done. Your spot is free again" : "We couldn't do that just now. Try again in a bit");
           paintRsvp(await rsvpState(e.eventId));
         });
