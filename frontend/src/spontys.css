@@ -1680,6 +1680,12 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 /* the lists heading keeps its distance from the tiles (the "soon" chips that used to sit between them are gone) */
 .sp-tiles ~ .sp-bar { margin-top: 2.6em; }
 
+/* Find people: the search bar is white with a thin border and a yellow border when typing, like the one in Ask FUN */
+.pp-bar { background: var(--card); border: 1.5px solid var(--line); padding: 0 1.6em; }
+.pp-bar input { color: var(--ink); }
+.pp-bar input::placeholder { color: var(--ink); opacity: 0.7; } /* 0.7 keeps "Search" readable on white (about 4.7:1) */
+.pp-bar:focus-within { border-color: var(--bread); box-shadow: none; }
+
 /* Pop-up messages (toasts) sat behind the bottom bar, so taps on "coming soon" buttons seemed to do nothing: lift them above it */
 /* The bar sits 1.2em up and is 5.4em tall in the same text size as the toast, so 7.6em clears it at every width */
 body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6em)); z-index: 80; max-width: calc(100vw - 2rem); text-align: center; }
@@ -1713,3 +1719,11 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .dp-day:disabled, .dp-arrow:disabled { opacity: 0.3; cursor: not-allowed; }
 .dp-day:focus-visible, .dp-arrow:focus-visible, .dp-clear:focus-visible { outline: 2px solid var(--strawberry); outline-offset: 1px; }
 .dp-clear { height: 3em; border: 1px solid var(--line); border-radius: 4px; background: var(--page); color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; }
+/* "Were you there?" strip on someone else's past event */
+.ep-acts:empty { display: none; }
+.ep-ask { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.8em 1em 0.8em 1.2em; margin: 1.2em 0; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: none; }
+.ep-ask b { font-weight: 400; }
+.ep-ask .create-btn { box-shadow: 3px 3px 0 var(--brown); min-height: 44px; padding: 0.7em 1.4em; border-radius: 8px; margin: 0 3px 3px 0; flex: none; text-decoration: none; }
+.ep-ask .create-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brown); }
+.ep-note { display: block; margin-top: 0.4em; opacity: 0.6; font-size: 0.85em; }
+
