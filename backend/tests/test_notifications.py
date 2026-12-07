@@ -185,6 +185,16 @@ def test_a_private_attended_list_tells_no_one(api):
     assert notes(pg, ravi, "friend_activity") == []
 
 
+def test_a_private_profile_tells_no_one(api):
+    c, pg = api
+    host, asha, ravi = person(pg, "host_n6"), person(pg, "asha_n6"), person(pg, "ravi_n6")
+    c.put("/api/people/asha_n6/follow", headers=token(ravi))
+    assert c.patch("/api/me", json={"attended_visibility": "public", "public_profile": False}, headers=token(asha)).status_code == 200
+    eid = event(pg, host, start=-1)
+    c.put(f"/api/events/{eid}/attendance", json={"mood": "loved", "note": ""}, headers=token(asha))
+    assert notes(pg, ravi, "friend_activity") == []
+
+
 def test_the_switches_save_to_the_account(api):
     c, pg = api
     me = person(pg, "me_n6")
