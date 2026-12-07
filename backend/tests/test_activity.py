@@ -7,7 +7,7 @@ import pytest
 pytest.importorskip("psycopg")
 import psycopg  # noqa: E402
 
-from tests.test_events_chats import api, event, person, set_status, token  # noqa: E402,F401  (api is a fixture)
+from tests.test_events_chats import api, as_person, event, person, set_status, token  # noqa: E402,F401  (api is a fixture)
 
 PHOTOS = "https://test.supabase.co/storage/v1/object/public/images"
 
@@ -191,3 +191,32 @@ def test_who_follows_whom_lists(api):
         assert c.get("/api/people/asha_fl/followers", headers=who).json() == {"private": True, "people": []}
         assert c.get("/api/people/asha_fl/following", headers=who).json() == {"private": True, "people": []}
     assert len(c.get("/api/people/asha_fl/followers", headers=token(asha)).json()["people"]) == 2  # the owner sees their own
+
+
+def test_the_database_keeps_a_private_profile_private(api):
+    """Signed-in people can read some tables straight from Supabase, so the database rules must hide what the server hides."""
+    c, pg = api
+    host, asha, ravi, meera, stranger = (person(pg, n) for n in ("host_db", "asha_db", "ravi_db", "meera_db", "stranger_db"))
+    past = event(pg, host, start=-3)
+    c.patch("/api/me", json={"attended_visibility": "public"}, headers=token(asha))
+    c.put(f"/api/events/{past}/attendance", json={"mood": "good", "note": "secret note"}, headers=token(asha))
+    c.put("/api/people/asha_db/follow", headers=token(ravi))  # ravi follows asha
+    c.put("/api/people/meera_db/follow", headers=token(asha))  # asha follows meera
+    c.put("/api/people/meera_db/follow", headers=token(ravi))  # ravi follows meera (both public)
+
+    def read(who):
+        with psycopg.connect(pg, autocommit=True) as conn:
+            try:
+                as_person(conn, who)
+                notes = conn.execute("select note from public.attendances where user_id = %s", (asha,)).fetchall()
+                rows = conn.execute("select 1 from public.follows where %s in (follower_id, followee_id)", (asha,)).fetchall()
+                public_pair = conn.execute("select count(*) from public.follows where follower_id = %s and followee_id = %s", (ravi, meera)).fetchone()[0]
+                return notes, len(rows), public_pair
+            finally:
+                conn.execute("reset role")
+
+    assert read(stranger) == ([("secret note",)], 2, 1)  # public profile: as before
+    c.patch("/api/me", json={"public_profile": False}, headers=token(asha))
+    assert read(stranger) == ([], 0, 1)  # private: no "I went" notes, no follower or following rows
+    assert read(ravi)[:2] == ([], 1)  # a follower sees only their own row
+    assert read(asha) == ([("secret note",)], 2, 1)  # the owner sees everything

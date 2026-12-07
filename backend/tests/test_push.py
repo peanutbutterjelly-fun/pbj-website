@@ -136,6 +136,58 @@ def test_a_browser_that_is_gone_is_forgotten_and_a_hiccup_is_not(api, keys_on):
     assert rows(pg, me) == []
 
 
+def pushed_at(pg, nid):
+    with psycopg.connect(pg, autocommit=True) as conn:
+        return conn.execute("select pushed_at from public.notifications where id = %s", (nid,)).fetchone()[0]
+
+
+def test_a_failed_send_is_tried_again_and_sending_holds_no_locks(api, keys_on):
+    c, pg = api
+    me = person(pg, "me_p8")
+    drain(pg)
+    sub(c, me)
+    n = note(pg, me)
+
+    def busy(s, p):
+        # while sending, the claim is already saved and nothing is locked: another connection sees it and can touch the row
+        with psycopg.connect(pg, autocommit=True) as other:
+            other.execute("set lock_timeout = '1s'")
+            assert other.execute("select pushed_at from public.notifications where id = %s", (n,)).fetchone()[0] is not None
+            other.execute("update public.notifications set read_at = read_at where id = %s", (n,))
+        raise TimeoutError()
+
+    with psycopg.connect(pg, row_factory=dict_row) as conn:  # not autocommit, like the server's pooled connection
+        assert notifier.send_pushes(conn, send=busy) == 0
+    assert pushed_at(pg, n) is None  # put back for the next round
+    seen = []
+    assert run(pg, lambda s, p: seen.append(json.loads(p)["tag"])) == 1 and seen == [f"n{n}"]
+    assert pushed_at(pg, n) is not None and run(pg, lambda s, p: seen.append(1)) == 0
+
+
+def test_old_notes_do_not_pop_up(api, keys_on):
+    c, pg = api
+    me = person(pg, "me_p9")
+    drain(pg)
+    sub(c, me)
+    n = note(pg, me)
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.notifications set created_at = now() - interval '3 hours' where id = %s", (n,))
+    assert run(pg, lambda s, p: None) == 0 and pushed_at(pg, n) is None
+
+
+def test_signing_up_again_keeps_that_browser_within_the_limit(api, keys_on):
+    c, pg = api
+    me = person(pg, "me_p10")
+    first = "https://fcm.googleapis.com/fcm/send/device-first-one"
+    sub(c, me, first)
+    for i in range(push_routes.MAX_PER_PERSON - 1):
+        sub(c, me, f"https://fcm.googleapis.com/fcm/send/device-later-{i:02d}")
+    sub(c, me, first)  # the oldest browser signs up again
+    sub(c, me, "https://fcm.googleapis.com/fcm/send/device-newest-one")
+    got = [r["endpoint"] for r in rows(pg, me)]
+    assert first in got and not any(g.endswith("later-00") for g in got)
+
+
 def test_requests_open_the_dashboard():
     assert notifier.push_url("requested", "e1") == "/dashboard.html"
     assert notifier.push_url("event_alert", None) == "/spontys.html#/notifications"
