@@ -118,7 +118,7 @@ export function initEvents(k) {
       <section class="ep-hero" style="${cover(e) ? (e.spot ? "" : `background-image:url('${esc(cover(e))}')`) : `background:${PAPER[e.paper] || "var(--bread)"};color:${ink(e)}`}">${cover(e) && e.spot ? `<img class="ep-cover" src="${esc(cover(e))}" alt="" style="${spotStyle(e.spot)}" />` : ""}<span class="ep-emoji">${cover(e) ? "" : emoji(e)}</span><span class="ep-st">${past ? "Past event" : "Coming up"}</span></section>
       <header class="ep-head"><h1 class="cut">${esc(e.title)}</h1><p class="ep-meta">${when(e)}${e.time ? " · " + esc(e.time) : ""} · ${esc(e.area || "Mumbai")} · ${esc(e.price || "Free")}</p>
         <div class="ep-host">${e.mine ? `<a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(me.name || "You")}</b><small>Hosted by you</small></span>` : host ? `<a class="ep-hav" href="#/u/${esc(host.handle.slice(1))}">${bread({ name: host.name })}</a><span><a class="th-name" href="#/u/${esc(host.handle.slice(1))}">${esc(host.name)}</a><small>${esc(host.handle)}</small>${bdg(host.badge)}</span>${fBtn(host.handle)}` : ""}</div></header>
-      <div class="ep-acts">${past ? "" : `${e.real ? `<span class="ep-rsvp" id="ep-rsvp" data-eid="${esc(e.eventId)}"><a class="btn" href="${esc(e.link)}">See the event and tickets</a></span>` : EVENTS.some((x) => x.title === e.title) ? (hasTicket(e.title) ? `<a class="btn" href="#/chat/${esc(chatIdForEvent(e.title))}">✓ You have a ticket · open chat</a>` : `<button type="button" class="btn" data-ticket="${esc(e.title)}">${/free/i.test(e.price || "") ? "Reserve a spot" : "Get ticket"}</button>`) : ""}<button type="button" class="fd-rx big" data-rx-open="${esc(e.title)}" aria-haspopup="menu" aria-label="Love, like or be curious about this">${ic("heart", "1.5em")}</button>`}${e.mine ? `<a class="btn create-btn" href="#/recap/${esc(e.id)}"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>Edit your event</a><button type="button" class="btn create-btn ep-del" data-del aria-label="Delete recap" title="Delete recap"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>` : ""}</div>
+      <div class="ep-acts${past ? "" : " ep-go"}">${past ? "" : `${e.real ? `<span class="ep-rsvp" id="ep-rsvp" data-eid="${esc(e.eventId)}"><a class="btn" href="${esc(e.link)}">See the event and tickets</a></span>` : EVENTS.some((x) => x.title === e.title) ? (hasTicket(e.title) ? `<a class="btn" href="#/chat/${esc(chatIdForEvent(e.title))}">✓ You have a ticket · open chat</a>` : `<button type="button" class="btn" data-ticket="${esc(e.title)}">${/free/i.test(e.price || "") ? "Reserve a spot" : "Get ticket"}</button>`) : ""}<button type="button" class="fd-rx big" data-rx-open="${esc(e.title)}" aria-haspopup="menu" aria-label="Love, like or be curious about this">${ic("heart", "1.5em")}</button>`}${e.mine ? `<a class="btn create-btn" href="#/recap/${esc(e.id)}"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>Edit your event</a><button type="button" class="btn create-btn ep-del" data-del aria-label="Delete recap" title="Delete recap"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>` : ""}</div>
       ${past && !e.mine && !mine ? `<section class="sp-card ep-ask"><b>Were you there?</b><button type="button" class="btn create-btn" data-went="${esc(id)}">I went</button></section>` : ""}
       ${mine ? `<section class="sp-card ep-mine"><b>${MOODS.find((m) => m[0] === mine.mood)?.[1] || ""} ${MOODS.find((m) => m[0] === mine.mood)?.[2] || ""}</b>${mine.note ? `<p>${esc(mine.note)}</p>` : ""}<button type="button" class="fd-link" data-went="${esc(id)}">${mine.note ? "Edit" : "Add a note"}</button></section>` : ""}
       ${e.blurb || e.details ? `<h2 class="ep-h">About</h2><p class="ep-text">${esc(e.details || e.blurb)}</p>` : ""}
@@ -141,16 +141,22 @@ export function initEvents(k) {
     // A real event: the ticket is taken from the server (free RSVP), and the event's chat opens in Messages
     const slot = app.querySelector("#ep-rsvp");
     if (slot && !past) {
-      const link = `<a class="btn ghost" href="${esc(e.link)}">Event page</a>`;
+      const link = `<a class="fd-rx big ep-page" href="${esc(e.link)}" aria-label="Full event page" title="Full event page"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6M11 13 20 4M15 4h5v5"/></svg></a>`;
       const paintRsvp = (st) => {
         if (!slot.isConnected || !st || st.me?.is_host) return;
         const acts = slot.closest(".ep-acts");
         if (acts.nextElementSibling?.matches(".tk-card")) acts.nextElementSibling.remove();
         if (st.me?.ticket === "going") acts.insertAdjacentHTML("afterend", ticketCard(st.me.code));
         const t = st.me?.ticket;
-        if (t === "going") slot.innerHTML = `<a class="btn" href="#/chat/s:${esc(st.me.chat_id || "")}">✓ You're going · open chat</a><button type="button" class="btn ghost" data-giveback>Give back</button>`;
-        else if (t === "requested") slot.innerHTML = `<button type="button" class="btn ghost" disabled>Requested · waiting for the host</button><button type="button" class="btn ghost" data-giveback>Withdraw</button>`;
-        else if (t === "waitlist") slot.innerHTML = `<button type="button" class="btn ghost" disabled>On the waiting list · #${st.me.waitlist_position || "?"}</button><button type="button" class="btn ghost" data-giveback>Leave the list</button>`;
+        // Once you've tapped in: a status pill, the heart, a round ✕ to step back, and one line saying what happens next
+        const svg = (d) => `<svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+        const clock = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), tick = svg('<path d="m5 13 4 4L19 7"/>');
+        const drop = (label) => `<button type="button" class="fd-rx big ep-drop" data-giveback="${label}" aria-label="${label}" title="${label}">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button>`;
+        const note = (text) => `<span class="ep-left">${text}</span>`;
+        if (t === "going") slot.innerHTML = `<a class="ep-status" href="#/chat/s:${esc(st.me.chat_id || "")}">${tick}You're going</a>${link}${drop("Give back your spot")}${note("Tap the yellow button for the group chat")}`;
+        else if (t === "requested") slot.innerHTML = `<span class="ep-status">${clock}Request sent</span>${link}${drop("Withdraw request")}${note("Waiting for the host to say yes")}`;
+        else if (t === "waitlist") slot.innerHTML = `<span class="ep-status">${clock}On the list · #${st.me.waitlist_position || "?"}</span>${link}${drop("Leave the list")}${note("We'll tell you if a spot opens")}`;
+        else if (st.open && !st.waitlist && st.spots_left === 0) slot.innerHTML = `<button type="button" class="btn" disabled>Spots sold out</button>${link}`; // a full Sponty plan still has its waiting list
         else if (st.open) slot.innerHTML = `<button type="button" class="btn" data-take>${st.waitlist ? (st.spots_left === 0 ? "Join the waiting list" : "I'm in") : "Reserve a spot"}</button>${st.spots_left != null && !(st.waitlist && st.spots_left === 0) ? `<span class="ep-left">${st.spots_left} spot${st.spots_left === 1 ? "" : "s"} left</span>` : ""}${link}`;
         else return;
         slot.querySelector("[data-take]")?.addEventListener("click", async (b) => {
@@ -160,7 +166,9 @@ export function initEvents(k) {
           paintRsvp(await rsvpState(e.eventId));
         });
         slot.querySelector("[data-giveback]")?.addEventListener("click", async (b) => {
-          b.currentTarget.disabled = true;
+          const x = b.currentTarget; // an ✕ is easy to hit by accident, so it takes two taps
+          if (!x.dataset.sure) { x.dataset.sure = "1"; toast(`Tap ✕ again to ${x.dataset.giveback.toLowerCase()}`); setTimeout(() => delete x.dataset.sure, 4000); return; }
+          x.disabled = true;
           toast((await giveBackTicket(e.eventId)) ? "Done. Your spot is free again" : "We couldn't do that just now. Try again in a bit");
           paintRsvp(await rsvpState(e.eventId));
         });
