@@ -182,7 +182,7 @@ export function initScreens(k) {
   let lastPlans = planStates();
   onChatChange(() => {
     const now = planStates();
-    Object.keys(now).forEach((id) => { if (now[id] === "accepted" && lastPlans[id] !== "accepted") { const po = POSTS.find((x) => x.id === id); toast("You're in!"); } });
+    Object.keys(now).forEach((id) => { if (now[id] === "accepted" && lastPlans[id] !== "accepted") { toast("You're in!"); } });
     lastPlans = now; paintPlans();
   });
 

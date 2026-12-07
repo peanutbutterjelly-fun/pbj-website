@@ -20,8 +20,8 @@ import { startActivitySync } from "./activitySync.js";
 import { PREFIX, read, write as store, clearAll, esc, safeImg } from "./spontysStore.js";
 const app = document.getElementById("app");
 const PROFILE = PREFIX + "profile", PLACES = PREFIX + "places", PREFS = PREFIX + "prefs";
-/** Saves to this browser and says so when it couldn't. Returns true when it worked. */
-const write = (k, v) => store(k, v) || (toast("Try a smaller photo"), false);
+/** Saves to this browser and says so when it couldn't (with a hint, where there is one). Returns true when it worked. */
+const write = (k, v, why = "Couldn't save. Try again.") => store(k, v) || (toast(why), false);
 // Did this visit start on this page? (Back buttons go back only when there is somewhere inside the app to go back to.)
 if (!history.state?.pbjFirst) history.replaceState({ ...(history.state || {}), pbjFirst: true }, "");
 const firstPage = () => Boolean(history.state?.pbjFirst);
@@ -103,7 +103,7 @@ function enhanceSelects(root) {
         items[Math.max(0, Math.min(items.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))].focus();
       }
     });
-    wrap._close = close;
+    wrap._close = close; wrap._paint = paint; // _paint: shows the select's value again after code changes it
     sel.hidden = true; sel.before(wrap); wrap.append(btn, menu, sel); paint();
   });
 }
@@ -299,7 +299,7 @@ function renderEdit() {
     const hosting = host.read(), asking = host.newCall(); // private fields: kept out of the profile saved in this browser
     for (const k of Object.keys(f)) if (k.startsWith("host_")) delete f[k];
     const next = { ...profile(), ...f, badge: badgeOf(f.badge) || profile().badge, photo };
-    if (!write(PROFILE, next)) return; // always kept on this device first (the photo stays picked, so they can try a smaller one)
+    if (!write(PROFILE, next, photo ? "Couldn't save. Try a smaller photo." : undefined)) return; // always kept on this device first (the photo stays picked, so they can try a smaller one)
     // then on the account when signed in (it waits for a sign-in still being restored, and retries a photo that hasn't made it yet)
     btn.disabled = true; err.hidden = true;
     let r = await account.save(next);
@@ -401,9 +401,13 @@ function renderSettings() {
     <button class="sp-link danger" id="sp-del" type="button">Delete account</button></div>`;
   enhanceDates(app, enhanceSelects);
   const att = app.querySelector("#sp-att"); att.value = ["public", "followers", "private"].includes(p.attendedVisibility) ? p.attendedVisibility : "followers"; enhanceSelects(app);
+  let attKept = att.value; // the choice last saved; a choice that fails to save puts the menu back to it
   att.addEventListener("change", async () => {
-    const next = { ...profile(), attendedVisibility: att.value }; if (!write(PROFILE, next)) return;
-    const r = await account.saveAttended(att.value); toast(r.ok ? "Saved" : r.message); // only this setting is sent
+    const want = att.value, undo = () => { if (att.value === want) { att.value = attKept; att.closest(".dd")?._paint?.(); } };
+    if (!write(PROFILE, { ...profile(), attendedVisibility: want })) return undo();
+    const r = await account.saveAttended(want); // only this setting is sent
+    if (r.ok) { attKept = want; toast("Saved"); return; }
+    store(PROFILE, { ...profile(), attendedVisibility: attKept }); undo(); toast("Couldn't save. Try again."); // only the account can keep this one
   });
   app.querySelector("#sp-bday").addEventListener("change", async (e) => {
     const next = { ...profile(), birthday: e.target.value }; if (!write(PROFILE, next)) return;
