@@ -1708,9 +1708,8 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 .dp-clear { height: 3em; border: 1px solid var(--line); border-radius: 4px; background: var(--page); color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; }
 /* "Were you there?" strip on someone else's past event */
 .ep-acts:empty { display: none; }
-.ep-ask { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.8em 1em 0.8em 1.2em; margin: 1.2em 0; border-radius: 12px; background: #fffffa; border: 1px solid var(--line); box-shadow: none; }
+.ep-ask { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.8em 1em 0.8em 1.2em; margin: 1.2em 0; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: none; }
 .ep-ask b { font-weight: 400; }
-.ep-ask .create-btn { box-shadow: 3px 3px 0 var(--brown); min-height: 0; padding: 0.7em 1.4em; border-radius: 8px; margin: 0 3px 3px 0; flex: none; text-decoration: none; }
-.ep-ask .create-btn:hover { background: var(--bread); }
+.ep-ask .create-btn { box-shadow: 3px 3px 0 var(--brown); min-height: 44px; padding: 0.7em 1.4em; border-radius: 8px; margin: 0 3px 3px 0; flex: none; text-decoration: none; }
 .ep-ask .create-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brown); }
 .ep-note { display: block; margin-top: 0.4em; opacity: 0.6; font-size: 0.85em; }
