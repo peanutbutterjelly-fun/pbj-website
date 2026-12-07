@@ -110,11 +110,14 @@ def _follow_list(handle: str, user, db: Connection, who: str) -> dict:
         return {"private": True, "people": []}
     mine, theirs = ("follower_id", "followee_id") if who == "followers" else ("followee_id", "follower_id")
     rows = db.execute(
-        f"""select {", ".join("p." + c.strip() for c in PERSON.split(","))}
+        f"""select {", ".join("p." + c.strip() for c in PERSON.split(","))}, p.public_profile
             from public.follows f join public.profiles p on p.id = f.{mine}
             where f.{theirs} = %s and p.handle is not null order by f.created_at desc limit {SHOWN_PEOPLE}""",
         (them["id"],),
     ).fetchall()
+    for p in rows:  # someone with a private profile shows only their name, handle and photo, as on their profile page
+        if not p.pop("public_profile"):
+            p.pop("badge", None)
     return {"private": False, "people": rows}
 
 

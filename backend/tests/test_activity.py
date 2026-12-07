@@ -186,6 +186,8 @@ def test_who_follows_whom_lists(api):
     assert handles(c.get("/api/people/asha_fl/following").json()) == ["ravi_fl"]
     assert set(c.get("/api/people/asha_fl/followers").json()["people"][0]) == {"handle", "full_name", "avatar_url", "badge"}  # nothing private leaks
     assert c.get("/api/people/nobody_fl/followers").status_code == 404
+    c.patch("/api/me", json={"public_profile": False}, headers=token(meera))  # a private member in someone's list: no badge
+    assert [set(p) for p in c.get("/api/people/asha_fl/followers").json()["people"]] == [{"handle", "full_name", "avatar_url"}, {"handle", "full_name", "avatar_url", "badge"}]
     c.patch("/api/me", json={"public_profile": False}, headers=token(asha))
     for who in ({}, token(ravi)):  # a private profile shows nobody, even to a follower
         assert c.get("/api/people/asha_fl/followers", headers=who).json() == {"private": True, "people": []}
