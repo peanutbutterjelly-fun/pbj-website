@@ -144,9 +144,9 @@ export function initEvents(k) {
         const clock = svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'), tick = svg('<path d="m5 13 4 4L19 7"/>');
         const drop = (label) => `<button type="button" class="fd-rx big ep-drop" data-giveback="${label}" aria-label="${label}" title="${label}">${svg('<path d="M6 6l12 12M18 6 6 18"/>')}</button>`;
         const note = (text) => `<span class="ep-left">${text}</span>`;
-        if (t === "going") slot.innerHTML = `<a class="ep-status" href="#/chat/s:${esc(st.me.chat_id || "")}">${tick}You're going</a>${drop("Give back your spot")}${note("Tap the yellow button for the group chat")}`;
-        else if (t === "requested") slot.innerHTML = `<span class="ep-status">${clock}Request sent</span>${drop("Withdraw request")}${note("Waiting for the host to say yes")}`;
-        else if (t === "waitlist") slot.innerHTML = `<span class="ep-status">${clock}On the list · #${st.me.waitlist_position || "?"}</span>${drop("Leave the list")}${note("We'll tell you if a spot opens")}`;
+        if (t === "going") slot.innerHTML = `<a class="ep-status" href="#/chat/s:${esc(st.me.chat_id || "")}">${tick}You're going</a>${link}${drop("Give back your spot")}${note("Tap the yellow button for the group chat")}`;
+        else if (t === "requested") slot.innerHTML = `<span class="ep-status">${clock}Request sent</span>${link}${drop("Withdraw request")}${note("Waiting for the host to say yes")}`;
+        else if (t === "waitlist") slot.innerHTML = `<span class="ep-status">${clock}On the list · #${st.me.waitlist_position || "?"}</span>${link}${drop("Leave the list")}${note("We'll tell you if a spot opens")}`;
         else if (st.open) slot.innerHTML = `<button type="button" class="btn" data-take>${st.waitlist ? (st.spots_left === 0 ? "Join the waiting list" : "I'm in") : "Reserve a spot"}</button>${st.spots_left != null && !(st.waitlist && st.spots_left === 0) ? `<span class="ep-left">${st.spots_left} spot${st.spots_left === 1 ? "" : "s"} left</span>` : ""}${link}`;
         else return;
         slot.querySelector("[data-take]")?.addEventListener("click", async (b) => {
