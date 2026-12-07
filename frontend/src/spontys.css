@@ -1725,6 +1725,7 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 /* Upcoming event: small and left-aligned. Main button, then heart and event page as round icons; spots left sits underneath */
 .ep-go #ep-rsvp { display: contents; }
 .ep-go .btn { order: 1; margin: 0; }
+.ep-go .btn:disabled { opacity: 0.5; cursor: default; box-shadow: none; transform: none; animation: none; }
 .ep-go .fd-rx { order: 2; }
 .ep-go .ep-page { order: 3; text-decoration: none; }
 .ep-go .ep-left { order: 4; flex-basis: 100%; margin-top: 0.2em; opacity: 0.65; text-transform: uppercase; }
