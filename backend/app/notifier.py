@@ -122,9 +122,14 @@ def _web_push(sub: dict, payload: str) -> None:
             vapid_private_key=s.vapid_private_key, vapid_claims={"sub": s.vapid_subject}, ttl=86400, timeout=10)
 
 
+PUSH_FRESH = "30 minutes"  # older notes stay in the bell but don't pop up (say, after push keys are first added or the server was down)
+
+
 def send_pushes(db: Connection, send=None) -> int:
     """Send each new note once to every browser its person signed up. Dead sign-ups (the browser says gone) are removed.
-    Does nothing, and leaves the notes waiting, while the server has no push keys."""
+    Does nothing, and leaves the notes waiting, while the server has no push keys.
+    The batch is claimed and committed first, then sent outside any transaction (sends can be slow and must not hold locks);
+    a note whose send failed for another reason (busy, timeout) is put back to be tried again on the next round."""
     s = get_settings()
     if send is None:
         if not (s.vapid_private_key and s.vapid_public_key):
@@ -132,24 +137,40 @@ def send_pushes(db: Connection, send=None) -> int:
         send = _web_push
     # claim a batch (skip locked: two servers never send the same note)
     rows = db.execute(
-        """update public.notifications set pushed_at = now() where id in (
-             select id from public.notifications where pushed_at is null and created_at > now() - interval '2 days'
-             order by id limit 200 for update skip locked)
-           returning id, user_id, kind, body, event_id"""
+        f"""update public.notifications set pushed_at = now() where id in (
+              select id from public.notifications where pushed_at is null and created_at > now() - interval '{PUSH_FRESH}'
+              order by id limit 200 for update skip locked)
+            returning id, user_id, kind, body, event_id"""
     ).fetchall()
-    sent = 0
+    subs_by_user: dict = {}
+    if rows:
+        for sub in db.execute(
+            "select id, user_id, endpoint, p256dh, auth from public.push_subscriptions where user_id = any(%s)",
+            (list({n["user_id"] for n in rows}),),
+        ).fetchall():
+            subs_by_user.setdefault(sub["user_id"], []).append(sub)
+    db.commit()  # the claim is saved and every lock let go before anything is sent
+
+    sent, gone, retry = 0, set(), set()
     for n in rows:
-        subs = db.execute("select id, endpoint, p256dh, auth from public.push_subscriptions where user_id = %s", (n["user_id"],)).fetchall()
         payload = json.dumps({"title": PUSH_TITLES.get(n["kind"], "PB&J"), "body": n["body"], "url": push_url(n["kind"], n["event_id"]),
                               "tag": f"n{n['id']}"})
-        for sub in subs:
+        for sub in subs_by_user.get(n["user_id"], []):
+            if sub["id"] in gone:
+                continue
             try:
                 send(sub, payload)
                 sent += 1
             except Exception as err:  # noqa: BLE001  (the library raises its own error type; we only look at the answer)
                 status = getattr(getattr(err, "response", None), "status_code", None)
                 if status in (404, 410):
-                    db.execute("delete from public.push_subscriptions where id = %s", (sub["id"],))
+                    gone.add(sub["id"])
                 else:
+                    retry.add(n["id"])  # same tag, so a browser that already got it just shows it once
                     log.warning("push failed (%s): %s", status, type(err).__name__)
+    if gone:
+        db.execute("delete from public.push_subscriptions where id = any(%s)", (list(gone),))
+    if retry:
+        db.execute("update public.notifications set pushed_at = null where id = any(%s)", (list(retry),))
+    db.commit()
     return sent
