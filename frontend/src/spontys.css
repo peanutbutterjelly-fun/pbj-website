@@ -691,7 +691,6 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .fs-card { border-radius: 24px; background: var(--card); padding: 1.4em; gap: 1.1em; }
 .fs-h { font-family: var(--mono); font-weight: 700; font-size: 1.5em; letter-spacing: 0; line-height: 1.15; margin: 0.2em 0 0.4em; text-transform: uppercase; }
 .fs-ev { cursor: pointer; display: grid; grid-template-columns: 8em 1fr auto; gap: 1.2em; align-items: stretch; border: 1px solid var(--line); border-radius: 20px; padding: 0.7em; background: var(--page); transition: box-shadow 0.2s, border-color 0.2s; }
-.fs-ev.on { border-color: var(--ink); }
 .fs-ev:hover, .fs-ev.flash { box-shadow: 0 4px 14px rgba(70, 55, 33, 0.12); border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .fs-art { position: relative; border: 1px solid var(--ink); border-radius: 14px; display: grid; place-items: center; min-height: 7em; overflow: hidden; }
 .fs-art span { font-size: 3.2em; line-height: 1; }
@@ -1833,3 +1832,11 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .sp-counts [data-count] { cursor: pointer; border-radius: 12px; transition: transform 0.15s; }
 .sp-counts [data-count]:focus-visible { outline: 2px solid var(--strawberry); outline-offset: 0.4em; }
 @media (prefers-reduced-motion: reduce) { .sp-counts [data-count] { transition: none; } }
+
+/* Event cards and posts open when tapped: the name's link covers the whole card, the heart sits on top */
+.ev-go { color: inherit; text-decoration: none; }
+.ev-go::after { content: ""; position: absolute; inset: 0; }
+.fd-ev:has(.ev-go), .fs-ev { position: relative; }
+.fd-ev:has(.ev-go):hover { border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+.fd-ev:has(.ev-go) .fd-rx, .fs-ev .fd-rx { position: relative; z-index: 1; }
+.th-post { cursor: pointer; }
