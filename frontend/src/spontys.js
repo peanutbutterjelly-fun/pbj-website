@@ -17,6 +17,7 @@ import { loadRealEvents } from "./realEvents.js";
 import { loadFeatured } from "./featured.js";
 import { startChatSync } from "./chatSync.js";
 import { startActivitySync } from "./activitySync.js";
+import "./clampText.js";
 import { PREFIX, read, write as store, clearAll, esc, safeImg } from "./spontysStore.js";
 const app = document.getElementById("app");
 const PROFILE = PREFIX + "profile", PLACES = PREFIX + "places", PREFS = PREFIX + "prefs";
