@@ -791,6 +791,9 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .pe-list:has(> .empty) { display: grid; place-items: center; min-height: 18em; }
 .pe-list .empty .btn { margin-top: 1.2em; }
 .pe-list .th-plan { margin-top: 0.6em; }
+.pe-note { font-weight: 700; quotes: "“" "”"; overflow-wrap: anywhere; }
+.pe-mood { justify-self: end; background: var(--bread); color: var(--brown); border-radius: 999px; padding: 0.7em 1.1em; font-weight: 700; text-transform: uppercase; white-space: nowrap; }
+@media (max-width: 767px) { .pe-mood { grid-column: 2 / -1; justify-self: start; margin-top: -0.6em; } }
 .pp-av { display: block; text-decoration: none; }
 .pp-who { color: inherit; text-decoration: none; }
 .bd-pick { border: 0; padding: 0; margin: 1.6em 0 0; display: grid; gap: 0.7em; }

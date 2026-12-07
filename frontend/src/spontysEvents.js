@@ -58,7 +58,7 @@ export function initEvents(k) {
     return PAST.find((e) => e.id === id);
   }
   const thumb = (e) => (cover(e) ? `<span class="fd-thumb ph" style="background-image:url('${esc(cover(e))}')${e.spot ? `;background-position:${cleanSpot(e.spot).x}% ${cleanSpot(e.spot).y}%` : ""}"></span>` : `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${ink(e)}">${emoji(e)}</span>`);
-  const row = (e, tag = "", sub = "") => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${thumb(e)}<span class="fd-ev-t"><b>${esc(e.title)}</b><em>${esc(e.category || "Event")}</em><small>${esc(e.area || "")}${e.price ? " · " + esc(e.price) : ""} · ${when(e)}${sub}</small></span>${tag ? `<span class="pe-tag">${tag}</span>` : "<span></span>"}</a>`;
+  const row = (e, tag = "", sub = "", note = "", cls = "pe-tag") => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${thumb(e)}<span class="fd-ev-t"><b>${esc(e.title)}</b><em>${esc(e.category || "Event")}</em><small>${esc(e.area || "")}${e.price ? " · " + esc(e.price) : ""} · ${when(e)}${sub}</small>${note}</span>${tag ? `<span class="${cls}">${tag}</span>` : "<span></span>"}</a>`;
   const how = (kind, open, extra = "") => `<details class="hw" ${open ? "open" : ""}><summary>${HOW_TITLE[kind] || "How it works"}</summary><ol>${STEPS[kind].map(([t, d]) => `<li><b>${t}</b><span>${d}</span></li>`).join("")}</ol>${extra}</details>`;
 
   /* ---------- "I went": mood and a note ---------- */
@@ -318,7 +318,7 @@ export function initEvents(k) {
       const rows = done.map((a) => ({ a, e: find(a.ref) })).filter((x) => x.e);
       return `<div class="pe-list">${how("attended", !rows.length)}
         ${ask.map((e) => `<div class="sp-card hw-ask"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(e.title)}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div></div>`).join("")}
-        ${rows.length ? `<div class="fd-results">${rows.map(({ a, e }) => row(e, MOODS.find((m) => m[0] === a.mood)?.[1] || "", a.note ? ` · “${esc(a.note.slice(0, 40))}${a.note.length > 40 ? "…" : ""}”` : "")).join("")}</div>` : ask.length ? "" : `<p class="sp-sub hw-none">Nothing here yet. Open any past event and tap I went.</p>`}</div>`;
+        ${rows.length ? `<div class="fd-results">${rows.map(({ a, e }) => row(e, MOODS.find((m) => m[0] === a.mood)?.slice(1).join(" ") || "", "", a.note ? `<q class="pe-note">${esc(a.note.slice(0, 40))}${a.note.length > 40 ? "…" : ""}</q>` : "", "pe-mood")).join("")}</div>` : ask.length ? "" : `<p class="sp-sub hw-none">Nothing here yet. Open any past event and tap I went.</p>`}</div>`;
     }
     const rows = recaps();
     return `<div class="pe-list">${how("hosted", !rows.length, rows.length ? "" : ADD_BTN)}${rows.length ? ADD_BTN : ""}
