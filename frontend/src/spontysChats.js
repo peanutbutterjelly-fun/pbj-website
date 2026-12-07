@@ -4,6 +4,7 @@ import { EVENTS } from "./eventsData.js";
 import { personBy } from "./people.js";
 import { markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden } from "./chatSync.js";
 import { savedUserId } from "./auth.js";
+import { PREFIX, read, write } from "./spontysStore.js";
 import { notifications, seenAt, waitingDoubts, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d"; };
@@ -24,7 +25,12 @@ export function initChats(k) {
   const tagFor = (c, m) => (m.role === "question" ? `Question from the ${asker(c)}` : tag(c));
   const me = () => k.profile().handle || "";
   const bellLabel = (n) => (n ? n + " unread notification" + (n === 1 ? "" : "s") : "Notifications");
-  const bellCount = () => notifications().unread + unreadUpdates(999).length; // what the app told you + unread host updates
+  // Host updates shown on the Notifications page count as seen there (for the bell only: the chat keeps its own unread line)
+  const UPD_SEEN = PREFIX + "updates-seen";
+  const seenUpdates = () => new Set(read(UPD_SEEN, []));
+  const markUpdatesSeen = (ids) => { const s = seenUpdates(); ids.forEach((id) => s.add(id)); write(UPD_SEEN, [...s].slice(-300)); };
+  const bellCount = () => { const seen = seenUpdates(); return notifications().unread + unreadUpdates(999).filter(({ msg: m }) => !seen.has(String(m.id))).length; }; // what the app told you + host updates not yet seen
+  const paintBell = () => document.querySelectorAll("[data-bell]").forEach((b) => { const n = bellCount(); b.querySelector(".bl-dot")?.remove(); if (n) b.insertAdjacentHTML("beforeend", `<i class="bl-dot">${n > 9 ? "9+" : n}</i>`); b.setAttribute("aria-label", bellLabel(n)); });
 
   /** The bell on For you: shows how many unread notifications you have and opens the Notifications page. */
   const bell = () => { const n = bellCount(); return `<button type="button" class="sp-ico bell" data-bell aria-label="${bellLabel(n)}">${ic("bell", "1.3em")}${n ? `<i class="bl-dot">${n > 9 ? "9+" : n}</i>` : ""}</button>`; };
@@ -43,10 +49,10 @@ export function initChats(k) {
   window.addEventListener("pbj-signout", () => { noteFilter = "all"; notesFor = ""; held.clear(); });
   window.addEventListener("hashchange", () => { if (!location.hash.startsWith("#/notifications")) held.clear(); });
   /** Server notes and unread host updates in one list, newest first. */
-  const allNotes = () => [
+  const allNotes = () => { const seen = seenUpdates(); return [
     ...notifications().items.map((x) => ({ id: "n" + x.id, nid: x.id, kind: x.kind, title: x.title, body: x.body, at: Date.parse(x.created_at) || 0, unread: !x.read_at, link: x.link || "#/notifications" })),
-    ...unreadUpdates(999).map(({ chat: c, msg: m }) => ({ id: "u" + m.id, kind: "update", title: m.text, body: c.title, at: m.at, unread: true, link: `#/chat/${c.id}` })),
-  ].sort((a, b) => b.at - a.at);
+    ...unreadUpdates(999).map(({ chat: c, msg: m }) => ({ id: "u" + m.id, uid: String(m.id), kind: "update", title: m.text, body: c.title, at: m.at, unread: !seen.has(String(m.id)), link: `#/chat/${c.id}` })),
+  ].sort((a, b) => b.at - a.at); };
   function renderNotifications() {
     document.title = "Notifications — PeanutButterJelly.fun";
     const all = allNotes(), groups = NOTE_GROUPS.filter(([id, , kinds]) => !kinds || all.some((x) => kinds.includes(x.kind)));
@@ -54,6 +60,7 @@ export function initChats(k) {
     const kinds = NOTE_GROUPS.find(([id]) => id === noteFilter)[2], list = kinds ? all.filter((x) => kinds.includes(x.kind)) : all;
     const shown = notesFor && notesFor === savedUserId() ? list : list.slice(0, NOTES_SHOWN), older = list.length - shown.length;
     const fresh = notifications().items.filter((x) => !x.read_at).map((x) => x.id); // opening the page means you've seen them
+    const freshUpdates = all.filter((x) => x.uid && x.unread).map((x) => x.uid); // ...host updates too
     all.forEach((x) => { if (x.unread) held.add(x.id); });
     list.forEach((x) => { x.unread = held.has(x.id); });
     let day = "";
@@ -66,6 +73,7 @@ export function initChats(k) {
         : `<section class="sp-card msg-empty">${ic("bell", "3.4em")}<h2>Nothing yet</h2><p class="sp-sub">New events in Mumbai, reminders for events you're going to, what friends went to, your requests and updates from hosts all land here.</p></section>`}
       </div>`;
     if (fresh.length) markNotificationsRead(fresh);
+    if (freshUpdates.length) { markUpdatesSeen(freshUpdates); paintBell(); }
     app.querySelectorAll("[data-nf]").forEach((b) => b.addEventListener("click", () => { noteFilter = b.dataset.nf; renderNotifications(); }));
     app.querySelector("[data-older]")?.addEventListener("click", async (e) => {
       if (older > 0) { notesFor = savedUserId(); renderNotifications(); return; }
@@ -274,7 +282,7 @@ export function initChats(k) {
     }
     else if (h.startsWith("#/messages")) renderMessages();
     else if (h.startsWith("#/notifications")) renderNotifications();
-    document.querySelectorAll("[data-bell]").forEach((b) => { const n = bellCount(); b.querySelector(".bl-dot")?.remove(); if (n) b.insertAdjacentHTML("beforeend", `<i class="bl-dot">${n > 9 ? "9+" : n}</i>`); b.setAttribute("aria-label", bellLabel(n)); });
+    paintBell();
     document.querySelectorAll(".sp-dock [data-r='messages']").forEach((a) => a.classList.toggle("has", unreadCount() > 0));
   });
 
