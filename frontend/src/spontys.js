@@ -1,6 +1,6 @@
 // Spontys dashboard (first slice): profile, six list tiles, edit profile and settings, in the style of Corner's profile (see INSPIRATION.md).
 // Nothing is sent anywhere yet: everything is kept in this browser (localStorage) until accounts and a database exist.
-import { apiCall } from "./auth.js";
+import { apiCall, fetchMe } from "./auth.js";
 import { enhanceDates } from "./datepick.js";
 import { HOST_KINDS, KIND_ICON } from "./hostKinds.js";
 import { today } from "./assistant.js";
@@ -209,8 +209,9 @@ function renderProfile() {
       <div class="side"><select aria-label="List">${TILES.filter((t) => t[0] !== "all").map(([k, l]) => `<option value="${k}" ${x.list === k ? "selected" : ""}>${l}</option>`).join("")}</select><button class="x" aria-label="Remove">×</button></div></article>`).join("")
       : `<div class="empty"><h2>Nothing here yet</h2><p>${tile === "all" ? "Save events with the bookmark and they will show up here, ready to sort into your lists." : "Nothing in this list yet. Move something here from another list."}</p></div>`}</div>`;
   enhanceSelects(app);
-  // the real follower and following counts come from the account (made-up people live only in this browser)
-  if (account.isSignedIn()) apiCall(account.session(), `/api/people/${encodeURIComponent(handle)}/follows`).then((c) => { const b = app.querySelectorAll(".sp-counts:not(.pe-counts) b"); if (c && !c.private && b[2] && app.isConnected) { b[1].textContent = c.following; b[2].textContent = c.followers; } }).catch(() => {});
+  // the real follower and following counts come from the account (made-up people live only in this browser). The handle is the one the
+  // account has saved, never one made up from the name here (that could be someone else's). They are your own counts, so a private profile still sees them.
+  if (account.isSignedIn()) { const s = account.session(); fetchMe(s).then((me) => (me?.handle ? apiCall(s, `/api/people/${encodeURIComponent(me.handle)}/follows`) : null)).then((c) => { const b = app.querySelectorAll(".sp-counts:not(.pe-counts) b"); if (c && b[2] && app.isConnected) { b[1].textContent = c.following; b[2].textContent = c.followers; } }).catch(() => {}); }
   if (pview !== "saved") app.querySelectorAll(".sp-soon, .sp-bar, .sp-posts").forEach((n) => { n.hidden = true; });
   if (pview === "posts") app.querySelectorAll("[data-pedit]").forEach((b) => b.addEventListener("click", () => { const po = myPosts().find((x) => x.id === b.dataset.pedit); if (po) screens.editPost(po, renderProfile); }));
   // Deleting a post takes two taps: the first turns the button into "Delete?", the second really deletes it. It relaxes back after a few seconds.
