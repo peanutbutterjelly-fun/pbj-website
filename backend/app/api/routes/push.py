@@ -63,12 +63,12 @@ def subscribe(body: Subscription, user: LoggedIn, db: Db) -> Response:
         raise HTTPException(422, "That isn't a push address we can use")
     db.execute(
         """insert into public.push_subscriptions (user_id, endpoint, p256dh, auth) values (%s, %s, %s, %s)
-           on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth""",
+           on conflict (endpoint) do update set user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, created_at = now()""",
         (user.id, body.endpoint, body.keys.p256dh, body.keys.auth),
     )
     db.execute(
         """delete from public.push_subscriptions where user_id = %s and id not in
-             (select id from public.push_subscriptions where user_id = %s order by id desc limit %s)""",
+             (select id from public.push_subscriptions where user_id = %s order by created_at desc, id desc limit %s)""",
         (user.id, user.id, MAX_PER_PERSON),
     )
     return Response(status_code=204)
