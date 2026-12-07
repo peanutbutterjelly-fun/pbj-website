@@ -4,7 +4,7 @@ Read this first in a new chat, then `CLAUDE.md`, `PLAN.md` and `INSPIRATION.md`.
 
 ## Who and what
 - Owner: non-technical founder. Explain things in plain language, small steps, commit progress.
-- Site: PeanutButterJelly.fun, "Mining Hidden Gems Around You", Mumbai, playful PB&J brand.
+- Site: PeanutButterJelly.fun, "Mining Hidden Gems Around You", Mumbai, playful PBJ brand.
 - Desktop-first, but the phone version must look great too. We launch only when both are ready.
 - Pushing: the owner pushes via GitHub Desktop ("Push origin"). Terminal pushes fail on the GitHub login.
 

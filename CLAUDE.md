@@ -1,13 +1,13 @@
 # PeanutButterJelly.fun — Project Notes
 
 ## Brand
-- **Name:** PeanutButterJelly.fun (short form: PB&J)
+- **Name:** PeanutButterJelly.fun (short form: PBJ, always written without an "&")
 - **Tagline:** "Mining Hidden Gems Around You"
 - **Audience & place:** Built for Mumbai. Content, examples, and copy should feel local to Mumbai.
 
 ## Look & Feel
 - **Style:** Playful and bouncy. Rounded corners, soft shadows, gentle bounce/wiggle animations on buttons and cards. Friendly, fun, never corporate.
-- **Colors (PB&J sandwich palette, placeholders until the owner shares the final palette):**
+- **Colors (PBJ sandwich palette, placeholders until the owner shares the final palette):**
   - Peanut butter: warm tan/caramel (e.g. `#C68B3E`)
   - Jelly: grape purple (e.g. `#6B2D5C`) and strawberry red (e.g. `#D7263D`)
   - **Chosen palette: Deep Jam (light):** cream background `#F8F8F0`, text `#463721`, bread/primary `#FFE386`, optional pop `#F0A830`, crust `#8A4B1E`, jam/secondary `#C2184F`, accent `#463721`. Applied in `frontend/src/style.css`. **Locked pair, we switch between them:** Dark = background `#463721`, text `#F8F8F0`, jam `#C2184F` (bread, crust and pop unchanged). Dark is applied by setting `data-theme="dark"` on `<html>`; light is the default. Preview at `frontend/palettes.html`.
