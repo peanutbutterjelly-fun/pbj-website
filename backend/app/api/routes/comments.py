@@ -93,7 +93,7 @@ def delete_comment(comment_id: int, user: LoggedIn, db: Db) -> Response:
 
 
 @router.get("/comment-counts")
-def counts(viewer: OptionalUser, db: Db, ids: Annotated[str, Query(max_length=1500)]) -> dict:
+def counts(viewer: OptionalUser, db: Db, ids: Annotated[str, Query(max_length=4500)]) -> dict:  # room for 50 keys of up to ~85 characters
     wanted = [i for i in dict.fromkeys(ids.split(",")) if 3 <= len(i) <= 40][:50]
     if not wanted:
         return {}

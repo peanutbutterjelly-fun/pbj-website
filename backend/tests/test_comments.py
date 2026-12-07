@@ -32,6 +32,8 @@ def test_write_read_and_count(api):
     mine = c.get(f"/api/events/{eid}/comments", headers=token(asha)).json()["comments"]
     assert [x["mine"] for x in mine] == [False, True] and [x["can_delete"] for x in mine] == [False, True]
     assert c.get(f"/api/comment-counts?ids={eid},nothing-here").json() == {eid: 2}
+    many = ",".join([eid] + [f"mine:{'0' * 36}:p{i:02d}-" + "x" * 25 for i in range(49)])  # a full page of long keys still works
+    assert len(many) > 3500 and c.get(f"/api/comment-counts?ids={many}").json() == {eid: 2}
 
 
 def test_who_may_comment(api):
