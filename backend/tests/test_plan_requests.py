@@ -114,6 +114,8 @@ def test_the_host_checks_people_in_by_tick_or_code(api):
     assert r["handle"] == "pr4a" and r["already"] is False and r["checked_in_at"]
     assert c.post(f"/api/events/{eid}/check-in", json={"code": code_a}, headers=token(host)).json()["already"] is True
     assert c.get(f"/api/events/{eid}/guests", headers=token(host)).json()["checked_in"] == 1
+    state = c.get(f"/api/events/{eid}/rsvp").json()  # anyone can read the count, and it is only a number
+    assert state["checked_in"] == 1 and "guests" not in state
     assert c.post(f"/api/events/{eid}/check-in", json={"code": "00000000"}, headers=token(host)).status_code == 404
     assert c.post(f"/api/events/{eid}/check-in", json={"code": "NOT-A-CODE"}, headers=token(host)).status_code == 422
     # a code from another event doesn't work here; people not going can't be checked in

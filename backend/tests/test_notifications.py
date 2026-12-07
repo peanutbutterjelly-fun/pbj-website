@@ -11,7 +11,7 @@ import psycopg  # noqa: E402
 from psycopg.rows import dict_row  # noqa: E402
 
 from app import notifier  # noqa: E402
-from tests.test_events_chats import api, event, person, token  # noqa: E402,F401  (api is a fixture)
+from tests.test_events_chats import api, as_person, event, person, token  # noqa: E402,F401  (api is a fixture)
 
 
 def notes(pg, uid, kind=None):
@@ -31,9 +31,25 @@ def switch(pg, uid, **flags):
             conn.execute(f"update public.profiles set {name} = %s where id = %s", (value, uid))
 
 
+def real_host(pg, uid):
+    """Someone who finished the welcome steps (name and what kind of host they are), as the server marks it."""
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.profiles set host_kind = 'Host', onboarded_at = now() where id = %s", (uid,))
+    return uid
+
+
+def alerted(pg, eid):
+    with psycopg.connect(pg, autocommit=True, row_factory=dict_row) as conn:
+        return conn.execute("select alerted_at from public.events where id = %s", (eid,)).fetchone()["alerted_at"]
+
+
+def announced(pg, who, *eids):
+    return [n["event_id"] for n in notes(pg, who, "event_alert") if n["event_id"] in eids]
+
+
 def test_a_new_event_is_announced_once_to_members_with_alerts_on(api):
     c, pg = api
-    host, fan, quiet, elsewhere = person(pg, "host_n1"), person(pg, "fan_n1"), person(pg, "quiet_n1"), person(pg, "far_n1")
+    host, fan, quiet, elsewhere = real_host(pg, person(pg, "host_n1")), person(pg, "fan_n1"), person(pg, "quiet_n1"), person(pg, "far_n1")
     switch(pg, quiet, notify_event_alerts=False)
     with psycopg.connect(pg, autocommit=True) as conn:
         conn.execute("update public.profiles set city = 'Pune' where id = %s", (elsewhere,))
@@ -56,6 +72,68 @@ def test_plans_and_past_events_are_not_announced(api):
     plan, old = event(pg, host, kind="guestlist"), event(pg, host, start=-3)
     jobs(pg)
     assert [n for n in notes(pg, fan, "event_alert") if n["event_id"] in (plan, old)] == []
+
+
+def test_only_real_hosts_events_are_announced(api):
+    c, pg = api
+    guest, fan = person(pg, "guest_spam1"), person(pg, "fan_spam1")
+    spam = event(pg, guest)  # any signed-in member can save a "published" event straight to Supabase
+    jobs(pg)
+    assert announced(pg, fan, spam) == []
+    assert alerted(pg, spam) is not None  # passed over once, not looked at again on every run
+    real_host(pg, guest)
+    jobs(pg)
+    assert announced(pg, fan, spam) == []  # finishing the welcome steps later doesn't announce it after all
+    real = event(pg, guest)
+    jobs(pg)
+    assert announced(pg, fan, real) == [real]
+
+
+def test_at_most_three_events_per_host_a_day(api):
+    c, pg = api
+    host, fan = real_host(pg, person(pg, "host_cap1")), person(pg, "fan_cap1")
+    first = [event(pg, host) for _ in range(4)]
+    jobs(pg)
+    assert announced(pg, fan, *first) == first[:3]
+    assert alerted(pg, first[3]) is not None  # the extra one is passed over, not retried forever
+    with psycopg.connect(pg, autocommit=True) as conn:  # deleting the announced events doesn't free up the day's allowance
+        as_person(conn, host)
+        conn.execute("delete from public.events where id = any(%s)", (first,))
+    again = event(pg, host)
+    jobs(pg)
+    assert announced(pg, fan, again) == []
+    with psycopg.connect(pg, autocommit=True) as conn:  # a day later it's allowed again
+        conn.execute("update public.event_alerts_sent set sent_at = now() - interval '25 hours' where host_id = %s", (host,))
+    tomorrow = event(pg, host)
+    jobs(pg)
+    assert announced(pg, fan, tomorrow) == [tomorrow]
+
+
+def test_hosts_cannot_rearm_an_alert_from_the_website(api):
+    c, pg = api
+    host, fan = real_host(pg, person(pg, "host_rearm1")), person(pg, "fan_rearm1")
+    eid = event(pg, host)
+    jobs(pg)
+    sent_at = alerted(pg, eid)
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("delete from public.notifications where event_id = %s", (eid,))
+        as_person(conn, host)
+        conn.execute("update public.events set alerted_at = null, data = data || '{\"title\": \"Buy now\"}' where id = %s", (eid,))
+        conn.execute("insert into public.events (id, status, data, alerted_at) values ('pre-marked-x1', 'published', '{}', now())")
+    assert alerted(pg, eid) == sent_at
+    assert alerted(pg, "pre-marked-x1") is None
+    jobs(pg)
+    assert announced(pg, fan, eid) == []
+
+
+def test_hidden_cancelled_and_draft_events_are_not_announced(api):
+    c, pg = api
+    host, fan = real_host(pg, person(pg, "host_hid1")), person(pg, "fan_hid1")
+    hidden, cancelled, draft = event(pg, host), event(pg, host, status="cancelled"), event(pg, host, status="draft")
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.events set hidden_at = now() where id = %s", (hidden,))
+    jobs(pg)
+    assert announced(pg, fan, hidden, cancelled, draft) == []
 
 
 def ist_day(offset):
@@ -102,6 +180,16 @@ def test_a_private_attended_list_tells_no_one(api):
     host, asha, ravi = person(pg, "host_n5"), person(pg, "asha_n5"), person(pg, "ravi_n5")
     c.put("/api/people/asha_n5/follow", headers=token(ravi))
     assert c.patch("/api/me", json={"attended_visibility": "private"}, headers=token(asha)).status_code == 200
+    eid = event(pg, host, start=-1)
+    c.put(f"/api/events/{eid}/attendance", json={"mood": "loved", "note": ""}, headers=token(asha))
+    assert notes(pg, ravi, "friend_activity") == []
+
+
+def test_a_private_profile_tells_no_one(api):
+    c, pg = api
+    host, asha, ravi = person(pg, "host_n6"), person(pg, "asha_n6"), person(pg, "ravi_n6")
+    c.put("/api/people/asha_n6/follow", headers=token(ravi))
+    assert c.patch("/api/me", json={"attended_visibility": "public", "public_profile": False}, headers=token(asha)).status_code == 200
     eid = event(pg, host, start=-1)
     c.put(f"/api/events/{eid}/attendance", json={"mood": "loved", "note": ""}, headers=token(asha))
     assert notes(pg, ravi, "friend_activity") == []
