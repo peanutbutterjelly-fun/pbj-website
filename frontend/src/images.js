@@ -36,9 +36,9 @@ function uploadProblem(err) {
   return "storage";
 }
 
-// Shrink a picked file to at most maxWidth pixels wide. Photos become JPEGs (small); a PNG or WebP with see-through parts
+// Shrink a picked file to at most maxWidth pixels wide (and maxHeight tall, if given). Photos become JPEGs (small); a PNG or WebP with see-through parts
 // (most logos) stays a PNG so its background stays see-through.
-export function shrinkImage(file, maxWidth = 1200) {
+export function shrinkImage(file, maxWidth = 1200, maxHeight = Infinity) {
   if (!TYPES.includes(file.type)) return Promise.reject(new ImageProblem("type"));
   if (file.size > MAX_MB * 1024 * 1024) return Promise.reject(new ImageProblem("big"));
   return new Promise((resolve, reject) => {
@@ -46,7 +46,7 @@ export function shrinkImage(file, maxWidth = 1200) {
     const url = URL.createObjectURL(file);
     img.onload = async () => {
       URL.revokeObjectURL(url);
-      let width = Math.min(img.width, maxWidth), clear = null;
+      let width = Math.min(img.width, maxWidth, (img.width * maxHeight) / img.height), clear = null;
       // draw, and if the result is still over the storage limit (a big see-through PNG can be), try again smaller
       for (let tries = 0; tries < 6; tries++) {
         const c = document.createElement("canvas");

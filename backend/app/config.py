@@ -12,6 +12,9 @@ class Settings(BaseSettings):
     environment: str = "development"
     # Website addresses allowed to call the API from a browser
     cors_origins: list[str] = ["http://localhost:5173"]
+    # The API's own help pages (/docs, /redoc, /openapi.json) list every route, admin ones too. Off unless switched on
+    # (API_DOCS=true in a local .env); never on the live server.
+    api_docs: bool = False
 
     # Supabase project, e.g. https://xxxx.supabase.co (used to check login tokens)
     supabase_url: str = ""
