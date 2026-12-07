@@ -120,6 +120,7 @@ export function initAccount({ esc, toast, onProfile }) {
     try { const me = await fetchMe(session); return Object.fromEntries(Object.entries(NOTIFY).map(([k, col]) => [k, me[col] !== false])); } catch { return null; }
   }
   async function saveNotifyPref(key, on) {
+    if (!readyDone) await ready; // a tap before the saved sign-in is back must still reach the account
     if (!session || !NOTIFY[key]) return { ok: true }; // signed out: it stays on this device only
     try { await saveMe(session, { [NOTIFY[key]]: Boolean(on) }); return { ok: true }; }
     catch (err) { return { ok: false, message: err?.status === 401 ? "You've been signed out, so that wasn't saved. Sign in and try again." : "We couldn't save that just now. Try again in a bit." }; }
