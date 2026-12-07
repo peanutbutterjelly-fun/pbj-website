@@ -76,9 +76,11 @@ export function initScreens(k) {
 
   // The one reaction button every event card has: shows your pick, opens the Love / Like / Curious tray
   const rxBtn = (e, cls = "") => { const r = reactions()[e.title]; return `<button type="button" class="fd-rx ${cls} ${r ? "on " + r : ""}" data-rx-open="${esc(e.title)}" aria-haspopup="menu" aria-label="${r ? "Your pick: " + RX[r].label : "Love, like or be curious about this"}">${ic(r ? RX[r].icon : "heart", "1.5em")}</button>`; };
+  // An event's name as a link to its page. The link stretches over the whole card, so a tap anywhere but the heart opens it.
+  const evGo = (e) => `<a class="ev-go" href="#/e/${esc(evId(e))}">${esc(e.title)}</a>`;
   // One event card: little coloured tile, name, kind, area · price, and a save button (saves to "Want to go")
   const evCard = (e) => `<div class="fd-ev" data-t="${esc(e.title)}"><span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${esc(e.title.slice(0, 1))}</span>
-    <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${esc(e.category)}</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)}</small></span>
+    <span class="fd-ev-t"><b>${evGo(e)}</b><em>${esc(e.category)}</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)}</small></span>
     ${rxBtn(e)}</div>`;
   /* ---------- People: badges, follow buttons, the thread ---------- */
   const KINDS = { music: "🎷", workshop: "🏺", comedy: "🎤", vinyl: "💿", film: "🎬", food: "🍜", art: "🎨", games: "🎲", outdoors: "🚲", market: "🛍️" };
@@ -92,7 +94,7 @@ export function initScreens(k) {
     <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${esc(e.category)} · past</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)}${e.going ? ` · ${e.going} went` : ""}</small></span><span class="pe-tag">Past</span></a>`;
   /** One row for any event: the live ones can be saved with the heart, the past ones show how many went. */
   const evRow = (e) => (isPast(e) ? pastRow(e) : `<div class="fd-ev pe-ev"><span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${KINDS[e.kind] || "✨"}</span>
-    <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${esc(e.category)} · coming up</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)} · ${esc(e.time)}</small></span>${rxBtn(e)}</div>`);
+    <span class="fd-ev-t"><b>${evGo(e)}</b><em>${esc(e.category)} · coming up</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)} · ${esc(e.time)}</small></span>${rxBtn(e)}</div>`);
   // "I'm in" is a request: the planner accepts, and only then are you in the plan's group chat
   const planBtn = (po) => { const st = planState(po.id);
     return `<button type="button" class="btn small ${st === "none" ? "" : "ghost"}" data-in="${esc(po.id)}" data-st="${st}" aria-pressed="${st !== "none"}">${st === "accepted" ? "You're in ✓ Open chat" : st === "requested" ? "Requested · waiting" : "I'm in"}</button>`; };
@@ -109,12 +111,19 @@ export function initScreens(k) {
   const threadPost = (po) => {
     const pe = person(po); if (!pe) return "";
     const ev = po.ev ? upcoming().find((e) => e.title === po.ev) || byRef(po.ev) : null, past = po.past ? byRef(po.past) : null;
-    return `<article class="fd-post th-post"><a class="fd-av th-av" href="#/u/${esc(pe.handle.slice(1))}" aria-label="${esc(pe.name)}'s profile">${bread({ name: pe.name })}</a><div class="fd-body">
+    const go = ev || past;
+    return `<article class="fd-post th-post"${go ? ` data-go="#/e/${esc(evId(go))}"` : ""}><a class="fd-av th-av" href="#/u/${esc(pe.handle.slice(1))}" aria-label="${esc(pe.name)}'s profile">${bread({ name: pe.name })}</a><div class="fd-body">
       <header class="th-head"><span class="th-who"><a class="th-name" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a><small>${esc(pe.handle)} · ${esc(po.ago)}</small></span>${fBtn(pe.handle)}</header>${bdg(pe.badge)}
       <p class="fd-text">${esc(po.text)}</p>${ev ? evCard(ev) : ""}${past ? pastRow(past) : ""}${po.plan ? planCard(po) : ""}
       <div class="fd-acts">${postBtn("post:" + po.id, pe.name + "'s post")}</div></div></article>`;
   };
   const thread = (list) => list.map(threadPost).join("");
+  // Tapping a post goes to the event it talks about; a post without one opens its comments
+  app.addEventListener("click", (e) => {
+    const post = e.target.closest(".th-post");
+    if (!post || e.defaultPrevented || e.target.closest("a, button, input, textarea, summary, [role=button], .th-plan") || String(getSelection())) return;
+    if (post.dataset.go) location.hash = post.dataset.go; else post.querySelector(".fd-cmt")?.click();
+  });
   /** Your own posts (made with "+" > add an event or gem), laid out like everyone else's. Kept in this browser for now, so only you see them. */
   const agoOf = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? "just now" : m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; };
   const RATE = { fav: "⭐ Favorite", rec: "👍 Recommend", ok: "🙂 Just okay" };
@@ -126,7 +135,8 @@ export function initScreens(k) {
     const card = ev ? evCard(ev) : past ? pastRow(past)
       : `<div class="fd-ev"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.title)}</b><em>${esc(t.label)}</em><small>${esc(meta)}</small></span><span></span></div>`;
     const tags = [RATE[po.rate], ...(po.vibes || []), po.buddy ? "👯 Looking for a buddy" : ""].filter(Boolean);
-    return `<article class="fd-post th-post th-own"><a class="fd-av th-av" href="#/profile" aria-label="Your profile">${bread(me)}</a><div class="fd-body">
+    const go = ev || past;
+    return `<article class="fd-post th-post th-own"${go ? ` data-go="#/e/${esc(evId(go))}"` : ""}><a class="fd-av th-av" href="#/profile" aria-label="Your profile">${bread(me)}</a><div class="fd-body">
       <header class="th-head"><span class="th-who"><a class="th-name" href="#/profile">${esc(name)}</a><small>${esc(handle)} · ${esc(agoOf(po.at))}</small></span><span class="th-you">Only you for now</span></header>${bdg(me.badge)}
       <p class="th-type">${t.em} ${esc(t.label)}</p>${po.text ? `<p class="fd-text">${esc(po.text)}</p>` : ""}
       ${po.photos?.length ? `<div class="mp-photos n${po.photos.length}">${po.photos.map((u) => (safeImg(u) ? `<img src="${esc(safeImg(u))}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />` : "")).join("")}</div>` : ""}
@@ -427,7 +437,7 @@ export function initScreens(k) {
   const MX = (lon) => (lon - 67) * 10, MY = (lat) => (38 - lat) * 10;
   const NS = "http://www.w3.org/2000/svg", sv = (tag, at = {}, parent) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); parent?.append(n); return n; };
 
-  let onResize = null;
+  let onResize = null, resume = null; // resume: the Ask FUN question you left to look at an event
   function renderSearch(q0 = "") {
     document.title = "Ask FUN — PeanutButterJelly.fun";
     app.innerHTML = `<div class="fs" id="fs">
@@ -505,21 +515,16 @@ export function initScreens(k) {
     };
     res.addEventListener("pointerover", (ev) => { const c = ev.target.closest(".fs-ev[data-n]"); if (c) hiPin(+c.dataset.n); });
     res.addEventListener("pointerleave", () => hiPin(0));
-    let sel = 0; // tapping a card zooms the map to its pin; tapping it again zooms back out
-    res.addEventListener("click", (ev) => {
-      const c = ev.target.closest(".fs-ev[data-n]"); if (!c || ev.target.closest("[data-rx-open]")) return;
-      const n = +c.dataset.n, pin = pins.find((p) => p.n === n); if (!pin) return;
-      sel = sel === n ? 0 : n; res.querySelectorAll(".fs-ev.on").forEach((x) => x.classList.remove("on")); if (sel) c.classList.add("on");
-      flyTo(sel ? fitView([[pin.x, pin.y]]) : fitView(pins.map((p) => [p.x, p.y])));
-    });
+    // tapping a result opens the event; remember the question so Back brings the same answers
+    res.addEventListener("click", (ev) => { const a = ev.target.closest("a.ev-go"); if (a) resume = { q: asked, href: a.getAttribute("href") }; });
     app.querySelector("#fs-x").addEventListener("click", () => renderSearch());
 
     // ----- the thread -----
-    let run = 0, shown = [], first = true; // a newer question cancels the older one
+    let run = 0, shown = [], first = true, asked = ""; // a newer question cancels the older one
     const live = () => { if (!fs.classList.contains("live")) { fs.classList.add("live"); paint(fitView([])); } window.scrollTo({ top: 0 }); };
     const bot = () => { const d = document.createElement("div"); d.className = "as-bot"; res.append(d); return d; };
     const evBig = (e, n) => `<article class="fs-ev" data-n="${n}" data-t="${esc(e.title)}"><div class="fs-art" style="background:${PAPER[e.paper] || "var(--bread)"}"><span>${KIND[e.kind] || "✨"}</span><b>${n}</b></div>
-      <div class="fs-info"><h3>${esc(e.title)}</h3><em>${esc(e.category)}</em><small><span>${esc(e.area)}</span> · <span>${esc(e.price)}</span> · <span>${when(e)}</span> · <span>${esc(e.time)}</span></small></div>${rxBtn(e)}</article><p class="fs-blurb">${esc(e.blurb)}</p>`;
+      <div class="fs-info"><h3>${evGo(e)}</h3><em>${esc(e.category)}</em><small><span>${esc(e.area)}</span> · <span>${esc(e.price)}</span> · <span>${when(e)}</span> · <span>${esc(e.time)}</span></small></div>${rxBtn(e)}</article><p class="fs-blurb">${esc(e.blurb)}</p>`;
     const setChips = (events, q) => {
       const out = []; if (events[0]) out.push(`more ${events[0].category.toLowerCase()}`);
       out.push(/free/i.test(q) ? "date night under ₹1,000" : "something free to do"); out.push(/weekend/i.test(q) ? "this month" : "this weekend");
@@ -545,15 +550,15 @@ export function initScreens(k) {
       if (!r.ok) { ans.innerHTML = `<p>${r.reason === "not-connected" ? "I can't step outside PBJ just yet, because my outside connection isn't switched on. Everything on PBJ is still here for you." : "I couldn't reach outside PBJ just now. Please try again in a bit."}</p>`; return; }
       ans.innerHTML = `<p class="as-tag">From outside PBJ. Not checked by us, so double-check before you go.</p><p>${esc(r.answer)}</p>${r.items.length ? `<div class="fd-results">${r.items.map((it) => `<a class="fd-ev as-out" href="${esc(safeUrl(it.url))}" target="_blank" rel="noopener noreferrer"><span class="fd-thumb">${esc(String(it.title || "?").slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(it.title || "")}</b><small>${esc(it.note || "")}</small></span></a>`).join("")}</div>` : ""}`;
     };
-    const go = async (q) => {
+    const go = async (q, quiet = false) => {
       q = q.trim(); if (!q) return;
-      const id = ++run; live(); first = false;
+      const id = ++run; asked = q; live(); first = false;
       const me = document.createElement("div"); me.className = "as-me"; me.textContent = q; res.append(me); me.scrollIntoView({ block: "nearest", behavior: "smooth" });
       clearPins(); shown = []; const box = bot();
       const { events, picks } = lookUp(q, places()), mine = searchPicks(q, places()), ws = words(q), areas = [...new Set(events.map((e) => e.area))];
       const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
       const rows = [["🔎", `scanning ${plural(upcoming().length, "upcoming event")} on PBJ`, `${events.length} look like a match`], ["📍", areas.length ? `checking ${areas.slice(0, 3).join(", ")}` : "checking the neighbourhoods", `${plural(areas.length, "neighbourhood")} in play`], ["👀", `looking for ${ws.slice(0, 4).join(", ") || "anything fun"}`, `found ${plural(events.length, "event")}`], ["💛", "matching it with your saves", mine.length ? `${plural(mine.length, "pick")} of yours fit` : "nothing saved for this yet"]];
-      if (!(await stepsList(box, rows, id))) return;
+      if (!quiet && !(await stepsList(box, rows, id))) return;
       const ans = document.createElement("div"); ans.className = "as-answer fs-card"; box.append(ans);
       if (events.length) {
         const main = events.length > 4 ? events.slice(0, 3) : events, rest = events.slice(main.length); shown = events.slice();
@@ -572,7 +577,7 @@ export function initScreens(k) {
           addPins(more, from); flyTo(fitView(pins.map((p) => [p.x, p.y]))); find.textContent = "look beyond PBJ";
         });
       } else if (picks.length) {
-        ans.innerHTML = `<p>Nothing new on PBJ for that, but you have ${plural(picks.length, "pick")} that match.</p><div class="fd-results">${picks.map((p) => `<div class="fd-ev"><span class="fd-thumb">${esc(p.title.slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(p.title)}</b><em>${esc(LISTNAME[p.list] || "Saved")}</em><small>${esc(p.area)}</small></span><span></span></div>`).join("")}</div>`; setChips([], q);
+        ans.innerHTML = `<p>Nothing new on PBJ for that, but you have ${plural(picks.length, "pick")} that match.</p><div class="fd-results">${picks.map((p) => { const e = upcoming().find((x) => x.title === p.title) || PAST.find((x) => x.title === p.title); return e ? evRow(e) : `<div class="fd-ev"><span class="fd-thumb">${esc(p.title.slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(p.title)}</b><em>${esc(LISTNAME[p.list] || "Saved")}</em><small>${esc(p.area)}</small></span><span></span></div>`; }).join("")}</div>`; setChips([], q);
       } else {
         ans.innerHTML = `<p>I couldn't find anything for “${esc(q)}” on PBJ yet. Would you like to try something else, or should I step out of the zone to fetch what you need?</p><div class="as-btns"><button type="button" class="btn small ghost" data-else>Try something else</button><button type="button" class="btn small" data-out>Step out of the zone</button></div>`;
         ans.querySelector("[data-else]").addEventListener("click", (e) => { e.currentTarget.parentElement.remove(); form.q.value = ""; form.q.focus(); });
@@ -587,7 +592,9 @@ export function initScreens(k) {
     if (onResize) removeEventListener("resize", onResize);
     onResize = () => { if (!fs.isConnected) { removeEventListener("resize", onResize); onResize = null; } else if (fs.classList.contains("live")) paint(fitView(pins.map((p) => [p.x, p.y]))); };
     addEventListener("resize", onResize);
-    if (q0) go(q0);
+    const back = resume; resume = null;
+    if (back) go(back.q, true).then(() => { const a = res.querySelector(`a.ev-go[href="${back.href}"]`); if (!a) return; const more = a.closest("details"); if (more) more.open = true; a.scrollIntoView({ block: "center" }); });
+    else if (q0) go(q0);
   }
 
   /* ---------- Someone's profile (opens from any name or photo in the thread) ---------- */
