@@ -4,7 +4,6 @@ import { EVENTS } from "./eventsData.js";
 import { personBy } from "./people.js";
 import { markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden } from "./chatSync.js";
 import { savedUserId } from "./auth.js";
-import { pushState, turnOnPush } from "./push.js";
 import { PREFIX, read, write } from "./spontysStore.js";
 import { notifications, seenAt, waitingDoubts, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
@@ -75,10 +74,6 @@ export function initChats(k) {
       </div>`;
     if (fresh.length) markNotificationsRead(fresh);
     if (freshUpdates.length) { markUpdatesSeen(freshUpdates); paintBell(); }
-    // offer pop-ups once, while they can be turned on and haven't been
-    pushState(k.account.session()).then((st) => { const box = app.querySelector(".nt-page"); if (st !== "off" || !box?.isConnected || Notification.permission !== "default") return;
-      box.insertAdjacentHTML("afterbegin", `<section class="sp-card nt-pop"><div><b>Get these as pop-ups</b><p class="sp-sub">On this device, even when PBJ is closed.</p></div><button type="button" class="btn small" data-pop>Turn on</button></section>`);
-      box.querySelector("[data-pop]").addEventListener("click", async () => { const r = await turnOnPush(k.account.session()); if (r.ok) { toast("Pop-ups are on"); box.querySelector(".nt-pop")?.remove(); } else toast(r.message); }); });
     app.querySelectorAll("[data-nf]").forEach((b) => b.addEventListener("click", () => { noteFilter = b.dataset.nf; renderNotifications(); }));
     app.querySelector("[data-older]")?.addEventListener("click", async (e) => {
       if (older > 0) { notesFor = savedUserId(); renderNotifications(); return; }
