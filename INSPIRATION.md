@@ -32,7 +32,7 @@ _The first thing people see at the top of the homepage._
   2. The screen turns white and a tiny picture appears in the middle, framed by small corner marks like a camera viewfinder.
   3. The picture grows from that small box until it fills the whole screen.
   4. Full-screen photos and video of their events flick past, with the hand-drawn logo in the middle inside the viewfinder marks.
-- **Where I'd use it:** When our site first opens, with the loading text **"ooze the fun"**. The small framed picture grows to fill the screen and reveals the hero and mascot. We can swap black and white for our PB&J colours.
+- **Where I'd use it:** When our site first opens, with the loading text **"ooze the fun"**. The small framed picture grows to fill the screen and reveals the hero and mascot. We can swap black and white for our PBJ colours.
 - **Screenshot:** inspiration/
 - **To plan for:** Keep it short (a second or two) so people on mobile data aren't kept waiting, and ideally show it only on the first visit, not every time someone switches tabs.
 
@@ -156,7 +156,7 @@ _Characters, illustrations, and personality._
 - **Link:** https://demos.gsap.com/demo/image-sequence
 - **Code:** https://codepen.io/GreenSock/pen/VwgevYW (uses GSAP's ScrollTrigger)
 - **What I like:** The image lights up and looks like a scene from a commercial.
-- **Where I'd use it:** For my mascot: a 3D PB&J sandwich that builds itself as people scroll (not interactive, just scroll-driven).
+- **Where I'd use it:** For my mascot: a 3D PBJ sandwich that builds itself as people scroll (not interactive, just scroll-driven).
 - **Screenshot:** inspiration/
 
 #### How it would work
@@ -207,4 +207,4 @@ _Anything that doesn't fit above._
 
 ## Corner app: the bottom bar and its screens (8 screenshots in inspiration/corner-app-*)
 - **Where I'd use it:** The Spontys dashboard. A floating bottom bar (for you, map, messages, search, profile) with a separate round "+" button. **For you** feed (city, for you / friends tabs, bell, colour-dot filter chips, invite-friends card, "what you missed", posts, "lists for you" carousel, "top curators"), **Search** ("personalized search" with suggestion cards and an "ask for anything" bar), **Messages** (banner, empty state with a button), and the **+ menu** (create a post, create a list, collaborative list, imports).
-- **To plan for:** Ours shows PB&J's events and hidden gems in Mumbai, not places. Map, chats, collaborative lists and imports start as "coming soon". Our own colours, ticket and toast look, not Corner's blue.
+- **To plan for:** Ours shows PBJ's events and hidden gems in Mumbai, not places. Map, chats, collaborative lists and imports start as "coming soon". Our own colours, ticket and toast look, not Corner's blue.

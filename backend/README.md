@@ -1,4 +1,4 @@
-# PB&J backend
+# PBJ backend
 
 The server for PeanutButterJelly.fun, built with [FastAPI](https://fastapi.tiangolo.com/) (Python). This is a starter for now: one health check route, settings, and a test.
 

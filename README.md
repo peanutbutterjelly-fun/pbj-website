@@ -1,14 +1,14 @@
-# PeanutButterJelly (PB&J)
+# PeanutButterJelly (PBJ)
 
-**Mining Hidden Gems Around You.** PB&J helps people in Mumbai find small, good things to do: workshops, gigs, pop-ups, supper clubs and last-minute plans with new people. Hosts list their events, members find them, and everyone stays in touch through the event's own group chat.
+**Mining Hidden Gems Around You.** PBJ helps people in Mumbai find small, good things to do: workshops, gigs, pop-ups, supper clubs and last-minute plans with new people. Hosts list their events, members find them, and everyone stays in touch through the event's own group chat.
 
-![The PB&J home page: the sandwich mascot over the words Peanut Butter Jelly, with the folder tabs on the right](docs/screenshots/home-desktop.jpg)
+![The PBJ home page: the sandwich mascot over the words Peanut Butter Jelly, with the folder tabs on the right](docs/screenshots/home-desktop.jpg)
 
 ## The three parts
 
 | Part | Where | Who it's for | What it does |
 |---|---|---|---|
-| **The website** | `/` | Anyone | Six folder tabs: **Home**, **Events**, **About**, **List Your Event**, **Meet Our Hosts** and **Know More**. Tells people what PB&J is, shows events and collects sign-ups from guests, hosts and brands. |
+| **The website** | `/` | Anyone | Six folder tabs: **Home**, **Events**, **About**, **List Your Event**, **Meet Our Hosts** and **Know More**. Tells people what PBJ is, shows events and collects sign-ups from guests, hosts and brands. |
 | **The Spontys app** | `/spontys.html` | Members and Sponty planners | A phone-first app: **For you** (posts, highlights, lists), **Ask FUN** (search in plain words), **Messages** (each event's group chat) and a **Profile** with saved, attended and hosted events. |
 | **The host dashboard** | `/dashboard.html` | People who run events | Sign in, create an event in 8 steps, publish it, run its chat, check guests in at the door, coupons and sales. Every published event gets its own public page at `/e/<event-name>-<id>`. |
 
