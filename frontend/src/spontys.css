@@ -1677,6 +1677,19 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 /* For you: hosts' newest published events (src/realEvents.js) */
 .fd-listed-list { display: grid; gap: 0.8em; margin: 0 0 2em; }
 
+/* the lists heading keeps its distance from the tiles (the "soon" chips that used to sit between them are gone) */
+.sp-tiles ~ .sp-bar { margin-top: 2.6em; }
+
+/* Find people: the search bar is white with a thin border and a yellow border when typing, like the one in Ask FUN */
+.pp-bar { background: var(--card); border: 1.5px solid var(--line); padding: 0 1.6em; }
+.pp-bar input { color: var(--ink); }
+.pp-bar input::placeholder { color: var(--ink); opacity: 0.7; } /* 0.7 keeps "Search" readable on white (about 4.7:1) */
+.pp-bar:focus-within { border-color: var(--bread); box-shadow: none; }
+
+/* Pop-up messages (toasts) sat behind the bottom bar, so taps on "coming soon" buttons seemed to do nothing: lift them above it */
+/* The bar sits 1.2em up and is 5.4em tall in the same text size as the toast, so 7.6em clears it at every width */
+body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6em)); z-index: 80; max-width: calc(100vw - 2rem); text-align: center; }
+
 /* ---- The website's own calendar (src/datepick.js): looks like the events dashboard's ---- */
 .dp { position: relative; min-width: 0; }
 .dp-btn { width: 100%; height: 3.2em; display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0 1.1em 0 1.2em; border: 1px solid var(--ink); border-radius: 16px; background: var(--card); color: var(--ink); font: inherit; text-transform: uppercase; text-align: left; cursor: pointer; }
@@ -1715,3 +1728,5 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 .ep-note { display: block; margin-top: 0.4em; opacity: 0.6; font-size: 0.85em; }
 .fd-didgo { margin-bottom: 1.2em; }
 .fd-didgo a { text-decoration: underline; }
+
+

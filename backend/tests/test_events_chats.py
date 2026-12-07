@@ -6,7 +6,8 @@ import json
 import threading
 import time
 import uuid
-from datetime import date, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import jwt
 import pytest
@@ -70,7 +71,8 @@ def as_person(conn, uid):
 
 
 def day(offset: int) -> str:
-    return (date.today() + timedelta(days=offset)).isoformat()
+    # The server counts "today" in Mumbai time, so the tests must too (the CI computer runs on UTC).
+    return (datetime.now(ZoneInfo("Asia/Kolkata")).date() + timedelta(days=offset)).isoformat()
 
 
 def event(pg, host, kind="open", status="published", qty=50, tickets=None, start=3, end=None) -> str:
