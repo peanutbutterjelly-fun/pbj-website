@@ -200,6 +200,7 @@ export function initScreens(k) {
         if (st === "requested") go(); else needVerified("join").then((ok) => { if (ok) go(); });
         return; }
       const so = ev.target.closest("[data-soon]"); if (so) { toast(so.dataset.soon); return; }
+      if (ev.target.closest("[data-people]")) { openPeople(); return; }
       if (ev.target.closest("[data-invite]")) invite();
     });
   };
@@ -343,7 +344,7 @@ export function initScreens(k) {
           ${hl.length > 1 ? `<div class="fd-pill"><button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button></div>` : ""}</div>
         </section></div>` : ""}
       ${listsBlock()}
-      <div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-soon="Search people from the messages tab">find people</button></div>
+      <div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>
       ${peopleStrip(suggest(6))}
       </aside></div>
       <p class="sp-sub fd-note">Sample people and events for now. The real ones arrive with PB&J's hosts.</p>`;
