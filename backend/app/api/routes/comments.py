@@ -2,12 +2,14 @@
   - GET    /api/events/{id}/comments   the comments on an event, newest first (anyone who may see the event)
   - POST   /api/events/{id}/comments   write one (signed in); the event's host gets a note in the bell
   - DELETE /api/comments/{id}          the writer, or the event's host, takes one down
-  - GET    /api/comment-counts?ids=…   how many comments each of up to 50 events has (for the little bubble)
+  - GET/POST /api/posts/{key}/comments   the same for a post (key: "post:t3" for a shared sample post, "mine:<your id>:<post id>" for your own)
+  - GET    /api/comment-counts?ids=…   how many comments each of up to 50 events or posts has (for the little bubble)
 
 The table is in supabase/migrations/…_event_comments.sql and only this server touches it, so every route checks who is asking:
 an event counts only if the person may see it (listed and not hidden by staff, or their own).
 """
 
+import re
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query, Response
@@ -20,8 +22,11 @@ from app.db import get_db
 router = APIRouter(tags=["comments"])
 Db = Annotated[Connection, Depends(get_db)]
 EventId = Annotated[str, Path(pattern=r"^[a-z0-9-]{3,40}$")]
+PostKey = Annotated[str, Path(pattern=r"^(post:[A-Za-z0-9_-]{1,30}|mine:[0-9a-f-]{36}:[A-Za-z0-9_-]{1,30})$")]
 HOURLY = 20  # per person, so one account can't flood an event
 SHOWN = 100
+POST_KEY = re.compile(r"^(post:[A-Za-z0-9_-]{1,30}|mine:[0-9a-f-]{36}:[A-Za-z0-9_-]{1,30})$")
+EVENT_ID = re.compile(r"^[a-z0-9-]{3,40}$")
 
 
 class CommentIn(BaseModel):
@@ -38,6 +43,15 @@ def _event(db: Connection, event_id: str, viewer) -> dict:
     if row is None:
         raise HTTPException(404, "Event not found")
     return row
+
+
+def _post(key: str, viewer, writing: bool = False) -> None:
+    """A post's comments: shared sample posts are open to everyone; someone's own post only to them."""
+    if key.startswith("mine:"):
+        if viewer is None or key.split(":")[1] != str(viewer.id):
+            raise HTTPException(404, "Post not found")
+    elif writing and viewer is None:
+        raise HTTPException(401, "Sign in to comment")
 
 
 def _shape(r: dict, viewer_id, host_id) -> dict:
@@ -80,10 +94,46 @@ def add_comment(event_id: EventId, body: CommentIn, user: LoggedIn, db: Db) -> d
     return _shape({**row, "body": text, "user_id": user.id, **me}, user.id, ev["host_id"])
 
 
+def _list(db: Connection, where: str, arg, viewer, host_id) -> dict:
+    rows = db.execute(
+        f"""select c.id, c.body, c.created_at, c.user_id, p.handle, p.full_name, p.avatar_url
+            from public.event_comments c join public.profiles p on p.id = c.user_id
+            where {where} order by c.id desc limit %s""", (arg, SHOWN)).fetchall()
+    n = db.execute(f"select count(*) as n from public.event_comments c where {where}", (arg,)).fetchone()["n"]
+    return {"count": n, "comments": [_shape(r, viewer.id if viewer else None, host_id) for r in rows]}
+
+
+def _write(db: Connection, user, where_col: str, subject, text: str) -> tuple[dict, dict]:
+    recent = db.execute("select count(*) as n from public.event_comments where user_id = %s and created_at > now() - interval '1 hour'", (user.id,)).fetchone()["n"]
+    if recent >= HOURLY:
+        raise HTTPException(429, "That's a lot of comments in an hour. Try again a little later.")
+    me = db.execute("select handle, full_name, avatar_url from public.profiles where id = %s", (user.id,)).fetchone()
+    if me is None or not me["handle"]:
+        raise HTTPException(409, "Finish setting up your profile first")
+    row = db.execute(f"insert into public.event_comments ({where_col}, user_id, body) values (%s, %s, %s) returning id, created_at", (subject, user.id, text)).fetchone()
+    return row, me
+
+
+@router.get("/posts/{key}/comments")
+def list_post_comments(key: PostKey, viewer: OptionalUser, db: Db) -> dict:
+    _post(key, viewer)
+    return _list(db, "c.post_key = %s", key, viewer, None)
+
+
+@router.post("/posts/{key}/comments", status_code=201)
+def add_post_comment(key: PostKey, body: CommentIn, user: LoggedIn, db: Db) -> dict:
+    _post(key, user, writing=True)
+    text = body.body.strip()
+    if not text:
+        raise HTTPException(422, "Write something first")
+    row, me = _write(db, user, "post_key", key, text)
+    return _shape({**row, "body": text, "user_id": user.id, **me}, user.id, None)
+
+
 @router.delete("/comments/{comment_id}", status_code=204)
 def delete_comment(comment_id: int, user: LoggedIn, db: Db) -> Response:
     row = db.execute(
-        """select c.user_id, e.host_id from public.event_comments c join public.events e on e.id = c.event_id where c.id = %s""", (comment_id,)).fetchone()
+        """select c.user_id, e.host_id from public.event_comments c left join public.events e on e.id = c.event_id where c.id = %s""", (comment_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "Comment not found")
     if user.id not in (row["user_id"], row["host_id"]):
@@ -94,11 +144,18 @@ def delete_comment(comment_id: int, user: LoggedIn, db: Db) -> Response:
 
 @router.get("/comment-counts")
 def counts(viewer: OptionalUser, db: Db, ids: Annotated[str, Query(max_length=4500)]) -> dict:  # room for 50 keys of up to ~85 characters
-    wanted = [i for i in dict.fromkeys(ids.split(",")) if 3 <= len(i) <= 40][:50]
+    every = list(dict.fromkeys(ids.split(",")))[:50]
+    out: dict = {}
+    keys = [k for k in every if POST_KEY.match(k) and (not k.startswith("mine:") or (viewer and k.split(":")[1] == str(viewer.id)))]
+    if keys:
+        out.update({r["post_key"]: r["n"] for r in db.execute(
+            "select post_key, count(*) as n from public.event_comments where post_key = any(%s) group by post_key", (keys,)).fetchall()})
+    wanted = [i for i in every if EVENT_ID.match(i)]
     if not wanted:
-        return {}
+        return out
     rows = db.execute(
         """select c.event_id, count(*) as n from public.event_comments c join public.events e on e.id = c.event_id
            where c.event_id = any(%s) and (e.status <> 'draft' and e.hidden_at is null or e.host_id = %s) group by c.event_id""",
         (wanted, viewer.id if viewer else None)).fetchall()
-    return {r["event_id"]: r["n"] for r in rows}
+    out.update({r["event_id"]: r["n"] for r in rows})
+    return out

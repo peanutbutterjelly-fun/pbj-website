@@ -87,3 +87,45 @@ def test_a_flood_is_stopped(api):
     eid = event(pg, host)
     codes = [say(c, eid, asha, f"c{i}").status_code for i in range(22)]
     assert codes.count(201) == 20 and codes[-1] == 429
+
+
+# ---- comments on posts ----
+
+def test_comments_on_a_shared_sample_post(api):
+    c, pg = api
+    asha, ravi = person(pg, "asha_c6"), person(pg, "ravi_c6")
+    r = c.post("/api/posts/post:t1/comments", json={"body": "Save me a mug!"}, headers=token(asha))
+    assert r.status_code == 201 and r.json()["mine"] is True
+    c.post("/api/posts/post:t1/comments", json={"body": "Same"}, headers=token(ravi))
+    got = c.get("/api/posts/post:t1/comments").json()  # no login needed to read; everyone sees the same ones
+    assert got["count"] == 2 and [x["body"] for x in got["comments"]] == ["Same", "Save me a mug!"]
+    assert c.get("/api/comment-counts?ids=post:t1,post:t2").json() == {"post:t1": 2}
+    assert c.post("/api/posts/post:t1/comments", json={"body": "hi"}).status_code == 401
+    assert c.post("/api/posts/post:t1/comments", json={"body": "  "}, headers=token(asha)).status_code == 422
+    assert c.delete(f"/api/comments/{r.json()['id']}", headers=token(ravi)).status_code == 403  # only your own (no host here)
+    assert c.delete(f"/api/comments/{r.json()['id']}", headers=token(asha)).status_code == 204
+
+
+def test_your_own_post_is_only_yours(api):
+    c, pg = api
+    asha, ravi = person(pg, "asha_c7"), person(pg, "ravi_c7")
+    key = f"mine:{asha}:p1abc"
+    assert c.post(f"/api/posts/{key}/comments", json={"body": "note to self"}, headers=token(asha)).status_code == 201
+    assert c.get(f"/api/posts/{key}/comments", headers=token(asha)).json()["count"] == 1
+    assert c.get(f"/api/posts/{key}/comments", headers=token(ravi)).status_code == 404  # not someone else's
+    assert c.post(f"/api/posts/{key}/comments", json={"body": "hi"}, headers=token(ravi)).status_code == 404
+    assert c.get(f"/api/posts/{key}/comments").status_code == 404
+    assert c.get(f"/api/comment-counts?ids={key}", headers=token(asha)).json() == {key: 1}
+    assert c.get(f"/api/comment-counts?ids={key}", headers=token(ravi)).json() == {}
+    assert c.post("/api/posts/not-a-key/comments", json={"body": "x"}, headers=token(asha)).status_code == 422
+
+
+def test_events_and_posts_dont_mix(api):
+    c, pg = api
+    host, asha = person(pg, "host_c8"), person(pg, "asha_c8")
+    eid = event(pg, host)
+    say(c, eid, asha, "about the event")
+    c.post("/api/posts/post:t9/comments", json={"body": "about the post"}, headers=token(asha))
+    assert [x["body"] for x in c.get(f"/api/events/{eid}/comments").json()["comments"]] == ["about the event"]
+    assert [x["body"] for x in c.get("/api/posts/post:t9/comments").json()["comments"]] == ["about the post"]
+    assert c.get(f"/api/comment-counts?ids={eid},post:t9").json() == {eid: 1, "post:t9": 1}
