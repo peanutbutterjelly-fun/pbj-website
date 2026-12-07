@@ -365,7 +365,7 @@ function hostingFields(box, go) {
     asked = Boolean(d.wants_call);
     loaded = true;
   };
-  if (account.configured()) account.hosting().then((d) => { if (!box.isConnected || !d) return; box.hidden = false; go.hidden = false; draw(d); })
+  if (account.configured()) account.hosting().then((d) => { if (!box.isConnected || !d) return; box.hidden = false; go.hidden = false; draw(d); if (location.hash === "#/edit/hosting") box.scrollIntoView({ block: "start" }); })
     .catch(() => { if (!box.isConnected) return; box.hidden = false; body.innerHTML = `<p class="sp-sub">Couldn't load these just now. They stay as they were.</p>`; });
   /* Why this can't be saved yet (and takes the person to the box), or "" when all is well */
   const check = () => {
