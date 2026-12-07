@@ -194,6 +194,49 @@ def test_a_private_profile_shows_only_name_and_photo(api):
     assert c.get("/api/people/asha_pp").json()["private"] is False
 
 
+def test_who_follows_whom_lists(api):
+    c, pg = api
+    asha, ravi, meera = person(pg, "asha_fl"), person(pg, "ravi_fl"), person(pg, "meera_fl")
+    c.put("/api/people/asha_fl/follow", headers=token(ravi))
+    c.put("/api/people/asha_fl/follow", headers=token(meera))
+    c.put("/api/people/ravi_fl/follow", headers=token(asha))
+    handles = lambda r: [p["handle"] for p in r["people"]]
+    assert handles(c.get("/api/people/asha_fl/followers").json()) == ["meera_fl", "ravi_fl"]  # newest first, no login needed
+    assert handles(c.get("/api/people/asha_fl/following").json()) == ["ravi_fl"]
+    assert set(c.get("/api/people/asha_fl/followers").json()["people"][0]) == {"handle", "full_name", "avatar_url", "badge"}  # nothing private leaks
+    assert c.get("/api/people/nobody_fl/followers").status_code == 404
+    c.patch("/api/me", json={"public_profile": False}, headers=token(meera))  # a private member is left out of others' lists
+    assert handles(c.get("/api/people/asha_fl/followers").json()) == ["ravi_fl"]
+    assert [set(p) for p in c.get("/api/people/asha_fl/followers", headers=token(meera)).json()["people"]] == [
+        {"handle", "full_name", "avatar_url"}, {"handle", "full_name", "avatar_url", "badge"}]  # they still see themselves, without a badge
+    c.patch("/api/me", json={"public_profile": False}, headers=token(asha))
+    for who in ({}, token(ravi)):  # a private profile shows nobody, even to a follower
+        assert c.get("/api/people/asha_fl/followers", headers=who).json() == {"private": True, "people": []}
+        assert c.get("/api/people/asha_fl/following", headers=who).json() == {"private": True, "people": []}
+    assert len(c.get("/api/people/asha_fl/followers", headers=token(asha)).json()["people"]) == 2  # the owner sees their own
+
+
+def test_public_lists_do_not_give_away_a_private_members_follows(api):
+    """Meera is private: adding up public people's lists must not rebuild who she follows or who follows her."""
+    c, pg = api
+    asha, ravi, meera, kabir = person(pg, "asha_fx"), person(pg, "ravi_fx"), person(pg, "meera_fx"), person(pg, "kabir_fx")
+    c.put("/api/people/asha_fx/follow", headers=token(meera))  # meera follows asha and ravi
+    c.put("/api/people/ravi_fx/follow", headers=token(meera))
+    c.put("/api/people/meera_fx/follow", headers=token(asha))  # asha follows meera
+    c.put("/api/people/asha_fx/follow", headers=token(ravi))
+    c.patch("/api/me", json={"public_profile": False}, headers=token(meera))
+    handles = lambda path, who: [p["handle"] for p in c.get(path, headers=who).json()["people"]]
+    for who in ({}, token(kabir)):  # signed out, and a third person
+        assert handles("/api/people/asha_fx/followers", who) == ["ravi_fx"]
+        assert handles("/api/people/ravi_fx/followers", who) == []
+        assert handles("/api/people/asha_fx/following", who) == []
+        assert c.get("/api/people/meera_fx/followers", headers=who).json() == {"private": True, "people": []}
+    assert handles("/api/people/asha_fx/following", token(meera)) == ["meera_fx"]  # meera still sees herself
+    assert handles("/api/people/asha_fx/followers", token(asha)) == ["ravi_fx", "meera_fx"]  # and asha her own list
+    c.patch("/api/me", json={"public_profile": True}, headers=token(meera))
+    assert handles("/api/people/asha_fx/followers", {}) == ["ravi_fx", "meera_fx"]  # public again: back in the lists
+
+
 def test_the_database_keeps_a_private_profile_private(api):
     """Signed-in people can read some tables straight from Supabase, so the database rules must hide what the server hides."""
     c, pg = api
