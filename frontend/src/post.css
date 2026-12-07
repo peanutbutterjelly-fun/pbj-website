@@ -75,6 +75,7 @@ textarea.po-in { min-height: 7em; line-height: 1.35; }
 .po-save { display: block; width: 100%; margin: 20px 0 5px; min-height: 52px; border: 0; border-radius: 14px; background: #ffe386; color: #463721; font: inherit; font-size: 1.1em; text-transform: uppercase; cursor: pointer; box-shadow: 5px 5px 0 #463721; transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s, background 0.15s; }
 .po-save:hover { background: #ffd95c; }
 .po-save:active { transform: translate(3px, 3px); box-shadow: 2px 2px 0 #463721; }
+.po-save:disabled { opacity: 0.6; cursor: wait; transform: none; box-shadow: 5px 5px 0 #463721; } /* waiting for a photo to finish */
 .po-back :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 @media (max-width: 767px) {
   .po-back { padding: 0; place-items: end center; }
