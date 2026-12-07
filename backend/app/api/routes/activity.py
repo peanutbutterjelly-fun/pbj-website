@@ -223,6 +223,8 @@ class AttendanceIn(BaseModel):
 @router.put("/events/{event_id}/attendance")
 def i_went(event_id: EventId, body: AttendanceIn, user: LoggedIn, db: Db) -> dict:
     ev = _event(db, event_id, user.id)
+    if ev["status"] == "cancelled":
+        raise HTTPException(409, "This event was cancelled")
     if not ev["started"]:
         raise HTTPException(409, "You can say you went once the event has started")
     row = db.execute(

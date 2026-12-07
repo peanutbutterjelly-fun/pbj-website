@@ -99,6 +99,25 @@ def test_i_went_only_once_it_started(api):
     assert r["mood"] == "loved" and r["note"] == "Best night"
     assert c.put(f"/api/events/{past}/attendance", json={"note": "x" * 281}, headers=token(asha)).status_code == 422
     assert [a["event_id"] for a in c.get("/api/me/attendances", headers=token(asha)).json()] == [past]
+    # the event page shows how many members said they went: a bare number, even for someone whose list is private
+    assert c.get(f"/api/events/{past}/rsvp").json()["said_went"] == 1
+    assert c.patch("/api/me", json={"attended_visibility": "private"}, headers=token(asha)).status_code == 200
+    state = c.get(f"/api/events/{past}/rsvp").json()
+    assert state["said_went"] == 1 and "asha_w" not in str(state)
+    assert c.get(f"/api/events/{upcoming}/rsvp").json()["said_went"] == 0
+
+
+def test_no_i_went_for_a_cancelled_event(api):
+    c, pg = api
+    host, asha, ravi, fan = person(pg, "host_cw"), person(pg, "asha_cw"), person(pg, "ravi_cw"), person(pg, "fan_cw")
+    past = event(pg, host, start=-2)
+    assert c.put(f"/api/events/{past}/attendance", json={"mood": "good"}, headers=token(asha)).status_code == 200
+    set_status(pg, host, past, "cancelled")
+    c.put("/api/people/ravi_cw/follow", headers=token(fan))
+    assert c.put(f"/api/events/{past}/attendance", json={"mood": "loved"}, headers=token(ravi)).status_code == 409
+    with psycopg.connect(pg) as conn:  # so the people who follow them hear nothing about it
+        assert conn.execute("select count(*) from public.notifications where user_id = %s and kind = 'friend_activity'", (fan,)).fetchone()[0] == 0
+    assert c.get(f"/api/events/{past}/rsvp").json()["said_went"] == 0  # an earlier "I went" isn't counted either
 
 
 def test_who_sees_the_events_someone_went_to(api):
