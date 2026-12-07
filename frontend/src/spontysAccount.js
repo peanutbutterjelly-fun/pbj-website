@@ -179,7 +179,7 @@ export function initAccount({ esc, toast, onProfile }) {
       r = await save(p, { skipHandle: true });
       if (r.ok) { const h = await claimHandle(me, p.handle, true); toast(`@${p.handle} was taken${h ? `, so you're @${h} for now. Change it in Edit profile` : ". Pick another one in Edit profile"}`); return; }
     }
-    toast(r.ok ? "Your saved profile is now on your account" : r.message);
+    toast(r.ok ? "Profile saved" : r.message);
   }
 
   /* ---------- Reading from the server (only when someone signs in or the page opens signed in) ---------- */
@@ -249,7 +249,7 @@ export function initAccount({ esc, toast, onProfile }) {
       try {
         const { error } = await signOut();
         if (error) { say2("Couldn't sign out. Check your connection and try again.", "bad"); out.disabled = false; return; }
-        forget(); toast("Signed out. Your profile was cleared from this device"); close();
+        forget(); toast("Signed out"); close();
       } catch { say2("Couldn't sign out. Check your connection and try again.", "bad"); out.disabled = false; }
     });
     back.addEventListener("submit", async (e) => {

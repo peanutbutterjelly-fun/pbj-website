@@ -71,7 +71,7 @@ export function initScreens(k) {
 
   const invite = async () => {
     const url = location.origin + "/";
-    try { if (navigator.share) await navigator.share({ title: "PBJ", text: "Hidden gems around Mumbai", url }); else { await navigator.clipboard.writeText(url); toast("Link copied. Send it to your friends"); } } catch {}
+    try { if (navigator.share) await navigator.share({ title: "PBJ", text: "Hidden gems around Mumbai", url }); else { await navigator.clipboard.writeText(url); toast("Link copied"); } } catch {}
   };
 
   // The one reaction button every event card has: shows your pick, opens the Love / Like / Curious tray
@@ -182,7 +182,7 @@ export function initScreens(k) {
   let lastPlans = planStates();
   onChatChange(() => {
     const now = planStates();
-    Object.keys(now).forEach((id) => { if (now[id] === "accepted" && lastPlans[id] !== "accepted") { const po = POSTS.find((x) => x.id === id); toast(`${personBy(po?.by)?.name || "The planner"} accepted you. You're in the group chat`); } });
+    Object.keys(now).forEach((id) => { if (now[id] === "accepted" && lastPlans[id] !== "accepted") { toast("You're in!"); } });
     lastPlans = now; paintPlans();
   });
 
@@ -201,7 +201,7 @@ export function initScreens(k) {
         const go = () => {
           if (st === "accepted") { location.hash = "#/chat/" + chatIdForPlan(id); return; }
           const now = requestPlan(id); paintPlans();
-          toast(now === "requested" ? `Request sent. ${personBy(po.by)?.name || "The planner"} will accept you, then you're added to the group chat` : "Request withdrawn");
+          toast(now === "requested" ? "Request sent!" : "Request withdrawn");
         };
         // asking to join (or opening a plan's chat) needs a verified identity; withdrawing a request never does
         if (st === "requested") go(); else needVerified("join").then((ok) => { if (ok) go(); });
@@ -300,7 +300,7 @@ export function initScreens(k) {
     back.addEventListener("click", (e) => {
       if (e.target === back || e.target.closest(".ct-x")) return close();
       const b = e.target.closest("[data-city]"); if (!b) return;
-      if (b.dataset.city === "Mumbai") close(); else toast(`${b.dataset.city} is coming soon. We'll tell you when we get there`);
+      if (b.dataset.city === "Mumbai") close(); else toast(`${b.dataset.city} is coming soon`);
     });
     requestAnimationFrame(() => { back.classList.add("show"); input.focus({ preventScroll: true }); });
   }
@@ -562,7 +562,7 @@ export function initScreens(k) {
           ${rest.length ? `<details class="fs-more"><summary>${plural(rest.length, "more event")} we considered</summary><div class="fd-results">${rest.map((e, i) => evBig(e, main.length + i + 1)).join("")}</div></details>` : ""}
           <button type="button" class="btn fs-find" data-find>find more</button>`;
         addPins(events); flyTo(fitView(pins.map((p) => [p.x, p.y]))); setChips(events, q);
-        ans.querySelectorAll("[data-th]").forEach((b) => b.addEventListener("click", () => { ans.querySelectorAll("[data-th]").forEach((x) => x.classList.toggle("on", x === b)); toast(b.dataset.th === "up" ? "Thanks! FUN will remember that" : "Noted. Try asking it another way"); }));
+        ans.querySelectorAll("[data-th]").forEach((b) => b.addEventListener("click", () => { ans.querySelectorAll("[data-th]").forEach((x) => x.classList.toggle("on", x === b)); toast(b.dataset.th === "up" ? "Thanks!" : "Noted"); }));
         const find = ans.querySelector("[data-find]");
         if (!upcoming().some((x) => !shown.includes(x))) find.textContent = "look beyond PBJ"; // nothing left here, so the button goes further out
         find.addEventListener("click", () => {

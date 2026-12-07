@@ -78,7 +78,7 @@ export function initChats(k) {
     app.querySelector("[data-older]")?.addEventListener("click", async (e) => {
       if (older > 0) { notesFor = savedUserId(); renderNotifications(); return; }
       e.currentTarget.disabled = true; notesFor = savedUserId();
-      if (!(await loadOlderNotifications())) toast("Couldn't load older ones just now. Try again in a bit.");
+      if (!(await loadOlderNotifications())) toast("Couldn't load. Try again.");
       if (location.hash.startsWith("#/notifications")) renderNotifications();
     });
   }
@@ -165,7 +165,7 @@ export function initChats(k) {
       if (f) {
         const n = compose.querySelector("#ch-dn"); f.d.value = typing; n.textContent = typing.length; if (focus) f.d.focus();
         f.d.addEventListener("input", () => { n.textContent = f.d.value.length; });
-        f.addEventListener("submit", (e) => { e.preventDefault(); const t = f.d.value; f.d.value = ""; if (sendDoubt(id, t)) toast(`Sent to ${cur.host.name}. Only they can see it`); else if (t.trim()) toast("That couldn't be sent. Keep it under 160 characters"); });
+        f.addEventListener("submit", (e) => { e.preventDefault(); const t = f.d.value; f.d.value = ""; if (sendDoubt(id, t)) toast("Sent privately"); else if (t.trim()) toast("Keep it under 160 characters"); });
       }
     };
     const offline = () => { const o = app.querySelector("#ch-off"); if (o) o.hidden = navigator.onLine; paintCompose(); };
@@ -174,7 +174,7 @@ export function initChats(k) {
     app.querySelector("[data-more]").addEventListener("click", () => openOptions(id));
     app.querySelector("[data-going]").addEventListener("click", () => openGoing(id));
     paint(); paintCompose();
-    box.addEventListener("click", (e) => { const b = e.target.closest("[data-opt]"); if (!b) return; const card = b.closest("[data-q]"); const f = card.querySelector(".ch-qnote input"); if (answerQuestion(id, card.dataset.q, b.dataset.opt, f?.value || "")) toast(`Thanks, the ${asker(chatById(id))} sees your answer`); });
+    box.addEventListener("click", (e) => { const b = e.target.closest("[data-opt]"); if (!b) return; const card = b.closest("[data-q]"); const f = card.querySelector(".ch-qnote input"); if (answerQuestion(id, card.dataset.q, b.dataset.opt, f?.value || "")) toast("Answer sent"); });
     box.addEventListener("submit", (e) => { const f = e.target.closest(".ch-qnote"); if (!f) return; e.preventDefault(); const card = f.closest("[data-q]"), cur = chatById(id), q = questionById(cur, card.dataset.q); if (q?.answers.me && answerQuestion(id, q.id, q.answers.me.option, f.n.value)) toast("Note saved"); });
     // Called when a message or a setting changes while this chat is open. It marks read only when something is unread,
     // because markRead itself announces a change, which would call this again forever.
@@ -223,7 +223,7 @@ export function initChats(k) {
         sw.disabled = true; sw.setAttribute("aria-checked", on);
         const ok = await saveHidden(c, !on);
         sw.disabled = false;
-        if (!ok) { sw.setAttribute("aria-checked", !on); toast("Couldn't save that just now. Try again in a bit."); return; }
+        if (!ok) { sw.setAttribute("aria-checked", !on); toast("Couldn't save. Try again."); return; }
         back.querySelector(".ch-whos").innerHTML = list({ ...(chatById(id) || c), hidden: !on });
       });
     });
@@ -236,7 +236,7 @@ export function initChats(k) {
       back.querySelector("[data-yes]").addEventListener("click", async (e) => {
         const yes = e.currentTarget; yes.disabled = true;
         const left = await leaveChat(id); close();
-        if (!left) { toast("Couldn't leave just now. Check your connection and try again."); return; }
+        if (!left) { toast("Couldn't leave. Try again."); return; }
         toast("You left the chat"); location.hash = "#/messages";
       });
     });
@@ -247,7 +247,7 @@ export function initChats(k) {
       <fieldset class="ch-reasons"><legend class="sr">Reason</legend>${REPORT_REASONS.map((r, i) => `<label class="ch-reason"><input type="radio" name="r" value="${esc(r)}" ${i === 0 ? "checked" : ""} /> ${esc(r)}</label>`).join("")}</fieldset>
       <textarea name="n" maxlength="300" placeholder="Anything else we should know? (optional)" aria-label="More details"></textarea>
       <div class="wd-btns"><button type="button" class="btn small ghost" data-cancel>Cancel</button><button type="submit" class="btn small">Send report</button></div></form>`, (back, close) => {
-      back.querySelector("#ch-rep").addEventListener("submit", (e) => { e.preventDefault(); const f = e.target; reportChat(id, f.r.value, f.n.value); close(); toast("Thanks. The PBJ team will look at it"); });
+      back.querySelector("#ch-rep").addEventListener("submit", (e) => { e.preventDefault(); const f = e.target; reportChat(id, f.r.value, f.n.value); close(); toast("Report sent"); });
     });
   }
 
@@ -267,7 +267,7 @@ export function initChats(k) {
     back.addEventListener("click", (ev2) => { if (ev2.target === back || ev2.target.closest("[data-cancel]")) close(); });
     back.querySelector("form").addEventListener("submit", (ev2) => {
       ev2.preventDefault(); const id = buyTicket(title, { loggedIn: true }); close();
-      toast("You're in. The group chat is in Messages"); after?.(id);
+      toast("You're in!"); after?.(id);
     });
     requestAnimationFrame(() => { back.classList.add("show"); back.querySelector("button[type=submit]").focus({ preventScroll: true }); });
   }
