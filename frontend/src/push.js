@@ -1,4 +1,4 @@
-// Push messages ("pop-ups" even when PB&J is closed), for the Spontys app. The server side is backend/app/api/routes/push.py;
+// Push messages ("pop-ups" even when PBJ is closed), for the Spontys app. The server side is backend/app/api/routes/push.py;
 // the page that shows them is public/sw.js. Nothing here runs until the person taps a button: we never ask for permission on our own.
 import { apiCall, apiReady } from "./auth.js";
 
@@ -67,10 +67,10 @@ export async function turnOffPush(session) {
 
 /** The line under the switch in Settings. */
 export const pushHint = (state) => ({
-  on: "On for this device. New notes pop up even when PB&J is closed",
-  off: "Get a pop-up on this device, even when PB&J is closed",
+  on: "On for this device. New notes pop up even when PBJ is closed",
+  off: "Get a pop-up on this device, even when PBJ is closed",
   blocked: "Blocked in your browser's settings. Allow notifications for this site, then come back",
-  "needs-install": "On iPhone, first tap Share, then Add to Home Screen, and open PB&J from there",
+  "needs-install": "On iPhone, first tap Share, then Add to Home Screen, and open PBJ from there",
   unsupported: "This browser can't show pop-ups",
   "off-server": "Coming soon",
   "signed-out": "Sign in to get pop-ups",

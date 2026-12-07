@@ -258,11 +258,11 @@ function renderEdit() {
       ${field("name", "Name", "Your name")}${field("handle", "@", "handle")}${field("cities", "Areas", "Mumbai, Bandra…")}
       <label>Bio<textarea name="bio" maxlength="600" placeholder="A line about you">${esc(p.bio)}</textarea></label><p class="sp-count" id="sp-cnt">${p.bio.length}/600</p>
       <fieldset class="bd-pick" aria-labelledby="bd-title"><div class="hs-head"><h2 id="bd-title">Your badge</h2></div><p class="sp-sub">Pick the one that fits you. It shows next to your name everywhere.</p>
-        ${BADGE_ORDER.map((k) => { const locked = account.configured() && k === "exclusive" && p.badge !== k; // "exclusive" opens up once the PB&J team gives it
+        ${BADGE_ORDER.map((k) => { const locked = account.configured() && k === "exclusive" && p.badge !== k; // "exclusive" opens up once the PBJ team gives it
           return `<label class="bd-opt ${p.badge === k ? "on" : ""} ${locked ? "locked" : ""}"><input type="radio" name="badge" value="${k}" ${p.badge === k ? "checked" : ""} ${locked ? "disabled" : ""} /><span class="bd bd-${k}">${esc(BADGES[k].label)}</span><small>${esc(BADGES[k].blurb)}</small>${locked ? `<small class="bd-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Needs approval</small>` : ""}</label>`; }).join("")}</fieldset>
       ${field("instagram", "Instagram", "@")}${field("youtube", "YouTube", "@")}${field("x", "X", "@")}
       <section class="sp-host" id="sp-host" aria-labelledby="hs-title" hidden>
-        <div class="hs-head"><h2 id="hs-title">Hosting with PB&amp;J</h2><span class="hs-private" title="Never shown on your public profile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Private<span class="hs-sr">, never shown on your public profile</span></span></div>
+        <div class="hs-head"><h2 id="hs-title">Hosting with PBJ</h2><span class="hs-private" title="Never shown on your public profile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Private<span class="hs-sr">, never shown on your public profile</span></span></div>
         <p class="hs-why">Needed before your first event.</p>
         <div id="sp-host-body"><p class="sp-sub">Spreading the jam…</p></div></section>
       <p class="rf-err sp-err" id="sp-err" role="alert" hidden></p>
@@ -396,8 +396,8 @@ function renderSettings() {
     ${sw("publicProfile", "Public profile", "Off: others see only your name and photo")}
     <div class="sp-row"><div><b>Who sees events I went to</b><p class="sp-sub">The Attended tab on your profile. Saved and Going are always only yours.</p></div><select id="sp-att" class="sp-in" aria-label="Who sees events I went to"><option value="public">Anyone</option><option value="followers">People who follow me</option><option value="private">Only me</option></select></div>
     <h2 class="sp-group cut">Help</h2>
-    <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=PB%26J%20feedback">Send feedback</a>
-    <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=Contact%20PB%26J">Contact us</a>
+    <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=PBJ%20feedback">Send feedback</a>
+    <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=Contact%20PBJ">Contact us</a>
     <button class="sp-link" id="sp-legal" type="button">Legal</button>
     <button class="sp-link" id="sp-out" type="button">Sign out</button>
     <button class="sp-link danger" id="sp-del" type="button">Delete account</button></div>`;
@@ -539,7 +539,7 @@ setHdr();
 route();
 // Hosts' published events arrive from the database a moment later: redraw the screens that list them (not Ask FUN, where someone may be typing)
 loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/profile.*|)$/.test(location.hash)) route(); }).finally(startActivitySync); // follows, picks and "I went" sync once the real events are known
-// PB&J's picks from the back office arrive a moment later too: redraw the For you page (or an open list) once they are here
+// PBJ's picks from the back office arrive a moment later too: redraw the For you page (or an open list) once they are here
 loadFeatured().then((ok) => { if (ok && /^(#\/?(feed)?|#\/list\/.*|)$/.test(location.hash)) route(); });
 // Follows, picks and "I went" from the account arrive a moment later too (the first pull): redraw the screens that show them, keeping the
 // scroll place (not Ask FUN, a form or a chat, where someone may be typing)

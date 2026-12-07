@@ -4,7 +4,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { createCutLetter, cutFrame, cutRandom } from "./cutword.js";
 import { buildSlab, PHOTO_W, PHOTO_H } from "./slab.js";
 
-// The PB&J mascot: a real 3D sandwich wrapped in your four photos (bread, jelly, peanut butter, bread).
+// The PBJ mascot: a real 3D sandwich wrapped in your four photos (bread, jelly, peanut butter, bread).
 //
 // Each photo becomes a solid slab (see slab.js). The photo is painted on from the viewpoint it was
 // taken from, so at rest the sandwich looks exactly like the photos, and when it spins the slabs keep

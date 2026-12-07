@@ -34,7 +34,7 @@ h2 { font-size: calc(var(--h) / 0.75 * 0.62); }
 h3 { font-size: 1.5em; letter-spacing: -0.5px; }
 [hidden] { display: none !important; }
 
-/* Buttons: chunky and a little bouncy, like the rest of PB&J */
+/* Buttons: chunky and a little bouncy, like the rest of PBJ */
 .bo-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.5em;
   min-height: 44px; padding: 0.7em 1.3em; border-radius: 999px; cursor: pointer;

@@ -180,7 +180,7 @@ function info(text, title = "Information") {
   back.querySelector(".modal-x").focus();
 }
 
-// The little (i) buttons: tap one to read what that field is for. Text is written for PB&J hosts.
+// The little (i) buttons: tap one to read what that field is for. Text is written for PBJ hosts.
 const LINK_HOST = "peanutbutterjelly.fun"; // where the custom event links live
 const COMMISSION_PCT = 5, COMMISSION_GST_PCT = 18; // change here if the commission changes
 const INFO_TEXT = {
@@ -190,7 +190,7 @@ const INFO_TEXT = {
   "tk-types": "Add as many ticket types as you need, like Early Bird, General or VIP. Each one gets its own price and number of spots.",
   "tk-name": "Give your ticket a name guests will recognise, like Early Bird or Couple Entry, so they know exactly what they're getting.",
   "tk-qty": "How many spots you're offering for this ticket type. Keep it in line with what your venue can hold. If your event has more than one time slot, this number is for each slot.",
-  "tk-price": `The price one guest pays for this ticket, before GST.\n\nPB&J commission: ${COMMISSION_PCT}% of your price\nGST on commission: ${COMMISSION_GST_PCT}% of that\n\nExample: on a ₹1,000 ticket, the commission is ₹${1000 * COMMISSION_PCT / 100} plus ₹${Math.round(1000 * COMMISSION_PCT / 100 * COMMISSION_GST_PCT) / 100} GST.\n\nFree and RSVP tickets cost nothing. Payout timing is set by PB&J.`,
+  "tk-price": `The price one guest pays for this ticket, before GST.\n\nPBJ commission: ${COMMISSION_PCT}% of your price\nGST on commission: ${COMMISSION_GST_PCT}% of that\n\nExample: on a ₹1,000 ticket, the commission is ₹${1000 * COMMISSION_PCT / 100} plus ₹${Math.round(1000 * COMMISSION_PCT / 100 * COMMISSION_GST_PCT) / 100} GST.\n\nFree and RSVP tickets cost nothing. Payout timing is set by PBJ.`,
 };
 const infoBtn = (key) => `<button type="button" class="info-btn" data-info="${key}" aria-label="What is this?"><svg viewBox="0 0 24 24" width="1.2em" height="1.2em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg></button>`;
 const onInfo = (root) => root.addEventListener("click", (e) => { const b = e.target.closest("[data-info]"); if (b && INFO_TEXT[b.dataset.info]) { e.preventDefault(); e.stopPropagation(); info(INFO_TEXT[b.dataset.info]); } });
@@ -319,7 +319,7 @@ function renderList() {
         </div></div></div>
       <div class="tk-face tk-back"><div class="tk-bgw"><div class="tk-edge"></div><div class="tk-bg dark"></div></div>
         <div class="tk-stub qrside"><span class="qr-sample">${qrPlaceholder(e.id)}<b aria-hidden="true">Sample</b></span><span class="qr-cap">Admit one</span><small>Not a real code</small></div>
-        <div class="ev-main bk"><span class="bk-cap">PB&amp;J · Admit one</span><h3 class="bk-title">${esc(e.title || "Untitled event")}</h3>
+        <div class="ev-main bk"><span class="bk-cap">PBJ · Admit one</span><h3 class="bk-title">${esc(e.title || "Untitled event")}</h3>
           <p class="bk-text">Each guest gets their own QR code to show at the door.</p><span class="bk-no">Ticket no. ${no}</span>
           ${done ? `<div class="ev-link light">${ic("link", "1.1em")}<span>${eventLink(e)}</span><button type="button" data-act="copy">${ic("copy", "1.1em")}Copy</button></div>` : ""}
           <div class="ev-actions"><button type="button" class="act flipback" data-act="flip">${ic("flip")}Flip back</button></div></div></div>
@@ -2146,7 +2146,7 @@ function stepOrganizer(host) {
     ${paid ? (viaReminder ? `<p class="hc-note">Not selling paid tickets after all? <button type="button" class="hc-link" id="o-free">Hide bank details</button></p>` : "") : `<p class="hc-note">Bank details are asked only if you add a paid ticket.</p>`}
     <div class="add-row"><button type="button" class="btn small" id="o-add">Add organizer</button></div>
     <div id="o-list"></div>
-    <p class="notice info"><b>Private:</b> bank, PAN, GST, email and phone details are saved privately to your account. Only you and the PB&amp;J team can see them; guests only see the organizer name.</p>
+    <p class="notice info"><b>Private:</b> bank, PAN, GST, email and phone details are saved privately to your account. Only you and the PBJ team can see them; guests only see the organizer name.</p>
     <div class="nav three"><button class="btn dark prev" type="button" id="prev">Previous</button><button class="btn" type="button" id="next">Next</button><button class="btn" type="button" id="save">Save draft</button></div>`;
   const $ = (q) => host.querySelector(q);
   const list = $("#o-list"), next = $("#next");

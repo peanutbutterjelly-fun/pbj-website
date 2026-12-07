@@ -1,4 +1,4 @@
-// The back office: PB&J staff run the platform here (backoffice.peanutbutterjelly.fun).
+// The back office: PBJ staff run the platform here (backoffice.peanutbutterjelly.fun).
 // One staff username and password, checked by the server on every request (backend/app/admin_auth.py). It's kept only
 // for this browser tab (sessionStorage), so closing the tab signs you out.
 // Everything shown comes from people (event titles, sign-ups, reports), so every value is escaped before it goes on the page.
@@ -43,7 +43,7 @@ function whatsApp(r) {
   if (digits.length < 8 || digits.startsWith("0")) return "";
   const first = String(r.full_name || "").trim().split(/\s+/)[0] || "there";
   const ask = r.call_when ? `Does a ${CALL_WHEN[r.call_when].toLowerCase()} still suit you?` : "When would suit you?";
-  return `https://wa.me/${digits}?text=${encodeURIComponent(`Hi ${first}, this is PB&J! You asked for a pilot host call. ${ask}`)}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(`Hi ${first}, this is PBJ! You asked for a pilot host call. ${ask}`)}`;
 }
 const outside = (v) => img(/^https?:\/\//i.test(v || "") ? String(v).replace(/^http:/i, "https:") : v ? `https://${v}` : "");
 
@@ -177,7 +177,7 @@ const screens = {
   async overview() {
     const s = await api("/admin/overview");
     const stat = (n, label, href, cls = "") => `<a class="bo-stat ${cls}" href="${href}"><b>${esc(n)}</b>${esc(label)}</a>`;
-    view.innerHTML = head("Hello, team", "What's happening on PB&amp;J right now.") +
+    view.innerHTML = head("Hello, team", "What's happening on PBJ right now.") +
       `<div class="bo-stats">
         ${stat(s.to_review, "Events to review", "#/events?show=to_review", s.to_review ? "hot" : "")}
         ${stat(s.calls_waiting ?? 0, "New call requests", "#/calls?show=new", s.calls_waiting ? "hot" : "")}
@@ -195,7 +195,7 @@ const screens = {
   async events() {
     const show = params().get("show") || "all";
     const rows = await api(`/admin/events?${query()}`);
-    view.innerHTML = head("Events", "Every event, drafts too. Review new ones, hide anything that shouldn't be on PB&amp;J.") +
+    view.innerHTML = head("Events", "Every event, drafts too. Review new ones, hide anything that shouldn't be on PBJ.") +
       `<div class="bo-tools">${searchBox("Search title, host or email")}${chips("show", [["all", "All"], ["to_review", "To review"], ["live", "Live"], ["hidden", "Hidden"], ["draft", "Drafts"]], show)}</div>` +
       (rows.length ? table(["Event", "Host", "When", "Status", ""], rows.map((e) => {
         const cover = img(e.cover);
@@ -379,7 +379,7 @@ const screens = {
 
   async broadcasts() {
     const rows = await api("/admin/broadcasts");
-    view.innerHTML = head("Broadcasts", "An announcement to everyone on PB&amp;J. They're saved here and go out once real notifications are switched on.") +
+    view.innerHTML = head("Broadcasts", "An announcement to everyone on PBJ. They're saved here and go out once real notifications are switched on.") +
       `<div class="bo-split"><div>${rows.length ? table(["Message", "To", "Written"], rows.map((b) => `<tr>
         ${td("Message", `<span class="bo-title">${esc(b.title)}</span><span class="bo-note bo-sub">${esc(b.body)}</span>`)}
         ${td("To", esc(b.audience))}

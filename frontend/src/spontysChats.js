@@ -77,7 +77,7 @@ export function initChats(k) {
     if (freshUpdates.length) { markUpdatesSeen(freshUpdates); paintBell(); }
     // offer pop-ups once, while they can be turned on and haven't been
     pushState(k.account.session()).then((st) => { const box = app.querySelector(".nt-page"); if (st !== "off" || !box?.isConnected || Notification.permission !== "default") return;
-      box.insertAdjacentHTML("afterbegin", `<section class="sp-card nt-pop"><div><b>Get these as pop-ups</b><p class="sp-sub">On this device, even when PB&amp;J is closed.</p></div><button type="button" class="btn small" data-pop>Turn on</button></section>`);
+      box.insertAdjacentHTML("afterbegin", `<section class="sp-card nt-pop"><div><b>Get these as pop-ups</b><p class="sp-sub">On this device, even when PBJ is closed.</p></div><button type="button" class="btn small" data-pop>Turn on</button></section>`);
       box.querySelector("[data-pop]").addEventListener("click", async () => { const r = await turnOnPush(k.account.session()); if (r.ok) { toast("Pop-ups are on"); box.querySelector(".nt-pop")?.remove(); } else toast(r.message); }); });
     app.querySelectorAll("[data-nf]").forEach((b) => b.addEventListener("click", () => { noteFilter = b.dataset.nf; renderNotifications(); }));
     app.querySelector("[data-older]")?.addEventListener("click", async (e) => {
@@ -248,11 +248,11 @@ export function initChats(k) {
   }
   function openReport(id) {
     const c = chatById(id); if (!c) return;
-    sheet(`<form id="ch-rep"><h2 class="cut">Report this chat</h2><p class="sp-sub">Tell PB&amp;J what's wrong. The ${asker(c)} won't be told who reported.</p>
+    sheet(`<form id="ch-rep"><h2 class="cut">Report this chat</h2><p class="sp-sub">Tell PBJ what's wrong. The ${asker(c)} won't be told who reported.</p>
       <fieldset class="ch-reasons"><legend class="sr">Reason</legend>${REPORT_REASONS.map((r, i) => `<label class="ch-reason"><input type="radio" name="r" value="${esc(r)}" ${i === 0 ? "checked" : ""} /> ${esc(r)}</label>`).join("")}</fieldset>
       <textarea name="n" maxlength="300" placeholder="Anything else we should know? (optional)" aria-label="More details"></textarea>
       <div class="wd-btns"><button type="button" class="btn small ghost" data-cancel>Cancel</button><button type="submit" class="btn small">Send report</button></div></form>`, (back, close) => {
-      back.querySelector("#ch-rep").addEventListener("submit", (e) => { e.preventDefault(); const f = e.target; reportChat(id, f.r.value, f.n.value); close(); toast("Thanks. The PB&J team will look at it"); });
+      back.querySelector("#ch-rep").addEventListener("submit", (e) => { e.preventDefault(); const f = e.target; reportChat(id, f.r.value, f.n.value); close(); toast("Thanks. The PBJ team will look at it"); });
     });
   }
 
