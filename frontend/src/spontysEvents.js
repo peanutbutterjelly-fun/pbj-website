@@ -66,23 +66,32 @@ export function initEvents(k) {
     const e = find(id); if (!e) return;
     const cur = attended().find((a) => a.ref === id);
     const back = document.createElement("div"); back.className = "wd-back";
-    back.innerHTML = `<form class="wd-card" role="dialog" aria-modal="true" aria-label="How was it?"><h2>How was it?</h2><p class="sp-sub">${esc(e.title)}</p>
-      <div class="wd-moods">${MOODS.map(([m, em, l]) => `<label class="wd-mood ${(cur?.mood || "love") === m ? "on" : ""}"><input type="radio" name="mood" value="${m}" ${(cur?.mood || "love") === m ? "checked" : ""} /><span>${em}</span><small>${l}</small></label>`).join("")}</div>
-      <label class="wd-note">A note for others (optional)<textarea name="note" maxlength="200" placeholder="What made it good?">${esc(cur?.note || "")}</textarea></label>
-      <div class="wd-btns">${cur ? '<button type="button" class="btn small ghost" data-remove>Remove</button>' : '<button type="button" class="btn small ghost" data-cancel>Cancel</button>'}<button type="submit" class="btn small">${cur ? "Save" : "Add to attended"}</button></div></form>`;
+    back.innerHTML = `<form class="wd-card" role="dialog" aria-modal="true" aria-label="How was it? ${esc(e.title)}" tabindex="-1"><h2 class="cut">How was it?</h2>
+      <div class="wd-moods">${MOODS.map(([m, em, l]) => `<label class="wd-mood ${cur?.mood === m ? "on" : ""}" title="${l}"><input type="radio" name="mood" value="${m}" ${(cur?.mood || "love") === m ? "checked" : ""} /><span>${em}</span><small>${l}</small></label>`).join("")}</div>
+      <button type="button" class="wd-add" data-note ${cur ? "hidden" : ""}>Add a note</button>
+      <label class="wd-note" ${cur ? "" : "hidden"}>A note for others<textarea name="note" maxlength="200" placeholder="What made it good?">${esc(cur?.note || "")}</textarea></label>
+      <div class="wd-btns">${cur ? '<button type="button" class="btn small ghost" data-remove>Remove</button>' : ""}<button type="submit" class="btn small" ${cur ? "" : "hidden"}>Save</button></div></form>`;
     document.body.append(back);
-    const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 200); };
+    const letters = k.cut(back); // the title is cut like the site's headlines
+    const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); };
     const onKey = (ev) => { if (ev.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
     back.addEventListener("click", (ev) => { if (ev.target === back || ev.target.closest("[data-cancel]")) close(); });
     back.querySelectorAll(".wd-mood input").forEach((r) => r.addEventListener("change", () => back.querySelectorAll(".wd-mood").forEach((l) => l.classList.toggle("on", l.contains(r) && r.checked))));
+    // One tap on a face saves. Once the note box is open, a tap only picks the face and "Save" keeps both.
+    const noteBox = back.querySelector(".wd-note");
+    back.querySelectorAll(".wd-mood").forEach((l) => l.addEventListener("click", (ev) => { if (ev.detail && ev.target.tagName !== "INPUT" && noteBox.hidden) setTimeout(() => back.querySelector("form").requestSubmit(), 0); }));
+    back.querySelector("[data-note]").addEventListener("click", (ev) => {
+      ev.currentTarget.hidden = true; noteBox.hidden = false; back.querySelector("[type=submit]").hidden = false;
+      back.querySelector(".wd-mood input:checked").closest(".wd-mood").classList.add("on"); back.querySelector("textarea").focus();
+    });
     back.querySelector("[data-remove]")?.addEventListener("click", () => { if (!save(ATT, attended().filter((a) => a.ref !== id))) return toast("Couldn't save. Try again."); toast("Removed from attended"); close(); after?.(); });
     back.querySelector("form").addEventListener("submit", (ev) => {
       ev.preventDefault(); const f = new FormData(ev.target);
       if (!save(ATT, [{ ref: id, mood: f.get("mood"), note: String(f.get("note") || "").trim(), at: Date.now() }, ...attended().filter((a) => a.ref !== id)])) return toast("Couldn't save. Try again.");
       toast(cur ? "Saved" : "Added to your attended events"); close(); after?.();
     });
-    requestAnimationFrame(() => { back.classList.add("show"); back.querySelector("textarea").focus({ preventScroll: true }); });
+    requestAnimationFrame(() => { back.classList.add("show"); back.querySelector("form").focus({ preventScroll: true }); });
   }
 
   const viewPhoto = (src) => {
@@ -111,7 +120,7 @@ export function initEvents(k) {
         <div class="ep-host">${e.mine ? `<a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(me.name || "You")}</b><small>Hosted by you</small></span>` : host ? `<a class="ep-hav" href="#/u/${esc(host.handle.slice(1))}">${bread({ name: host.name })}</a><span><a class="th-name" href="#/u/${esc(host.handle.slice(1))}">${esc(host.name)}</a><small>${esc(host.handle)}</small>${bdg(host.badge)}</span>${fBtn(host.handle)}` : ""}</div></header>
       <div class="ep-acts">${past ? "" : `${e.real ? `<span class="ep-rsvp" id="ep-rsvp" data-eid="${esc(e.eventId)}"><a class="btn" href="${esc(e.link)}">See the event and tickets</a></span>` : EVENTS.some((x) => x.title === e.title) ? (hasTicket(e.title) ? `<a class="btn" href="#/chat/${esc(chatIdForEvent(e.title))}">✓ You have a ticket · open chat</a>` : `<button type="button" class="btn" data-ticket="${esc(e.title)}">${/free/i.test(e.price || "") ? "Reserve a spot" : "Get ticket"}</button>`) : ""}<button type="button" class="fd-rx big" data-rx-open="${esc(e.title)}" aria-haspopup="menu" aria-label="Love, like or be curious about this">${ic("heart", "1.5em")}</button>`}${e.mine ? `<a class="btn create-btn" href="#/recap/${esc(e.id)}"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>Edit your event</a><button type="button" class="btn create-btn ep-del" data-del aria-label="Delete recap" title="Delete recap"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>` : ""}</div>
       ${past && !e.mine && !mine ? `<section class="sp-card ep-ask"><b>Were you there?</b><button type="button" class="btn create-btn" data-went="${esc(id)}">I went</button></section>` : ""}
-      ${mine ? `<section class="sp-card ep-mine"><b>${MOODS.find((m) => m[0] === mine.mood)?.[1] || ""} ${MOODS.find((m) => m[0] === mine.mood)?.[2] || ""}</b>${mine.note ? `<p>${esc(mine.note)}</p>` : ""}<button type="button" class="fd-link" data-went="${esc(id)}">edit your note</button></section>` : ""}
+      ${mine ? `<section class="sp-card ep-mine"><b>${MOODS.find((m) => m[0] === mine.mood)?.[1] || ""} ${MOODS.find((m) => m[0] === mine.mood)?.[2] || ""}</b>${mine.note ? `<p>${esc(mine.note)}</p>` : ""}<button type="button" class="fd-link" data-went="${esc(id)}">${mine.note ? "Edit" : "Add a note"}</button></section>` : ""}
       ${e.blurb || e.details ? `<h2 class="ep-h">About</h2><p class="ep-text">${esc(e.details || e.blurb)}</p>` : ""}
       ${past ? `<h2 class="ep-h">How it went</h2>${recap ? `<p class="ep-text">${esc(recap.summary)}</p>${recap.best ? `<p class="ep-best">⭐ Best moment: ${esc(recap.best)}</p>` : ""}${recap.photos?.length ? `<div class="ep-gal">${recap.photos.map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo"><img src="${esc(safeImg(p))}" alt="" loading="lazy" /></button>`).join("")}</div>` : e.mine ? "" : `<p class="sp-sub">No photos from the host yet.</p>`}` : `<p class="sp-sub">The host hasn't written this one up yet.</p>`}` : ""}
       ${e.mine && !went ? "" : `<h2 class="ep-h">${past ? "Turnout" : "Who's interested"}</h2>
