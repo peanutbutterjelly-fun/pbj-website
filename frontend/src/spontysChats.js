@@ -132,10 +132,14 @@ export function initChats(k) {
       const cur = chatById(id); if (!cur) return;
       const nearBottom = innerHeight + scrollY >= document.documentElement.scrollHeight - 240;
       let html = "", day = "", prev = null, shownNew = false;
-      if (!cur.messages.length) html = `<p class="ch-empty">No updates yet. ${esc(cur.host.name)} will post here, and you'll see it the moment they do.</p>`;
+      // Automatic notes stay brief: only the newest date change, and no welcome paragraph (the yellow box already says it)
+      const isDate = (m) => m.role === "system" && /^The date (or time changed|is now set):/.test(m.text);
+      const lastDate = [...cur.messages].reverse().find(isDate);
+      const shown = cur.messages.filter((m) => !(isDate(m) && m !== lastDate) && !(m.role === "system" && m.text.startsWith("This is the group chat for this event.")));
+      if (!shown.length) html = `<p class="ch-empty">No updates yet. ${esc(cur.host.name)} will post here, and you'll see it the moment they do.</p>`;
       const pin = cur.pinned && cur.messages.find((x) => x.id === cur.pinned && !x.retracted);
       if (pin) html = `<aside class="ch-pin" aria-label="Pinned update"><span class="ch-pinic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg></span><div class="ch-pinbody"><span class="ch-pinlab">Pinned by ${esc(cur.host.name)}</span><p>${esc(pin.text)}</p></div></aside>` + html;
-      cur.messages.forEach((m) => {
+      shown.forEach((m) => {
         if (m.retracted) { html += `<p class="ch-sys">${esc(cur.host.name)} withdrew an update.</p>`; prev = null; return; }
         const d = dayLabel(m.at); if (d !== day) { html += `<p class="ch-day"><span>${d}</span></p>`; day = d; prev = null; }
         if (!shownNew && lastSeen && m.at > lastSeen && m.role !== "system" && m.from !== "me") { html += `<p class="ch-new" id="ch-new"><span>New</span></p>`; shownNew = true; }
