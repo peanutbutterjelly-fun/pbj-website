@@ -143,7 +143,7 @@ def delete_comment(comment_id: int, user: LoggedIn, db: Db) -> Response:
 
 
 @router.get("/comment-counts")
-def counts(viewer: OptionalUser, db: Db, ids: Annotated[str, Query(max_length=1500)]) -> dict:
+def counts(viewer: OptionalUser, db: Db, ids: Annotated[str, Query(max_length=4500)]) -> dict:  # room for 50 keys of up to ~85 characters
     every = list(dict.fromkeys(ids.split(",")))[:50]
     out: dict = {}
     keys = [k for k in every if POST_KEY.match(k) and (not k.startswith("mine:") or (viewer and k.split(":")[1] == str(viewer.id)))]
