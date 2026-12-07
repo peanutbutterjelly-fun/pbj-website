@@ -34,11 +34,19 @@ export async function turnOnPush(session) {
     if (!enabled) return { ok: false, message: "Pop-ups aren't switched on yet." };
     if ((await (asked || Notification.requestPermission())) !== "granted") return { ok: false, message: "No problem. You can allow it later in your browser's settings." };
     const r = await reg();
-    const had = await r.pushManager.getSubscription();
-    const sub = had || (await r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(key) }));
-    const { endpoint, keys } = sub.toJSON();
-    try { await apiCall(session, "/api/me/push", { method: "PUT", body: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } } }); }
-    catch (err) { if (!had) await sub.unsubscribe().catch(() => {}); throw err; } // the server didn't take it, so don't show it as on
+    const fresh = () => r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: toBytes(key) });
+    const send = (sub) => { const { endpoint, keys } = sub.toJSON(); return apiCall(session, "/api/me/push", { method: "PUT", body: { endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } } }); };
+    let had = await r.pushManager.getSubscription();
+    let sub = had || (await fresh());
+    try { await send(sub); }
+    catch (err) {
+      // 409: this browser's address still belongs to another account (signed out without turning pop-ups off).
+      // The server won't move it, so drop that address and ask the browser for a new one, which is ours.
+      if (err?.status !== 409 || !had) { if (!had) await sub.unsubscribe().catch(() => {}); throw err; }
+      await had.unsubscribe().catch(() => {});
+      had = null; sub = await fresh();
+      try { await send(sub); } catch (again) { await sub.unsubscribe().catch(() => {}); throw again; } // the server didn't take it, so don't show it as on
+    }
     return { ok: true };
   } catch (err) { return { ok: false, message: err?.status === 401 ? "You've been signed out. Sign in and try again." : "We couldn't turn on pop-ups just now. Try again in a bit." }; }
 }
@@ -50,7 +58,7 @@ export async function turnOffPush(session) {
     if (!("serviceWorker" in navigator)) return { ok: true };
     const r = await navigator.serviceWorker.getRegistration("/"), sub = await r?.pushManager?.getSubscription();
     if (sub) {
-      if (session) await apiCall(session, `/api/me/push?endpoint=${encodeURIComponent(sub.endpoint)}`, { method: "DELETE" }).catch(() => {});
+      if (session) await apiCall(session, "/api/me/push", { method: "DELETE", body: { endpoint: sub.endpoint } }).catch(() => {}); // in the body, not the link, so it stays out of logs
       await sub.unsubscribe(); // even if the server couldn't be told: the address dies, and the server drops it on the next send
     }
     return { ok: true };
