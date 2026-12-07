@@ -129,7 +129,7 @@ def run_jobs(db: Connection) -> dict:
 # ---------- push messages ----------
 
 PUSH_TITLES = {"event_alert": "New on PB&J", "reminder": "Coming up", "friend_activity": "Friends", "requested": "New request",
-               "joined": "New guest", "accepted": "You're in", "declined": "PB&J", "removed": "PB&J", "waitlisted": "Waiting list", "spot_open": "A spot opened"}
+               "joined": "New guest", "accepted": "You're in", "declined": "PB&J", "removed": "PB&J", "waitlisted": "Waiting list", "spot_open": "A spot opened", "comment": "New comment"}
 
 
 def push_url(kind: str, event_id: str | None) -> str:
