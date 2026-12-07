@@ -174,8 +174,9 @@ def rsvp_state(event_id: EventId, db: Db, user: OptionalUser) -> dict:
     waiting = db.execute("select count(*) as n from public.tickets where event_id = %s and status = 'waitlist'", (event_id,)).fetchone()["n"]
     # how many the host ticked in at the door: a number only, never names (the event page shows it as the real turnout)
     checked_in = db.execute("select count(*) as n from public.tickets where event_id = %s and status = 'going' and checked_in_at is not null", (event_id,)).fetchone()["n"]
-    # how many members tapped "I went" (a number only, never names, so a private attended list stays private)
-    said_went = db.execute("select count(*) as n from public.attendances where event_id = %s", (event_id,)).fetchone()["n"]
+    # how many members tapped "I went" (a number only, never names, so a private attended list stays private). None for a cancelled event.
+    said_went = 0 if ev["status"] == "cancelled" else db.execute(
+        "select count(*) as n from public.attendances where event_id = %s", (event_id,)).fetchone()["n"]
     me = None
     if user is not None:
         t = db.execute("select status, created_at from public.tickets where event_id = %s and user_id = %s", (event_id, user.id)).fetchone()
