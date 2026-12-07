@@ -1,5 +1,7 @@
 """Entry point: uvicorn app.main:app --reload"""
 
+import asyncio
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -9,14 +11,37 @@ from psycopg import errors
 
 from app.api.router import api_router
 from app.config import get_settings
+from app import db as database
 from app.db import close_pool, open_pool
+from app.notifier import run_jobs
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     open_pool()
+    task = asyncio.create_task(_notifier_loop()) if database._pool is not None else None
     yield
+    if task:
+        task.cancel()
     close_pool()
+
+
+JOBS_EVERY = 300  # seconds between new-event alerts and reminder checks
+
+
+def _run_jobs_once() -> None:
+    with database._pool.connection() as conn:
+        run_jobs(conn)
+
+
+async def _notifier_loop() -> None:
+    """New-event alerts and reminders: checked every few minutes. Safe to run on two servers at once (notes are de-duplicated)."""
+    while True:
+        try:
+            await asyncio.to_thread(_run_jobs_once)
+        except Exception:  # a failed round must never stop the next one
+            logging.getLogger("pbj.notifier").exception("notification jobs failed")
+        await asyncio.sleep(JOBS_EVERY)
 
 
 def create_app() -> FastAPI:

@@ -18,7 +18,8 @@ MUMBAI = timezone(timedelta(hours=5, minutes=30))  # India has one time zone and
 
 COLUMNS = (
     "id, full_name, avatar_url, city, role, phone, host_kind, link, about, wants_call, onboarded_at,"
-    " handle, instagram, youtube, x_handle, badge, birthday, attended_visibility, created_at, updated_at, call_when"
+    " handle, instagram, youtube, x_handle, badge, birthday, attended_visibility, created_at, updated_at, call_when,"
+    " notify_event_alerts, notify_reminders, notify_friends"
 )
 
 
@@ -32,6 +33,10 @@ class ProfileUpdate(BaseModel):
     about: str | None = Field(default=None, max_length=600)  # the one short "about me" text, shown on the public profile too
     wants_call: bool | None = None
     call_when: Literal["evening", "weekend"] | None = None  # when they'd like the pilot host call
+    # the Settings → Notifications switches
+    notify_event_alerts: bool | None = None
+    notify_reminders: bool | None = None
+    notify_friends: bool | None = None
     onboarded: bool | None = None  # true marks the welcome steps as done (the first time only)
     # Letters, numbers, dots and underscores, 3 to 30 characters. Always saved in lowercase.
     handle: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.]{3,30}$")
@@ -93,8 +98,9 @@ def _own_photo(url: str, user_id) -> bool:
 def update_me(body: ProfileUpdate, user: LoggedIn, db: Db) -> dict:
     changes = body.model_dump(exclude_unset=True)
     onboarded = changes.pop("onboarded", None)
-    if changes.get("wants_call", False) is None:
-        del changes["wants_call"]  # it's always yes or no in the database
+    for flag in ("wants_call", "notify_event_alerts", "notify_reminders", "notify_friends"):
+        if flag in changes and changes[flag] is None:
+            del changes[flag]  # always yes or no in the database
     if changes.get("avatar_url") and not _own_photo(changes["avatar_url"], user.id):
         raise HTTPException(422, "Profile photo must be uploaded through the site")
     if onboarded:

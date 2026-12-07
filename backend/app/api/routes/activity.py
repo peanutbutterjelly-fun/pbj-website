@@ -20,6 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.auth import LoggedIn, OptionalUser
 from app.config import get_settings
 from app.db import get_db
+from app.notifier import friend_went
 
 router = APIRouter(tags=["activity"])
 Db = Annotated[Connection, Depends(get_db)]
@@ -222,12 +223,14 @@ def i_went(event_id: EventId, body: AttendanceIn, user: LoggedIn, db: Db) -> dic
     ev = _event(db, event_id, user.id)
     if not ev["started"]:
         raise HTTPException(409, "You can say you went once the event has started")
-    return db.execute(
+    row = db.execute(
         """insert into public.attendances (user_id, event_id, mood, note) values (%s, %s, %s, %s)
            on conflict (user_id, event_id) do update set mood = excluded.mood, note = excluded.note
            returning event_id, mood, note, created_at""",
         (user.id, event_id, body.mood, body.note),
     ).fetchone()
+    friend_went(db, user.id, event_id)  # people who follow them hear about it (once), if their privacy choice allows
+    return row
 
 
 @router.delete("/events/{event_id}/attendance", status_code=204)

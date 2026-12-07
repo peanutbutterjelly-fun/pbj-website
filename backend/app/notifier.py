@@ -1,0 +1,97 @@
+"""Notifications that nobody asked for in the moment: new-event alerts, reminders and friends activity.
+
+Every note goes into public.notifications (the bell and Messages read it) and only if the person's Settings switch is on.
+Each note has a dedupe key, so running a job twice never sends twice. No emails or push messages yet: in-app only.
+
+  - event alerts      announce_new_events(): events that went live and haven't been announced, to members in the event's city.
+  - reminders         send_reminders(): the day before, and the morning of, an event someone is going to.
+  - friends activity  friend_went(): when someone says they went, to their followers (only as far as their privacy choice allows).
+
+run_jobs() runs the first two; app/main.py calls it every few minutes while the server is up.
+"""
+
+import logging
+from uuid import UUID
+
+from psycopg import Connection
+
+log = logging.getLogger("pbj.notifier")
+
+TODAY = "(now() at time zone 'Asia/Kolkata')::date"
+MORNING_HOUR = 8  # "today" reminders go out from 8 am Mumbai time
+LIVE = "e.status in ('published', 'coming', 'soldout') and e.hidden_at is null"
+
+
+def announce_new_events(db: Connection) -> int:
+    """Tell members about events that just went live. Sponty plans (type 'guestlist') are private-ish and not announced."""
+    events = db.execute(
+        f"""select e.id, e.host_id, e.data->>'title' as title, e.data->>'city' as city,
+                   coalesce(e.starts_on, e.ends_on) >= {TODAY} as upcoming
+            from public.events e
+            where e.alerted_at is null and {LIVE} and coalesce(e.data->>'type', '') <> 'guestlist'
+            order by e.created_at limit 50"""
+    ).fetchall()
+    sent = 0
+    for ev in events:
+        db.execute("update public.events set alerted_at = now() where id = %s", (ev["id"],))
+        if not ev["upcoming"] or not (ev["title"] or "").strip():
+            continue  # already over, or no name to show
+        cur = db.execute(
+            """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
+               select p.id, %s, 'event_alert', left('New in ' || %s || ': ' || %s, 300), 'event_alert:' || %s
+               from public.profiles p
+               where p.notify_event_alerts and p.id <> %s and lower(p.city) = lower(%s)
+               on conflict do nothing""",
+            (ev["id"], ev["city"] or "Mumbai", ev["title"].strip(), ev["id"], ev["host_id"], ev["city"] or "Mumbai"),
+        )
+        sent += cur.rowcount
+    return sent
+
+
+def send_reminders(db: Connection) -> int:
+    """A note the day before, and (from 8 am) the day of, an event the person is going to."""
+    sent = 0
+    for label, day_sql, word, when in (
+        ("day-before", f"{TODAY} + 1", "Tomorrow", True),
+        ("day-of", TODAY, "Today", f"extract(hour from now() at time zone 'Asia/Kolkata') >= {MORNING_HOUR}"),
+    ):
+        if when is not True:
+            ok = db.execute(f"select {when} as ok").fetchone()["ok"]
+            if not ok:
+                continue
+        cur = db.execute(
+            f"""insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
+                select t.user_id, e.id, 'reminder', left(%s || ': ' || (e.data->>'title'), 300), 'reminder:' || e.id || ':' || %s
+                from public.tickets t
+                join public.events e on e.id = t.event_id
+                join public.profiles p on p.id = t.user_id
+                where t.status = 'going' and p.notify_reminders and {LIVE}
+                  and coalesce(e.starts_on, e.ends_on) = {day_sql} and coalesce(e.data->>'title', '') <> ''
+                on conflict do nothing""",
+            (word, label),
+        )
+        sent += cur.rowcount
+    return sent
+
+
+def friend_went(db: Connection, user_id: UUID, event_id: str) -> int:
+    """Someone said they went: tell the people who follow them, unless they keep their attended list private."""
+    cur = db.execute(
+        """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
+           select f.follower_id, e.id, 'friend_activity',
+                  left(coalesce(nullif(btrim(me.full_name), ''), me.handle, 'Someone') || ' went to ' || (e.data->>'title'), 300),
+                  'friend:' || me.id || ':' || e.id
+           from public.follows f
+           join public.profiles me on me.id = f.followee_id
+           join public.profiles fan on fan.id = f.follower_id
+           join public.events e on e.id = %s
+           where f.followee_id = %s and me.attended_visibility <> 'private' and fan.notify_friends
+             and e.status <> 'draft' and e.hidden_at is null and coalesce(e.data->>'title', '') <> ''
+           on conflict do nothing""",
+        (event_id, user_id),
+    )
+    return cur.rowcount
+
+
+def run_jobs(db: Connection) -> dict:
+    return {"event_alerts": announce_new_events(db), "reminders": send_reminders(db)}
