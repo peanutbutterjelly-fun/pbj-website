@@ -42,14 +42,11 @@
 /* Section header and add row */
 .sp-bar { display: flex; justify-content: space-between; align-items: center; gap: 1em; margin: 0 0 1.6em; flex-wrap: wrap; }
 .sp-bar .back { margin: 0; }
-.sp-add { display: grid; grid-template-columns: 1fr 15em auto; gap: 0.8em; margin-bottom: 1.6em; }
 
 /* Inputs and drop-downs: same height, room for the arrow */
 .sp-in, .sp-form input, .sp-form textarea { width: 100%; height: 3.2em; border: 1px solid var(--ink); border-radius: 16px; background: var(--card); padding: 0 1.2em; text-transform: uppercase; }
 .sp-form textarea { height: auto; min-height: 8em; padding: 1em 1.2em; resize: vertical; line-height: 1.4; }
 .sp-in:focus, .sp-form input:focus, .sp-form textarea:focus, .dd-btn:focus-visible { outline: 3px solid var(--bread); outline-offset: 1px; border-color: var(--strawberry); }
-.sp-add .btn { min-height: 0; height: 3.2em; padding: 0 2em; }
-.sp-add.bad input { border-color: var(--strawberry); animation: spNo .3s; }
 @keyframes spNo { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
 
 /* Event cards */
@@ -185,7 +182,6 @@
   .sp-name { flex-direction: column; align-items: center; }
   .sp-counts { gap: 1.8em; justify-content: center; }
   .sp-tiles { gap: 0.6em; }
-  .sp-add { grid-template-columns: 1fr; }
   .sp-post { grid-template-columns: 3.6em 1fr; gap: 1em 1.1em; }
   .sp-post .pic { width: 2.4em; height: 2.4em; font-size: 1.5em; }
   .sp-post .side { grid-column: 1 / -1; justify-content: space-between; }
@@ -193,9 +189,8 @@
   .sp-form label { grid-template-columns: 1fr; gap: 0.5em; }
   .sp-row { padding: 1.1em 1.2em; }
   .btn, .sp-tile { min-height: 48px; }
-  .sp-add .btn { height: 3.2em; }
 }
-@media (prefers-reduced-motion: reduce) { .sp-tile, .sp-ico, .sp-link, .sp-switch::after { transition: none; } .sp-tile:hover, .sp-ico:hover, .sp-link:hover { transform: none; } .sp-add.bad input { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sp-tile, .sp-ico, .sp-link, .sp-switch::after { transition: none; } .sp-tile:hover, .sp-ico:hover, .sp-link:hover { transform: none; } }
 .sp.narrow { max-width: 84em; }
 .sp.narrow .sp-form { max-width: none; margin: 0; }
 
@@ -205,14 +200,17 @@
 .dd select { display: none; }
 .dd-btn { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 1.2em; height: 3.2em; padding: 0 1.1em 0 1.3em; border: 1px solid var(--ink); border-radius: 16px; background: var(--card); cursor: pointer; text-align: left; transition: background .15s; }
 .dd.pill .dd-btn { height: 2.8em; border-radius: 999px; }
-.dd-btn:hover, .dd.open .dd-btn { background: var(--bread); }
+.dd-btn:hover { background: color-mix(in srgb, var(--bread) 45%, var(--card)); }
+.dd.open .dd-btn { background: var(--bread); }
 .dd-btn svg { width: 1.1em; height: 1.1em; flex: none; transition: transform .3s cubic-bezier(.34,1.56,.64,1); }
 .dd.open .dd-btn svg { transform: rotate(180deg); }
 .dd-menu { list-style: none; margin: 0; padding: 0.6em; position: absolute; z-index: 20; top: calc(100% + 0.5em); left: 0; min-width: 100%; max-height: 19em; overflow: auto; background: var(--page); border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); border-radius: 18px; box-shadow: 0 10px 30px rgba(70, 55, 33, 0.14); transform-origin: top center; animation: ddIn .35s cubic-bezier(.34,1.56,.64,1); display: grid; gap: 0.1em; }
 .dd-menu[hidden] { display: none; }
+.dd-menu { scrollbar-width: none; overscroll-behavior: contain; } /* one list that scrolls, with no side bar */
+.dd-menu::-webkit-scrollbar { display: none; }
 .dd.up .dd-menu { top: auto; bottom: calc(100% + 0.5em); transform-origin: bottom center; }
 .dd-menu button { width: 100%; position: relative; display: flex; align-items: center; min-height: 2.6em; padding: 0.4em 2.6em 0.4em 1em; border: 0; border-radius: 12px; background: none; text-align: left; cursor: pointer; white-space: nowrap; transition: background .2s, transform .3s cubic-bezier(.34,1.56,.64,1); }
-.dd-menu button:hover, .dd-menu button:focus-visible { background: var(--peanut); color: var(--brown); transform: translateX(3px); outline: none; }
+.dd-menu button:hover, .dd-menu button:focus-visible { background: color-mix(in srgb, var(--bread) 45%, var(--page)); color: var(--brown); outline: none; } /* hover: faint yellow; chosen (.on): full */
 .dd-menu button.on { background: var(--peanut); color: var(--brown); }
 .dd-menu button b { position: absolute; right: 1em; top: 50%; translate: 0 -50%; color: var(--strawberry); font-weight: 400; }
 @keyframes ddIn { from { opacity: 0; transform: translateY(-6px) scale(.96); } to { opacity: 1; transform: none; } }
@@ -409,10 +407,11 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .fd-h { margin: 2.8em 0 1.1em; }
 .fd-chips + .fd-invite, .fd-chips + .sp-posts { margin-top: 0.6em; }
 .fd-invite + .fd-h { margin-top: 2.8em; }
-.fd-feed { gap: 2.2em; }
+.fd-feed { gap: 2.7em; } /* room under each post's comment bubble, so it reads as belonging to its own post */
 .fd-post, .fd-post-in { grid-template-columns: 3.4em 1fr; gap: 1em; }
 .fd-body { gap: 0.8em; }
-.fd-acts { margin-top: -0.2em; padding-right: 0.3em; }
+.fd-acts { margin-top: -0.55em; padding-right: 0.3em; }
+.fd-feed.a { margin-bottom: 2.7em; } /* the second list of posts starts right after this one: keep the same space between them as inside each list */
 .fd-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3em 0.6em; }
 .fd-ev { box-shadow: 0 2px 0 rgba(70, 55, 33, 0.06); }
 .fd-row { margin-top: 2.8em; } .fd-row .fd-h { margin: 0 0 1.1em; }
@@ -541,7 +540,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
   .sp-ico { width: 3.7em; height: 3.7em; min-width: 3.7em; }
   .fd-chip { min-height: 3.7em; }
   .fd-city, .fd-tabs button { min-height: 3.7em; display: inline-flex; align-items: center; }
-  .dd-btn, .dd.pill .dd-btn, .sp-in, .sp-add .btn, .btn.small { min-height: 3.7em; height: 3.7em; }
+  .dd-btn, .dd.pill .dd-btn, .sp-in, .btn.small { min-height: 3.7em; height: 3.7em; }
   .sp-form input { height: 3.7em; }
   .fd-save { width: 3.7em; height: 3.7em; }
   .fd-poster .fd-save { width: 3.7em; height: 3.7em; }
@@ -872,15 +871,38 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ep-gal img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ep-who { display: flex; gap: 0.6em; flex-wrap: wrap; margin-top: 1em; }
 .rf-intro { margin: 0 0 1.2em; }
+.sp-form label[hidden] { display: none; }
 .rf-photos { display: grid; gap: 0.6em; margin-top: 1em; }
 .rf-photos .sp-sub { margin: 0; }
 .rf-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; }
-.rf-ph { position: relative; aspect-ratio: 1; border-radius: 14px; overflow: hidden; }
+.rf-ph { position: relative; margin: 0; aspect-ratio: 1; border-radius: 14px; overflow: hidden; }
 .rf-ph img { width: 100%; height: 100%; object-fit: cover; }
-.rf-ph button { position: absolute; top: 0.4em; right: 0.4em; width: 2em; height: 2em; border-radius: 50%; border: 0; background: var(--ink); color: var(--cream); cursor: pointer; line-height: 1; }
+.rf-ph .rm { position: absolute; top: 0.4em; right: 0.4em; width: 2em; height: 2em; border-radius: 50%; border: 0; background: var(--ink); color: var(--cream); cursor: pointer; line-height: 1; }
+.rf-ph figcaption { position: absolute; top: 0.5em; left: 0.5em; background: var(--ink); color: var(--cream); border-radius: 999px; padding: 0.3em 0.7em; text-transform: uppercase; }
+.rf-ph .act { position: absolute; bottom: 0.5em; left: 50%; translate: -50% 0; white-space: nowrap; border: 0; border-radius: 999px; padding: 0.55em 0.8em; min-height: 0; height: auto; background: var(--bread); color: var(--brown); font: inherit; line-height: 1.2; text-transform: uppercase; cursor: pointer; box-shadow: 0 2px 0 var(--brown); }
+.rf-ph .act::after { content: ""; position: absolute; inset: -0.7em -0.2em; } /* an easy tap, without a tall pill over the photo */
+.rf-ph .act:hover { background: color-mix(in srgb, var(--bread) 55%, var(--card)); }
+@media (max-width: 767px) { .rf-ph .act { font-size: 0.85em; padding: 0.55em 0.7em; } .rf-ph figcaption { font-size: 0.85em; } }
+/* The cover's chosen part, and the box where it is chosen (same shape as the cover) */
+.ep-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ep-st { z-index: 1; }
+.wd-card.cv-card { width: min(44em, 100%); }
+.cv-frame { position: relative; aspect-ratio: 16 / 7; border-radius: 22px; overflow: hidden; background: var(--brown); cursor: grab; touch-action: none; user-select: none; }
+.cv-frame.grab { cursor: grabbing; }
+.cv-frame img { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
+.cv-frame:focus-visible { outline: 3px solid var(--bread); outline-offset: 2px; }
+@media (max-width: 767px) { .cv-frame { aspect-ratio: 16 / 9; } }
 .rf-add { justify-self: start; cursor: pointer; }
 .rf-err { margin: 1em 0 0; color: var(--strawberry); }
 .btn.danger { color: var(--strawberry); }
+/* on a write-up: the events dashboard's yellow button (.create-btn): square-ish corners, hard brown shadow, sinks when pressed. No hover change. */
+.ep-acts .create-btn { box-shadow: 3px 3px 0 var(--brown); min-height: 40px; margin: 0 4px 4px 0; gap: 0.6em; text-decoration: none; transition: transform 0.08s ease-out, box-shadow 0.08s ease-out; }
+.ep-acts .create-btn svg { width: 1.2em; height: 1.2em; flex: none; }
+.ep-acts .create-btn:hover { background: var(--bread); }
+.ep-acts .create-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brown); }
+.ep-acts .ep-del { width: 44px; min-width: 0; padding: 0; }
+.ep-acts .ep-del[data-sure], .ep-acts .ep-del[data-sure]:hover { background: var(--strawberry); color: var(--cream); }
+@media (prefers-reduced-motion: reduce) { .ep-acts .create-btn { transition: none; } }
 @media (max-width: 767px) { .ep-head h1 { font-size: calc(var(--h) * 0.9); } .ep-hero { aspect-ratio: 16 / 9; } }
 
 /* ---------- For you on computers: the thread on the left, the extras on the right; on phones everything stacks in the old order ---------- */
@@ -984,6 +1006,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 }
 /* Empty tickets sit a normal step below the section above, not floating in a tall empty area */
 .sp-posts:has(> .empty), .pe-list:has(> .empty) { display: block; min-height: 0; padding: 1.4em 0 2em; }
+.mp-list:has(> .empty) { padding: 1.4em 0 2em; } /* "No posts yet" gets the same space above it as the Saved tickets */
 /* Phone profile: even spacing between every block */
 @media (max-width: 767px) {
   .pe-head { gap: 1.3em; }
@@ -1649,10 +1672,62 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 /* Ask FUN bar: no shadow */
 .fs-dock .fd-ask, .fd-ask { box-shadow: none; }
 .fd-ask:focus-within, .fs-dock .fd-ask:focus-within { box-shadow: 0 0 0 3px var(--bread); }
-/* Ask FUN bar: a thin yellow outline when you tap into it (no thick ring) */
-.fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--bread); box-shadow: none; }
+/* Ask FUN bar: a thin outline when you tap into it (no thick ring), in toasted crust brown so it is easy to see on the cream bar */
+.fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--crust); box-shadow: none; }
 /* For you: hosts' newest published events (src/realEvents.js) */
 .fd-listed-list { display: grid; gap: 0.8em; margin: 0 0 2em; }
+
+/* the lists heading keeps its distance from the tiles (the "soon" chips that used to sit between them are gone) */
+.sp-tiles ~ .sp-bar { margin-top: 2.6em; }
+
+/* Find people: the search bar is white with a thin border and a yellow border when typing, like the one in Ask FUN */
+.pp-bar { background: var(--card); border: 1.5px solid var(--line); padding: 0 1.6em; }
+.pp-bar input { color: var(--ink); }
+.pp-bar input::placeholder { color: var(--ink); opacity: 0.7; } /* 0.7 keeps "Search" readable on white (about 4.7:1) */
+.pp-bar:focus-within { border-color: var(--bread); box-shadow: none; }
+
+/* Pop-up messages (toasts) sat behind the bottom bar, so taps on "coming soon" buttons seemed to do nothing: lift them above it */
+/* The bar sits 1.2em up and is 5.4em tall in the same text size as the toast, so 7.6em clears it at every width */
+body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6em)); z-index: 80; max-width: calc(100vw - 2rem); text-align: center; }
+
+/* ---- The website's own calendar (src/datepick.js): looks like the events dashboard's ---- */
+.dp { position: relative; min-width: 0; }
+.dp-btn { width: 100%; height: 3.2em; display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0 1.1em 0 1.2em; border: 1px solid var(--ink); border-radius: 16px; background: var(--card); color: var(--ink); font: inherit; text-transform: uppercase; text-align: left; cursor: pointer; }
+.dp-btn .ph { opacity: 0.55; }
+.dp-btn:hover { background: color-mix(in srgb, var(--bread) 22%, var(--card)); }
+.dp-btn:focus-visible, .dp.open .dp-btn { outline: 3px solid var(--bread); outline-offset: 1px; border-color: var(--strawberry); }
+.dp-cal { position: absolute; z-index: 200; top: calc(100% + 6px); left: 0; width: min(26em, calc(100vw - 4.5em)); padding: 1.2em; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1em; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 18px; text-transform: uppercase; cursor: default; }
+.dp-cal[hidden] { display: none; }
+.dp.up .dp-cal { top: auto; bottom: calc(100% + 6px); }
+.dp-head { display: flex; align-items: center; gap: 0.6em; }
+.dp-head .dd { flex: 1; min-width: 0; }
+.dp-head .dd:first-of-type { flex: 1.7; } /* room for "September" */
+.dp-head .dd.pill { min-width: 0; }
+.dp-head .dd .dd-btn { width: 100%; height: 2.8em; justify-content: space-between; gap: 0.4em; padding: 0 0.7em; border: 1px solid var(--line); border-radius: 8px; background: var(--card); text-transform: uppercase; }
+.dp-head .dd .dd-btn:hover { background: #fff6d4; }
+.dp-head .dd .dd-btn[aria-expanded="true"] { background: var(--bread); }
+.dp-head .dd-menu { max-height: 15em; }
+.dp-arrow { flex: none; width: 2.8em; height: 2.8em; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+.dp-arrow span { display: block; font-size: 1.3em; line-height: 1; }
+.dp-arrow:hover:not(:disabled) { background: var(--bread); }
+.dp-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 0.35em; text-align: center; }
+.dp-grid i { font-style: normal; opacity: 0.55; padding: 0.4em 0; }
+.dp-day { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: inherit; font: inherit; cursor: pointer; }
+.dp-day:hover:not(:disabled):not(.on), .dp-clear:hover { background: #fff6d4; }
+.dp-day.today:not(.on) { box-shadow: inset 0 0 0 1px var(--ink); }
+.dp-day.on { background: var(--ink); color: var(--bread); border-color: var(--ink); }
+.dp-day:disabled, .dp-arrow:disabled { opacity: 0.3; cursor: not-allowed; }
+.dp-day:focus-visible, .dp-arrow:focus-visible, .dp-clear:focus-visible { outline: 2px solid var(--strawberry); outline-offset: 1px; }
+.dp-clear { height: 3em; border: 1px solid var(--line); border-radius: 4px; background: var(--page); color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; }
+/* "Were you there?" strip on someone else's past event */
+.ep-acts:empty { display: none; }
+.ep-ask { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.8em 1em 0.8em 1.2em; margin: 1.2em 0; border-radius: 12px; background: var(--card); border: 1px solid var(--line); box-shadow: none; }
+.ep-ask b { font-weight: 400; }
+.ep-ask .create-btn { box-shadow: 3px 3px 0 var(--brown); min-height: 44px; padding: 0.7em 1.4em; border-radius: 8px; margin: 0 3px 3px 0; flex: none; text-decoration: none; }
+.ep-ask .create-btn:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brown); }
+.ep-note { display: block; margin-top: 0.4em; opacity: 0.6; font-size: 0.85em; }
+.fd-didgo { margin-bottom: 1.2em; }
+.fd-didgo a { text-decoration: underline; }
 .nt-page { display: grid; gap: 1em; align-content: start; }
 .nt-page .nt-day { margin: 1.2em 0 0.4em; }
 .nt-page .nt-day:first-child { margin-top: 0; }
