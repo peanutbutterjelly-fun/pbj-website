@@ -2,6 +2,7 @@
 //   Attended: after an event, a person taps "I went", picks a mood and leaves a note. (Events they saved as Going ask "Did you go?" once the day has passed.)
 //   Hosted:   a host writes the event up: details, how it went, and photos. Everyone can open it on an event page and browse it.
 // Everything is kept in this browser (localStorage) until accounts and a database exist. Photos are shrunk before they are saved.
+import { enhanceDates } from "./datepick.js";
 import { EVENTS } from "./eventsData.js";
 import { PAST, PEOPLE, BADGES, personBy, isPast, hostOfEvent } from "./people.js";
 import { hasTicket, chatIdForEvent } from "./chats.js";
@@ -211,7 +212,7 @@ export function initEvents(k) {
         <p class="rf-err" id="rf-err" role="alert" hidden></p>
         <div class="sp-save"><button class="btn" type="submit">Publish to my profile</button></div></form>`;
     if (pre) { const fm = app.querySelector("#rf"); ["title", "date", "area", "price", "details"].forEach((n) => { if (pre[n]) fm.elements[n].value = pre[n]; }); fm.elements.category.value = pre.kind; }
-    enhanceSelects(app);
+    enhanceSelects(app); enhanceDates(app, enhanceSelects);
     const grid = app.querySelector("#rf-grid"), err = app.querySelector("#rf-err");
     const paint = () => { grid.innerHTML = photos.map((p, i) => `<div class="rf-ph"><img src="${esc(safeImg(p))}" alt="" /><button type="button" data-rm="${i}" aria-label="Remove photo">×</button></div>`).join(""); app.querySelector(".rf-add").hidden = photos.length >= MAX_PHOTOS; };
     grid.addEventListener("click", (ev) => { const b = ev.target.closest("[data-rm]"); if (b) { photos.splice(+b.dataset.rm, 1); paint(); } });
