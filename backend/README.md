@@ -13,7 +13,7 @@ cp .env.example .env
 uvicorn app.main:app --reload
 ```
 
-Then open http://localhost:8000/api/health (should say `{"status":"ok"}`) or http://localhost:8000/docs for the interactive API page.
+Then open http://localhost:8000/api/health (should say `{"status":"ok"}`) or http://localhost:8000/docs for the interactive API page (only when `API_DOCS=true` is in your `.env`; it is always off on the live server).
 
 ## Routes so far
 
