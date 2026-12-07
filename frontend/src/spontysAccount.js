@@ -124,6 +124,21 @@ export function initAccount({ esc, toast, onProfile }) {
     return (attQueue = attQueue.then(run, run));
   }
 
+  /* ---------- Notification switches (Settings): kept on the account, because the server decides who gets a note ---------- */
+  const NOTIFY = { pushes: "notify_event_alerts", reminders: "notify_reminders", friends: "notify_friends" };
+  /** { pushes, reminders, friends } as saved on the account, or null when signed out or the server can't be read. */
+  async function notifyPrefs() {
+    if (!readyDone) await ready;
+    if (!session) return null;
+    try { const me = await fetchMe(session); return Object.fromEntries(Object.entries(NOTIFY).map(([k, col]) => [k, me[col] !== false])); } catch { return null; }
+  }
+  async function saveNotifyPref(key, on) {
+    if (!readyDone) await ready; // a tap before the saved sign-in is back must still reach the account
+    if (!session || !NOTIFY[key]) return { ok: true }; // signed out: it stays on this device only
+    try { await saveMe(session, { [NOTIFY[key]]: Boolean(on) }); return { ok: true }; }
+    catch (err) { return { ok: false, message: err?.status === 401 ? "You've been signed out, so that wasn't saved. Sign in and try again." : "We couldn't save that just now. Try again in a bit." }; }
+  }
+
   async function cancelCall() {
     if (!session) return { ok: false, message: "Sign in to change this." };
     try { await saveMe(session, { wants_call: false, call_when: null }); return { ok: true }; }
@@ -319,5 +334,5 @@ export function initAccount({ esc, toast, onProfile }) {
     btn?.addEventListener("pointerenter", () => start().catch(() => {}), { once: true });
   }
 
-  return { session: () => session, isSignedIn: () => Boolean(session), email: () => session?.user.email || "", openSheet, deleteForGood, save, saveAttended, hosting, saveHosting, cancelCall, pull, nudge, configured, ready: () => ready };
+  return { session: () => session, isSignedIn: () => Boolean(session), email: () => session?.user.email || "", openSheet, deleteForGood, save, saveAttended, hosting, saveHosting, notifyPrefs, saveNotifyPref, cancelCall, pull, nudge, configured, ready: () => ready };
 }
