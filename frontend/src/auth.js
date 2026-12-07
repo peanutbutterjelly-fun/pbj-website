@@ -49,8 +49,6 @@ export async function signOut(scope = "global") {
   try { localStorage.removeItem("pbj-plan-requests"); localStorage.removeItem("pbj-sponty-identity"); const k = "pbj-sponty-chats", all = JSON.parse(localStorage.getItem(k) || "{}"); for (const id of Object.keys(all)) if (all[id]?.serverGuests || id.startsWith("s:")) delete all[id]; localStorage.setItem(k, JSON.stringify(all)); } catch { /* storage blocked: nothing was kept */ }
   window.dispatchEvent(new Event("pbj-signout"));
   const sb = await client();
-  // pop-ups on this device belonged to this account: stop them (server first, while the sign-in still works)
-  try { const { data } = await sb.auth.getSession(); await (await import("./push.js")).turnOffPush(data?.session || null); } catch { /* nothing was on */ }
   try { return await sb.auth.signOut({ scope }); }
   finally { window.dispatchEvent(new Event("pbj-signout")); } // again: anything read while signing out is dropped too
 }

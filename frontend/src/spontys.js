@@ -10,7 +10,6 @@ import { BADGES, BADGE_ORDER, badgeOf } from "./people.js";
 import { createCutLetter } from "./cutword.js";
 import { watchCounts } from "./comments.js";
 import { unreadCount } from "./chats.js";
-import { pushState, turnOnPush, turnOffPush, pushHint } from "./push.js";
 import { myPosts, removePost, postCard, openPhotos } from "./spontysPost.js";
 import { needVerified, isVerified, checkOff, ICON as SHIELD } from "./verify.js";
 import { initAccount } from "./spontysAccount.js";
@@ -391,7 +390,6 @@ function renderSettings() {
     <div class="sp-row"><div><small>Birthday</small><input id="sp-bday" class="sp-in" type="date" value="${esc(p.birthday)}" max="${today()}" data-from="1920" aria-label="Birthday" /></div></div>
     <h2 class="sp-group cut">Notifications</h2>
     ${sw("pushes", "Event alerts", "New events near you in Mumbai")}${sw("reminders", "Reminders", "The day before, and the morning of, events you're going to")}${sw("friends", "Friends activity", "When people you follow say they went to something")}
-    <div class="sp-row"><div><b>Pop-ups on this device</b><p class="sp-sub" id="sp-pop-sub">Checking…</p></div><button type="button" class="sp-switch" role="switch" aria-checked="false" aria-label="Pop-ups on this device" id="sp-pop" disabled></button></div>
     <h2 class="sp-group cut">Privacy</h2>
     ${sw("publicProfile", "Public profile", "Off: others see only your name and photo")}
     <div class="sp-row"><div><b>Who sees events I went to</b><p class="sp-sub">The Attended tab on your profile. Saved and Going are always only yours.</p></div><select id="sp-att" class="sp-in" aria-label="Who sees events I went to"><option value="public">Anyone</option><option value="followers">People who follow me</option><option value="private">Only me</option></select></div>
@@ -418,19 +416,6 @@ function renderSettings() {
     const r = await account.saveNotifyPref(key, on); // the notification switches and Public profile live on the account; the rest stay on this device
     if (!r.ok) { write(PREFS, { ...prefs(), [key]: !on }); b.setAttribute("aria-checked", String(!on)); toast(r.message); }
   }));
-  // pop-ups (push messages): this device only; the browser asks for permission when the switch is tapped
-  const pop = app.querySelector("#sp-pop"), popSub = app.querySelector("#sp-pop-sub");
-  const paintPop = async () => {
-    const st = await pushState(account.session()); if (!pop.isConnected) return;
-    pop.setAttribute("aria-checked", String(st === "on")); pop.disabled = !(st === "on" || st === "off"); popSub.textContent = pushHint(st);
-  };
-  paintPop();
-  pop.addEventListener("click", async () => {
-    pop.disabled = true;
-    const r = pop.getAttribute("aria-checked") === "true" ? await turnOffPush(account.session()) : await turnOnPush(account.session());
-    if (!r.ok && r.message) toast(r.message);
-    paintPop();
-  });
   // what the account says wins over this device's copy
   account.notifyPrefs().then((saved) => {
     if (!saved || !app.isConnected) return;

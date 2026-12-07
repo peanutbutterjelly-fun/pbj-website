@@ -1735,8 +1735,6 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .nt-back { justify-self: start; }
 .ch-notes.nt-list .ch-row { grid-template-columns: 5em minmax(0, 1fr) auto; padding-left: 0.9em; }
 @media (max-width: 767px) { .ch-notes.nt-list .ch-row { grid-template-columns: 4.4em minmax(0, 1fr) auto; } }
-.nt-pop { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.9em 1.2em; border-radius: 22px; }
-.nt-pop b { font-weight: 400; }
 
 /* Comments on a real event (src/comments.js) */
 .fd-cmt { display: inline-flex; align-items: center; gap: 0.35em; color: var(--ink); opacity: 0.5; padding: 0.2em; text-decoration: none; transition: opacity .15s, transform .25s cubic-bezier(.34,1.56,.64,1); }
