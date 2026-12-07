@@ -984,6 +984,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 }
 /* Empty tickets sit a normal step below the section above, not floating in a tall empty area */
 .sp-posts:has(> .empty), .pe-list:has(> .empty) { display: block; min-height: 0; padding: 1.4em 0 2em; }
+.mp-list:has(> .empty) { padding: 1.4em 0 2em; } /* "No posts yet" gets the same space above it as the Saved tickets */
 /* Phone profile: even spacing between every block */
 @media (max-width: 767px) {
   .pe-head { gap: 1.3em; }
