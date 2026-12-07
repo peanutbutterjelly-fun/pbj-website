@@ -1772,3 +1772,7 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 @media (prefers-reduced-motion: reduce) { .cm-back, .cm-x { transition: none; } .cm-x:hover { transform: none; } }
 
 .cm small, .cm-sheet small { font-size: 1em; } /* the browser would make <small> a bit smaller than the text around it; the site keeps them equal */
+/* the counts on a profile open something: events, following, followers (and hosted, attended on someone else's) */
+.sp-counts [data-count] { cursor: pointer; border-radius: 12px; transition: transform 0.15s; }
+.sp-counts [data-count]:focus-visible { outline: 2px solid var(--strawberry); outline-offset: 0.4em; }
+@media (prefers-reduced-motion: reduce) { .sp-counts [data-count] { transition: none; } }
