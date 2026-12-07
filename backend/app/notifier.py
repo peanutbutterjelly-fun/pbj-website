@@ -79,7 +79,7 @@ def send_reminders(db: Connection) -> int:
 
 
 def friend_went(db: Connection, user_id: UUID, event_id: str) -> int:
-    """Someone said they went: tell the people who follow them, unless they keep their attended list private."""
+    """Someone said they went: tell the people who follow them, unless their profile or their attended list is private."""
     cur = db.execute(
         """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
            select f.follower_id, e.id, 'friend_activity',
@@ -89,7 +89,7 @@ def friend_went(db: Connection, user_id: UUID, event_id: str) -> int:
            join public.profiles me on me.id = f.followee_id
            join public.profiles fan on fan.id = f.follower_id
            join public.events e on e.id = %s
-           where f.followee_id = %s and me.attended_visibility <> 'private' and fan.notify_friends
+           where f.followee_id = %s and me.public_profile and me.attended_visibility <> 'private' and fan.notify_friends
              and e.status <> 'draft' and e.hidden_at is null and coalesce(e.data->>'title', '') <> ''
            on conflict do nothing""",
         (event_id, user_id),
