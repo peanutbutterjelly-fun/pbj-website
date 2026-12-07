@@ -1737,3 +1737,38 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 @media (max-width: 767px) { .ch-notes.nt-list .ch-row { grid-template-columns: 4.4em minmax(0, 1fr) auto; } }
 .nt-pop { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: 0.9em 1.2em; border-radius: 22px; }
 .nt-pop b { font-weight: 400; }
+
+/* Comments on a real event (src/comments.js) */
+.fd-cmt { display: inline-flex; align-items: center; gap: 0.35em; color: var(--ink); opacity: 0.5; padding: 0.2em; text-decoration: none; transition: opacity .15s, transform .25s cubic-bezier(.34,1.56,.64,1); }
+.fd-cmt:hover { opacity: 1; transform: scale(1.12); }
+.fd-cn { font-weight: 400; font-size: 0.7em; }
+.cm { display: grid; gap: 0.8em; align-content: start; margin-top: 0.4em; }
+.cm .ep-h { margin-bottom: 0; }
+.cm-form { display: grid; gap: 0.5em; }
+.cm-form textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 4.4em; padding: 0.8em 1em; border: 1px solid var(--line); border-radius: 18px; background: var(--card); font: inherit; color: var(--ink); }
+.cm-form textarea:focus-visible { outline: 2px solid var(--pop); outline-offset: 2px; }
+.cm-row { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.cm-count { opacity: 0.6; }
+.cm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8em; }
+.cm-item { display: grid; grid-template-columns: 2.6em minmax(0, 1fr) auto; gap: 0.9em; align-items: start; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 0.8em 1em; }
+.cm-av { display: grid; place-items: center; width: 2.6em; height: 2.6em; border-radius: 50%; object-fit: cover; background: var(--bread); color: var(--brown); text-decoration: none; }
+.cm-who { margin: 0 0 0.3em; } .cm-who a { color: inherit; font-weight: 700; text-decoration: none; } .cm-who small { opacity: 0.6; }
+.cm-text { margin: 0; overflow-wrap: anywhere; text-align: left; }
+.cm-del { border: 0; background: none; cursor: pointer; font: inherit; font-size: 0.85em; color: var(--jam); text-decoration: underline; padding: 0.2em; }
+@media (max-width: 767px) { .cm-item { grid-template-columns: 2.2em minmax(0, 1fr) auto; gap: 0.7em; } .cm-av { width: 2.2em; height: 2.2em; } }
+
+/* The comments window (src/comments.js openComments) */
+.cm-back { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1em; background: color-mix(in srgb, var(--page) 80%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .2s; }
+.cm-back.show { opacity: 1; }
+.cm-sheet { font-size: 0.75em; width: min(48em, 100%); max-height: calc(100dvh - 2em); overflow: auto; display: grid; gap: 1.1em; align-content: start; background: var(--page); border: 1px solid var(--line); border-radius: 26px; padding: 1.5em 1.5em 1.3em; box-shadow: 0 18px 50px rgba(70, 55, 33, 0.25); }
+.cm-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1em; }
+.cm-h { margin: 0; text-align: left; font-size: calc(var(--h) * 0.5); } /* the same headline size as the site's other windows */
+.cm-ev { margin: 0.6em 0 0; opacity: 0.65; text-align: left; overflow-wrap: anywhere; }
+.cm-x { flex: none; width: 2.8em; height: 2.8em; margin: -0.3em -0.4em 0 0; border: 0; border-radius: 50%; background: none; cursor: pointer; color: var(--ink); display: grid; place-items: center; transition: background .15s, transform .25s cubic-bezier(.34,1.56,.64,1); }
+.cm-x:hover { background: var(--bread); transform: rotate(90deg); }
+.cm-sheet .cm { margin-top: 0; }
+.cm-sheet .cm-list { max-height: 42dvh; overflow: auto; padding: 2px 2px 6px; }
+.cm-foot { display: flex; justify-content: flex-end; padding-top: 0.9em; border-top: 1px solid var(--line); }
+@media (prefers-reduced-motion: reduce) { .cm-back, .cm-x { transition: none; } .cm-x:hover { transform: none; } }
+
+.cm small, .cm-sheet small { font-size: 1em; } /* the browser would make <small> a bit smaller than the text around it; the site keeps them equal */

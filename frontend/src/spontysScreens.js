@@ -1,6 +1,7 @@
 // Spontys dashboard screens: For You feed, Search, Messages and the "+" menu (modelled on Corner's app, see INSPIRATION.md).
 // The events come from src/eventsData.js (the same sample lineup as the Events tab). Hosts, lists and "what you missed" are built from them.
 // Nothing is sent anywhere yet: saves, likes and follows are kept in this browser (localStorage).
+import { openComments } from "./comments.js";
 import { needVerified } from "./verify.js";
 import { openPost, myPosts, TYPES, shortDate } from "./spontysPost.js";
 import { EVENTS } from "./eventsData.js";
@@ -60,7 +61,7 @@ const RX = {
 };
 
 export function initScreens(k) {
-  const { app, esc, svg, toast, bread, places, writePlaces, newId, enhanceSelects } = k;
+  const { app, esc, svg, toast, bread, places, writePlaces, newId, enhanceSelects, account } = k;
   /** Each event's pick (love, like or curious), read from the saved lists. */
   const reactions = () => { const m = {}; places().forEach((x) => { const r = x.src && Object.keys(RX).find((id) => RX[id].list === x.list); if (r && !m[x.src]) m[x.src] = r; }); return m; };
   const ic = (n, s = "1.2em") => `<span class="ic" style="width:${s};height:${s}">${svg(ICONS[n] || "")}</span>`;
@@ -97,6 +98,8 @@ export function initScreens(k) {
   const planCard = (po) => { const acc = planState(po.id) === "accepted", left = Math.max(0, po.plan.spots - (acc ? 1 : 0));
     return `<div class="th-plan"><span class="th-plan-t"><b>${esc(po.plan.title)}</b><small>${esc(po.plan.when)} · ${esc(po.plan.area)}</small><small>Free · <span data-left="${esc(po.id)}">${left}</span> spot${left === 1 ? "" : "s"} left</small></span>
       ${planBtn(po)}</div>`; };
+  /** The comment bubble: opens the comments on a host's real event; for anything else it still says "coming soon". */
+  const cmtBtn = (ev) => (ev?.real ? `<a class="fd-cmt" href="#/e/${esc(ev.id)}" data-cm="${esc(ev.eventId)}" data-title="${esc(ev.title)}" aria-label="Comments">${ic("comment", "1.5em")}</a>` : `<button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button>`);
   const person = (po) => personBy(po.by);
   /** One post in the thread: who, their badge, what they said, and the event or plan it points at. */
   const threadPost = (po) => {
@@ -105,7 +108,7 @@ export function initScreens(k) {
     return `<article class="fd-post th-post"><a class="fd-av th-av" href="#/u/${esc(pe.handle.slice(1))}" aria-label="${esc(pe.name)}'s profile">${bread({ name: pe.name })}</a><div class="fd-body">
       <header class="th-head"><span class="th-who"><a class="th-name" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a><small>${esc(pe.handle)} · ${esc(po.ago)}</small></span>${fBtn(pe.handle)}</header>${bdg(pe.badge)}
       <p class="fd-text">${esc(po.text)}</p>${ev ? evCard(ev) : ""}${past ? pastRow(past) : ""}${po.plan ? planCard(po) : ""}
-      <div class="fd-acts"><button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button></div></div></article>`;
+      <div class="fd-acts">${cmtBtn(ev)}</div></div></article>`;
   };
   const thread = (list) => list.map(threadPost).join("");
   /** Your own posts (made with "+" > add an event or gem), laid out like everyone else's. Kept in this browser for now, so only you see them. */
@@ -199,6 +202,7 @@ export function initScreens(k) {
         // asking to join (or opening a plan's chat) needs a verified identity; withdrawing a request never does
         if (st === "requested") go(); else needVerified("join").then((ok) => { if (ok) go(); });
         return; }
+      const cm = ev.target.closest("a.fd-cmt"); if (cm) { ev.preventDefault(); openComments(cm.dataset.cm, cm.dataset.title || "this event", account, cm.getAttribute("href"), k.cut); return; } // the comments open in a window, right here
       const so = ev.target.closest("[data-soon]"); if (so) { toast(so.dataset.soon); return; }
       if (ev.target.closest("[data-people]")) { openPeople(); return; }
       if (ev.target.closest("[data-invite]")) invite();
@@ -341,7 +345,7 @@ export function initScreens(k) {
         <div class="fd-poster" style="--bg:${hl[0].paper === "cream" ? "var(--crust)" : PAPER[hl[0].paper] || "var(--bread)"}"><span class="fd-big" aria-hidden="true">${esc(hl[0].title.slice(0, 1))}</span>
           ${rxBtn(hl[0], "poster")}
           <div class="fd-cap"><b>${esc(hl[0].title)}</b><em>${esc(hl[0].category)}</em><small>${esc(hl[0].area)} · ${esc(hl[0].price)}</small></div></div>
-        <div class="fd-macts"><button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button>
+        <div class="fd-macts">${cmtBtn(hl[0])}
           ${hl.length > 1 ? `<div class="fd-pill"><button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button></div>` : ""}</div>
         </section></div>` : ""}
       ${listsBlock()}
@@ -366,7 +370,7 @@ export function initScreens(k) {
       };
       top.querySelectorAll("[data-gone]").forEach((g) => g.addEventListener("click", () => dismiss(1)));
       let x0 = null;
-      top.addEventListener("pointerdown", (e) => { if (e.target.closest("button")) return; x0 = e.clientX; top.setPointerCapture(e.pointerId); });
+      top.addEventListener("pointerdown", (e) => { if (e.target.closest("button, a")) return; x0 = e.clientX; top.setPointerCapture(e.pointerId); });
       top.addEventListener("pointermove", (e) => { if (x0 == null) return; const dx = e.clientX - x0; top.style.transition = "none"; top.style.transform = `translateX(${dx}px) rotate(${dx / 30}deg)`; });
       const end = (e) => { if (x0 == null) return; const dx = e.clientX - x0; x0 = null; if (Math.abs(dx) > 70) dismiss(dx > 0 ? 1 : -1); else { top.style.transition = still() ? "none" : "transform .3s cubic-bezier(.34,1.56,.64,1)"; top.style.transform = ""; } };
       top.addEventListener("pointerup", end); top.addEventListener("pointercancel", end);
