@@ -3,7 +3,8 @@
 Every note goes into public.notifications (the bell and Messages read it) and only if the person's Settings switch is on.
 Each note has a dedupe key, so running a job twice never sends twice. No emails or push messages yet: in-app only.
 
-  - event alerts      announce_new_events(): events that went live and haven't been announced, to members in the event's city.
+  - event alerts      announce_new_events(): events by real hosts that went live and haven't been announced, to members in the
+                      event's city (at most 3 per host a day).
   - reminders         send_reminders(): the day before, and the morning of, an event someone is going to.
   - friends activity  friend_went(): when someone says they went, to their followers (only as far as their privacy choice allows).
 
@@ -22,20 +23,44 @@ MORNING_HOUR = 8  # "today" reminders go out from 8 am Mumbai time
 LIVE = "e.status in ('published', 'coming', 'soldout') and e.hidden_at is null"
 
 
+# Only events by a real host are announced: someone staff made a host (or admin), or who finished the welcome steps
+# (a name and what kind of host they are; the server sets onboarded_at only then).
+REAL_HOST = """(h.role in ('host', 'admin')
+                 or (h.onboarded_at is not null and coalesce(btrim(h.full_name), '') <> '' and coalesce(btrim(h.host_kind), '') <> ''))"""
+HOST_DAILY_ALERTS = 3  # at most this many events per host announced in any 24 hours; the rest are passed over, not queued
+
+
 def announce_new_events(db: Connection) -> int:
-    """Tell members about events that just went live. Sponty plans (type 'guestlist') are private-ish and not announced."""
+    """Tell members about events that just went live. Sponty plans (type 'guestlist') are private-ish and not announced.
+
+    Alerts go out without staff review, so to keep them from being used for spam: only real hosts' events, at most
+    HOST_DAILY_ALERTS per host a day, and an event is looked at once (alerted_at is set whether or not it was announced).
+    """
     events = db.execute(
         f"""select e.id, e.host_id, e.data->>'title' as title, e.data->>'city' as city,
-                   coalesce(e.starts_on, e.ends_on) >= {TODAY} as upcoming
+                   coalesce(e.starts_on, e.ends_on) >= {TODAY} as upcoming, {REAL_HOST} as real_host
             from public.events e
+            left join public.profiles h on h.id = e.host_id
             where e.alerted_at is null and {LIVE} and coalesce(e.data->>'type', '') <> 'guestlist'
             order by e.created_at limit 50"""
     ).fetchall()
     sent = 0
     for ev in events:
         db.execute("update public.events set alerted_at = now() where id = %s", (ev["id"],))
-        if not ev["upcoming"] or not (ev["title"] or "").strip():
-            continue  # already over, or no name to show
+        if not ev["upcoming"] or not (ev["title"] or "").strip() or not ev["real_host"]:
+            continue  # already over, no name to show, or not by a real host
+        recent = db.execute(
+            "select count(*) as n from public.event_alerts_sent where host_id = %s and sent_at > now() - interval '24 hours'",
+            (ev["host_id"],),
+        ).fetchone()["n"]
+        if recent >= HOST_DAILY_ALERTS:
+            continue  # this host had enough announcements today
+        first = db.execute(
+            "insert into public.event_alerts_sent (event_id, host_id) values (%s, %s) on conflict do nothing",
+            (ev["id"], ev["host_id"]),
+        ).rowcount
+        if not first:
+            continue  # announced before (deleted and saved again under the same id)
         cur = db.execute(
             """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
                select p.id, %s, 'event_alert', left('New in ' || %s || ': ' || %s, 300), 'event_alert:' || %s
