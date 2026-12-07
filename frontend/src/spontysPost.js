@@ -366,14 +366,15 @@ export function postCard(p, kinds = {}) {
   </article>`;
 }
 
-/** Photo viewer: tap any photo on a post to see it big and clear; arrows, swipe or the keyboard move between a post's photos. */
-export function openPhotos(photos, start = 0) {
+/** Photo viewer: tap any photo on a post to see it big and clear; arrows, swipe or the keyboard move between a post's photos.
+ *  label: what screen readers hear for the viewer and the photo (say, "Asha's profile photo"). */
+export function openPhotos(photos, start = 0, label = "") {
   const list = photos.filter(Boolean); if (!list.length) return;
   let i = Math.min(Math.max(0, start), list.length - 1);
   const prev = document.activeElement, back = document.createElement("div");
-  back.className = "pv-back"; back.setAttribute("role", "dialog"); back.setAttribute("aria-modal", "true"); back.setAttribute("aria-label", "Photo viewer");
+  back.className = "pv-back"; back.setAttribute("role", "dialog"); back.setAttribute("aria-modal", "true"); back.setAttribute("aria-label", label || "Photo viewer");
   back.innerHTML = `<button type="button" class="pv-x" data-x aria-label="Close">${CLOSE}</button>
-    <img class="pv-img" alt="" draggable="false" />
+    <img class="pv-img" alt="${esc(label)}" draggable="false" />
     ${list.length > 1 ? `<button type="button" class="pv-nav prev" data-n="-1" aria-label="Previous photo">‹</button><button type="button" class="pv-nav next" data-n="1" aria-label="Next photo">›</button><p class="pv-count"></p>` : ""}`;
   const im = back.querySelector(".pv-img"), count = back.querySelector(".pv-count");
   const show = () => { im.src = list[i]; if (count) count.textContent = `${i + 1} / ${list.length}`; };

@@ -171,9 +171,9 @@ function cropper(img) {
 }
 
 /* Tap the photo to see it large and clear (tap anywhere or press Esc to close) */
-function lightbox(src) {
-  // The same photo viewer as on posts: fitted to the screen, never cropped or cut off.
-  const u = safeImg(src); if (u) openPhotos([u]);
+function lightbox(src, name) {
+  // The same photo viewer as on posts: fitted to the screen, never cropped or cut off. Screen readers hear whose photo it is.
+  const u = safeImg(src); if (u) openPhotos([u], 0, name ? `${name}'s profile photo` : "Your profile photo");
 }
 
 /* ---------- Profile ---------- */
