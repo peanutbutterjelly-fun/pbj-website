@@ -7,6 +7,7 @@ Every route here needs the back office login (admin_auth.py); anyone else gets 4
   - calls: people who asked for a pilot host call, where each one stands, and a private note
   - leads: the List Your Event sign-ups and forms
   - reports: what members flagged, and marking them done
+  - feedback: what members wrote from Settings, newest first
   - featured: the "What you missed" highlights and "Lists for you" on Spontys
   - broadcasts: announcements to everyone (saved now, sent once real notifications exist)
   - messages: read an event's group chat and remove a message
@@ -179,6 +180,16 @@ def change_person(person_id: UUID, body: PersonChange, db: Db) -> dict:
         raise HTTPException(422, "Nothing to change")
     return one(db.execute(f"update public.profiles set {', '.join(sets)} where id = %(id)s returning id, role, badge, verified_at",
                           args).fetchone(), "Person")
+
+
+# ---- feedback ----
+
+@router.get("/feedback")
+def list_feedback(db: Db, limit: Limit = 200) -> list[dict]:
+    return db.execute(
+        """select f.id, f.body, f.created_at, p.full_name, p.handle, u.email
+           from public.feedback f join public.profiles p on p.id = f.user_id left join auth.users u on u.id = f.user_id
+           order by f.id desc limit %s""", (limit,)).fetchall()
 
 
 # ---- pilot host calls ----

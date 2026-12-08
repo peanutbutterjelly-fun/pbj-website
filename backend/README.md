@@ -17,6 +17,7 @@ Then open http://localhost:8000/api/health (should say `{"status":"ok"}`) or htt
 
 ## Routes so far
 
+- `POST /api/feedback` with `{"body": "…"}` (login needed, 5 an hour): Send feedback from Settings. Staff read it at `GET /api/admin/feedback`.
 - `GET /api/health`: the server is up.
 - `GET /api/health/db`: the server can reach the database.
 - `GET /api/me` and `PATCH /api/me`: the logged-in person's profile. Send the Supabase login token as `Authorization: Bearer <token>`. They can change `full_name`, `avatar_url` (only a photo they uploaded to their own `images/<account id>/profile/` folder), `city`, `phone`, `host_kind`, `link`, `about`, `wants_call`, `handle` (unique, saved in lowercase), `instagram`, `youtube`, `x_handle`, `badge` (`vibes`, `sponty`, `newbie` or `pro`) and `birthday`. Sending `"onboarded": true` marks the welcome steps as done (the dashboard asks for them until then). `role` and the team-given badge `exclusive` can't be changed here.
