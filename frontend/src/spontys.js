@@ -474,7 +474,7 @@ const NOTES = [
   ["pushes", "📣", "Event alerts", "New events in Mumbai"],
   ["reminders", "⏰", "Reminders", "Before events you're going to, and news on ones you saved"],
   ["friends", "👯", "Friends activity", "When a friend saves or books an event you did too"],
-  ["comments", "💬", "Comments", "When someone comments on an event you host"],
+  ["comments", "💬", "Comments", "When someone comments on an event you host or a post you made"],
   ["requests", "🙋", "Join requests", "When someone asks to join, or joins, your Sponty plan"],
   ["", "🎟️", "Your bookings", "Your spot, cancellations and new dates or places"],
 ];
