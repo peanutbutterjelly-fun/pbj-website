@@ -478,7 +478,7 @@ const NOTES = [
 function renderNotifications() {
   document.title = "Notification settings — PeanutButterJelly.fun";
   const on = prefs();
-  app.innerHTML = `${subTop("Notification settings")}<ul class="nt-list">${NOTES.map(([k, icon, label, say]) => `<li><span class="nt-ico" aria-hidden="true">${icon}</span><div><b>${label}</b><p>${say}</p></div>
+  app.innerHTML = `${subTop("Notification settings")}<ul class="nt-set">${NOTES.map(([k, icon, label, say]) => `<li><span class="nt-ico" aria-hidden="true">${icon}</span><div><b>${label}</b><p>${say}</p></div>
     ${k ? `<button type="button" class="sp-switch" role="switch" aria-checked="${on[k]}" aria-label="${label}" data-pref="${k}"></button>` : '<span class="nt-always">Always on</span>'}</li>`).join("")}</ul>`;
   app.querySelectorAll("[data-pref]").forEach((b) => b.addEventListener("click", async () => {
     const key = b.dataset.pref, next = b.getAttribute("aria-checked") !== "true";
@@ -489,7 +489,7 @@ function renderNotifications() {
   }));
   // what the account says wins over this device's copy
   account.notifyPrefs().then((got) => {
-    if (!got || !app.querySelector(".nt-list")) return;
+    if (!got || !app.querySelector(".nt-set")) return;
     write(PREFS, { ...prefs(), ...got });
     for (const [k, v] of Object.entries(got)) app.querySelector(`[data-pref="${k}"]`)?.setAttribute("aria-checked", String(v));
   });

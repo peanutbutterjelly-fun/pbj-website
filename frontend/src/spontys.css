@@ -1859,12 +1859,12 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .pv-note { margin: 1em 0 8em; } /* room to scroll clear of the floating bottom bar */
 
 /* Notification settings: one card, a row per kind with its picture, words and switch */
-.nt-list { list-style: none; margin: 0 0 8em; padding: 0.2em 1.4em; background: var(--card); border: 1px solid var(--line); border-radius: 22px; text-transform: uppercase; }
-.nt-list li { display: grid; grid-template-columns: 2.6em 1fr auto; gap: 1.2em; align-items: center; padding: 1.2em 0; }
-.nt-list li + li { border-top: 1px solid var(--line); }
+.nt-set { list-style: none; margin: 0 0 8em; padding: 0.2em 1.4em; background: var(--card); border: 1px solid var(--line); border-radius: 22px; text-transform: uppercase; }
+.nt-set li { display: grid; grid-template-columns: 2.6em 1fr auto; gap: 1.2em; align-items: center; padding: 1.2em 0; }
+.nt-set li + li { border-top: 1px solid var(--line); }
 .nt-ico { font-size: 1.8em; align-self: start; line-height: 1.2; }
-.nt-list b { display: block; font-family: var(--display); font-weight: 700; font-size: 1.25em; letter-spacing: -0.3px; }
-.nt-list p { margin: 0.4em 0 0; opacity: 0.7; line-height: 1.4; }
+.nt-set b { display: block; font-family: var(--display); font-weight: 700; font-size: 1.25em; letter-spacing: -0.3px; }
+.nt-set p { margin: 0.4em 0 0; opacity: 0.7; line-height: 1.4; }
 .nt-always { opacity: 0.6; white-space: nowrap; }
 /* Birthday: a note, the star sign, three wheels with the picked line in a pill, and Save */
 .bd-say { margin: 0; text-align: center; text-transform: uppercase; line-height: 1.5; opacity: 0.65; }
