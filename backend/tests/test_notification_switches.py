@@ -32,3 +32,6 @@ def test_join_requests_switch(api):
     eid = event(pg, host, kind="guestlist")
     assert ask(c, eid, asha).json()["status"] == "requested"  # the request itself still arrives
     assert kinds(c, host) == []
+    [guest] = c.get(f"/api/events/{eid}/guests", headers=token(host)).json()["guests"]
+    assert c.post(f"/api/events/{eid}/guests/{guest['ticket_id']}/accept", headers=token(host)).status_code == 200
+    assert kinds(c, asha) == ["accepted"]  # news about your own spot has no switch
