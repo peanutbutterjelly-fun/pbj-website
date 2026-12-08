@@ -473,7 +473,7 @@ const subTop = (title) => `<div class="pv-top"><a class="sp-ico" href="#/setting
 const NOTES = [
   ["pushes", "📣", "Event alerts", "New events in Mumbai"],
   ["reminders", "⏰", "Reminders", "Before events you're going to, and news on ones you saved"],
-  ["friends", "👯", "Friends activity", "When people you follow save, book or go to an event"],
+  ["friends", "👯", "Friends activity", "When a friend saves or books an event you did too"],
   ["comments", "💬", "Comments", "When someone comments on an event you host"],
   ["requests", "🙋", "Join requests", "When someone asks to join, or joins, your Sponty plan"],
   ["", "🎟️", "Your bookings", "Your spot, cancellations and new dates or places"],
