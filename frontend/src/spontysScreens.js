@@ -584,7 +584,14 @@ export function initScreens(k) {
           <div class="fs-help"><span>Was this helpful?</span><button type="button" class="fs-th" data-th="up" aria-label="Yes">${ic("thumb", "1.4em")}</button><button type="button" class="fs-th dn" data-th="down" aria-label="No">${ic("thumb", "1.4em")}</button></div>
           ${rest.length ? `<details class="fs-more"><summary>${plural(rest.length, "more event")} we considered</summary><div class="fd-results">${rest.map((e, i) => evBig(e, main.length + i + 1)).join("")}</div></details>` : ""}
           <button type="button" class="btn fs-find" data-find>find more</button>`;
-        addPins(events); flyTo(fitView(pins.map((p) => [p.x, p.y]))); setChips(events, q);
+        addPins(main); flyTo(fitView(pins.map((p) => [p.x, p.y]))); setChips(events, q);
+        // the map only pins the events listed: opening "more events we considered" adds theirs, closing it takes them away
+        ans.querySelector(".fs-more")?.addEventListener("toggle", () => {
+          if (ans !== [...res.querySelectorAll(".as-answer.fs-card")].at(-1)) return; // an older answer: the map has moved on
+          clearPins();
+          ans.querySelectorAll(".fs-ev[data-n]").forEach((c) => { if (!c.closest("details:not([open])")) addPins([shown[c.dataset.n - 1]], +c.dataset.n); });
+          flyTo(fitView(pins.map((p) => [p.x, p.y])));
+        });
         ans.querySelectorAll("[data-th]").forEach((b) => b.addEventListener("click", () => { ans.querySelectorAll("[data-th]").forEach((x) => x.classList.toggle("on", x === b)); toast(b.dataset.th === "up" ? "Thanks!" : "Noted"); }));
         const find = ans.querySelector("[data-find]");
         if (!upcoming().some((x) => !shown.includes(x))) find.textContent = "look beyond PBJ"; // nothing left here, so the button goes further out
