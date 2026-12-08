@@ -486,7 +486,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ct-x:hover { background: var(--bread); }
 /* white, like the other search bars on For you */
 .ct-search { display: flex; align-items: center; gap: 0.9em; background: var(--card); color: var(--ink); border: 1.5px solid var(--line); border-radius: 999px; padding: 0 1.4em; }
-.ct-search:focus-within { border-color: var(--crust); }
+.ct-search:focus-within { border-color: var(--bread); }
 .ct-search input { flex: 1; min-width: 0; height: 3.6em; border: 0; background: none; color: var(--ink); outline: none; text-transform: uppercase; }
 .ct-search input::placeholder { color: var(--ink); opacity: 0.5; }
 .ct-scroll { overflow-y: auto; padding-bottom: 1em; margin: 0 -0.6em; padding-inline: 0.6em; }
