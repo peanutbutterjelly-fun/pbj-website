@@ -1,9 +1,15 @@
-"""Friends activity: followers hear when someone saves or books an event they saved or booked too."""
+"""Friends activity: a friend (both follow each other) hears when someone shows they're going to an event the friend is going to.
+
+Following needs no approval, so a one-way follower hears nothing; saves and reactions are private and never told; a booking
+only counts once the person chose "show me in who's going" (off by default)."""
 
 import pytest
 
 psycopg = pytest.importorskip("psycopg")
 
+from psycopg.rows import dict_row  # noqa: E402
+
+from app.notifier import friend_planning  # noqa: E402
 from tests.test_events_chats import api, event, person, token  # noqa: E402,F401
 from tests.test_plan_requests import ask  # noqa: E402
 
@@ -12,12 +18,22 @@ def follow(c, fan, handle):
     assert c.put(f"/api/people/{handle}/follow", headers=token(fan)).status_code == 204
 
 
+def friends(c, a, a_handle, b, b_handle):
+    follow(c, a, b_handle), follow(c, b, a_handle)
+
+
 def save(c, who, eid):
     assert c.put(f"/api/events/{eid}/reaction", json={"kind": "like"}, headers=token(who)).status_code == 200
 
 
 def book(c, who, eid):
-    assert ask(c, eid, who).json()["status"] == "going"
+    r = ask(c, eid, who).json()
+    assert r["status"] == "going"
+    return r["chat_id"]
+
+
+def show(c, who, chat_id, on=True):
+    assert c.put(f"/api/chats/{chat_id}/hidden", json={"hidden": not on}, headers=token(who)).status_code == 200
 
 
 def change(c, who, **fields):
@@ -28,33 +44,54 @@ def notes(c, who):
     return [n["body"] for n in c.get("/api/me/notifications", headers=token(who)).json()["notifications"]]
 
 
-def test_only_for_events_you_saved_or_booked_one_note_each(api):
+def test_a_friend_going_too_hears_once_they_choose_to_show(api):
     c, pg = api
-    host, asha, saver, booker, other = (person(pg, n) for n in ("host_fp1", "asha_fp1", "sav_fp1", "book_fp1", "oth_fp1"))
-    for fan in (saver, booker, other):
-        follow(c, fan, "asha_fp1")
-    first, second = event(pg, host), event(pg, host)
-    save(c, saver, first), save(c, saver, second)
-    book(c, booker, first)
-    save(c, asha, first), save(c, asha, first)
-    book(c, asha, first)  # saved, then booked: still one note
-    assert notes(c, saver) == ["asha_fp1 saved Clay and Chai Night too"]
-    assert notes(c, booker) == ["asha_fp1 saved Clay and Chai Night too"]
-    assert notes(c, other) == []  # follows, but neither saved nor booked it
-    book(c, asha, second)
-    assert notes(c, saver) == ["asha_fp1 is going to Clay and Chai Night too", "asha_fp1 saved Clay and Chai Night too"]
+    host, asha, ravi = (person(pg, n) for n in ("host_fp1", "asha_fp1", "ravi_fp1"))
+    friends(c, asha, "asha_fp1", ravi, "ravi_fp1")
+    eid = event(pg, host)
+    book(c, ravi, eid)
+    chat = book(c, asha, eid)
+    assert notes(c, ravi) == []  # booked, but hidden from "who's going" (the default)
+    show(c, asha, chat)
+    show(c, asha, chat, on=False), show(c, asha, chat)  # hiding and showing again doesn't re-send
+    assert notes(c, ravi) == ["asha_fp1 is going to Clay and Chai Night too"]
+    assert notes(c, asha) == []
+
+
+def test_a_one_way_follower_or_a_friend_not_going_hears_nothing(api):
+    c, pg = api
+    host, asha, stranger, saver = (person(pg, n) for n in ("host_fp2", "asha_fp2", "str_fp2", "sav_fp2"))
+    follow(c, stranger, "asha_fp2")  # follows her, she doesn't follow back
+    friends(c, asha, "asha_fp2", saver, "sav_fp2")
+    eid = event(pg, host)
+    book(c, stranger, eid)
+    save(c, saver, eid)  # a friend who only saved it
+    show(c, asha, book(c, asha, eid))
+    assert notes(c, stranger) == [] and notes(c, saver) == []
+
+
+def test_saves_and_reactions_are_never_told(api):
+    c, pg = api
+    host, asha, ravi = (person(pg, n) for n in ("host_fp3", "asha_fp3", "ravi_fp3"))
+    friends(c, asha, "asha_fp3", ravi, "ravi_fp3")
+    eid = event(pg, host)
+    book(c, ravi, eid)
+    save(c, asha, eid)
+    made = c.post("/api/me/lists", json={"name": "Weekend"}, headers=token(asha)).json()
+    assert c.put(f"/api/me/lists/{made['id']}/events/{eid}", headers=token(asha)).status_code == 204
+    assert notes(c, ravi) == []
 
 
 def test_what_is_never_shared(api):
     c, pg = api
-    host, asha, fan = (person(pg, n) for n in ("host_fp2", "asha_fp2", "fan_fp2"))
-    follow(c, fan, "asha_fp2")
+    host, asha, fan = (person(pg, n) for n in ("host_fp4", "asha_fp4", "fan_fp4"))
+    friends(c, asha, "asha_fp4", fan, "fan_fp4")
 
     def shared(eid):
-        save(c, fan, eid), save(c, asha, eid), ask(c, eid, asha)
+        book(c, fan, eid)
+        show(c, asha, book(c, asha, eid))
         return notes(c, fan)
 
-    assert shared(event(pg, host, kind="guestlist")) == []  # a Sponty plan
     women = event(pg, host)
     with psycopg.connect(pg, autocommit=True) as conn:
         conn.execute("""update public.events set data = data || '{"womenOnly": true}' where id = %s""", (women,))
@@ -70,11 +107,23 @@ def test_what_is_never_shared(api):
     assert len(shared(event(pg, host))) == 1  # and with nothing in the way it does arrive
 
 
+def test_a_sponty_plan_is_never_shared(api):
+    c, pg = api
+    host, asha, fan = (person(pg, n) for n in ("host_fp5", "asha_fp5", "fan_fp5"))
+    friends(c, asha, "asha_fp5", fan, "fan_fp5")
+    plan = event(pg, host, kind="guestlist")
+    for who in (fan, asha):
+        assert ask(c, plan, who).json()["status"] == "requested"
+    with psycopg.connect(pg, autocommit=True, row_factory=dict_row) as conn:  # both let in, and Asha shows her name
+        conn.execute("update public.tickets set status = 'going', hidden_from_going = (user_id <> %s) where event_id = %s", (asha, plan))
+        assert friend_planning(conn, asha, plan) == 0
+    assert [n for n in notes(c, fan) if "is going to" in n] == []
+
+
 def test_saying_you_went_tells_no_one(api):
     c, pg = api
-    host, asha, fan = (person(pg, n) for n in ("host_fp3", "asha_fp3", "fan_fp3"))
-    follow(c, fan, "asha_fp3")
+    host, asha, fan = (person(pg, n) for n in ("host_fp6", "asha_fp6", "fan_fp6"))
+    friends(c, asha, "asha_fp6", fan, "fan_fp6")
     eid = event(pg, host, start=-1)
-    save(c, fan, eid)
     assert c.put(f"/api/events/{eid}/attendance", json={"mood": "loved", "note": ""}, headers=token(asha)).status_code == 200
     assert notes(c, fan) == []

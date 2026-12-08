@@ -259,7 +259,7 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
         (event_id, user.id, status, note),
     )
     if status == "going":
-        friend_planning(db, user.id, event_id, "is going to")
+        friend_planning(db, user.id, event_id)  # only if they already chose to show their name (kept from an earlier ticket)
     if ev["type"] == "guestlist" and status in ("requested", "going"):
         who = name_of(db, user.id)
         if status == "requested":
