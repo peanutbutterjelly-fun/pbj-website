@@ -53,6 +53,12 @@ Six folder tabs: **Home, Events, About, List Your Event, Meet Our Hosts, Know Mo
 - The intro spinning in, line-by-line text effects and the folder-shuffle animation
 - Works well on phones and loads fast on mobile data
 
+## Must Do Before Launch: posts, photos and terms
+Decided by the owner on 8 Dec 2026. All three are needed for launch.
+- [ ] **Save posts online, with their photos.** Today a post stays in the browser where it was made, so nobody else sees it. Others should see it (following the private account setting), people can delete their own posts and photos, anyone can report one and the team can take it down. Limit photo size and number.
+- [ ] **Photo settings on the Privacy screen** (after posts are online): "Feature my photos on PBJ's socials", with "all my photos" or "only photos with no faces of people". Suggested: off by default and credit the member by username.
+- [ ] **Say it in the terms:** how PBJ may use members' photos on its socials, and how to switch it off. The terms and privacy pages still have to be written (Settings > Legal says "coming soon").
+
 ## Where Email Signups Go
 - **Home:** at the bottom, plus a "Join the list" button in the hero that jumps to it (guest list)
 - **Events:** "Get notified about events like this" on each event card (guest list)
