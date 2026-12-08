@@ -521,6 +521,11 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .cut { line-height: 1.15; }
 .cut .w { white-space: nowrap; }
 .cut svg { margin-right: 0.02em; }
+.ep-h.cut { color: var(--pop); } /* event page sections, lettered like the title */
+.ep-text, .ep-place b { color: color-mix(in srgb, var(--ink) 85%, var(--page)); }
+.ep-place b { font-weight: 400; } /* the place reads like the rest of the text */
+@media (max-width: 767px) { .ep-h.cut { font-size: calc(var(--h) * 0.65); } } /* phones: a size up, so they read as headings */
+#ep-turnout, #cm-slot .sp-sub { opacity: 1; color: color-mix(in srgb, var(--ink) 76%, var(--page)); }
 .fd-hrow { display: flex; align-items: center; gap: 0.8em; margin: 2.8em 0 1.1em; }
 .fd-hrow .fd-h { margin: 0; }
 .fd-count { font-size: 0.85em; margin: 0; }
@@ -912,6 +917,10 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ep-mine p { grid-column: 1 / -1; margin: 0 0 0.6em; text-transform: uppercase; opacity: 0.65; }
 .ep-h { font-size: calc(var(--h) * 0.4); margin: 1.6em 0 0.6em; text-align: left; }
 .ep-text { margin: 0; line-height: 1.5; text-transform: uppercase; }
+.ep-full { white-space: pre-line; overflow-wrap: anywhere; }
+.ep-place { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1em; text-transform: uppercase; }
+.ep-place span { display: grid; gap: 0.4em; min-width: 0; overflow-wrap: anywhere; }
+.ep-place small { opacity: 0.6; line-height: 1.4; }
 .ep-best { margin: 0.8em 0 0; opacity: 0.8; text-transform: uppercase; }
 .ep-gal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; margin-top: 1em; }
 .ep-gal button { border: 0; padding: 0; border-radius: 16px; overflow: hidden; aspect-ratio: 1; cursor: pointer; background: var(--card); }
