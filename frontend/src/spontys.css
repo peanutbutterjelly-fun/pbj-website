@@ -1719,8 +1719,8 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 /* Ask FUN bar: no shadow */
 .fs-dock .fd-ask, .fd-ask { box-shadow: none; }
 .fd-ask:focus-within, .fs-dock .fd-ask:focus-within { box-shadow: 0 0 0 3px var(--bread); }
-/* Ask FUN bar: a thin outline when you tap into it (no thick ring), in toasted crust brown so it is easy to see on the cream bar */
-.fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--crust); box-shadow: none; }
+/* Ask FUN bar: a thin yellow outline when you tap into it (no thick ring), like the other search bars */
+.fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--bread); box-shadow: none; }
 /* For you: hosts' newest published events (src/realEvents.js) */
 .fd-listed-list { display: grid; gap: 0.8em; margin: 0 0 2em; }
 
