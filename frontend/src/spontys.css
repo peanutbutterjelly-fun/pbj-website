@@ -159,7 +159,7 @@
 
 /* Settings */
 .sp-list { display: grid; gap: 0.8em; }
-.sp-group { margin: 2em 0 0.4em; font-size: calc(var(--h) * 0.4) !important; }
+.sp-group { margin: 1em 0 0.4em; font-size: var(--h) !important; } /* the same size as the Settings title */
 .sp-row { display: flex; justify-content: space-between; align-items: center; gap: 1.5em; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 1.3em 1.6em; }
 .sp-row b { font-weight: 400; }
 .sp-row small { display: block; opacity: 0.6; margin-bottom: 0.8em; }
@@ -563,11 +563,11 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 
 /* Phone: bigger headings (they were half the headline size) */
 @media (max-width: 767px) {
-  .fd-h, .fd-hrow .fd-h, .fd-row .fd-h, .sp-bar h2, .sp-group { font-size: calc(var(--h) * 0.85) !important; }
+  .fd-h, .fd-hrow .fd-h, .fd-row .fd-h, .sp-bar h2 { font-size: calc(var(--h) * 0.85) !important; }
   .fd-invite h2, .msg-empty h2, .ct-card h2 { font-size: calc(var(--h) * 0.75); }
   .sp h1, .fd-search h1 { font-size: calc(var(--h) * 1.05); }
   .fd-top.msg h1 { font-size: calc(var(--h) * 0.85); }
-  .sp-group { margin-top: 1.6em; }
+  .sp-group { margin-top: 0.8em; font-size: calc(var(--h) * 1.05) !important; }
   .fd-count { font-size: 1em; }
 }
 .fd-stack .fd-missed.top { box-shadow: none !important; }
