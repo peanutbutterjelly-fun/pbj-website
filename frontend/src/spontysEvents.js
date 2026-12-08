@@ -15,6 +15,7 @@ import { currentSession } from "./auth.js";
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { loadMyEvents, eventsOnline } from "./eventsStore.js";
 import { PREFIX, read, write as save, evId, safeImg } from "./spontysStore.js";
+import { myPosts, TYPES, shortDate } from "./spontysPost.js";
 
 const ATT = PREFIX + "attended", REC = PREFIX + "recaps";
 const MOODS = [["love", "🤩", "Loved it"], ["like", "🙂", "Liked it"], ["meh", "😐", "It was okay"]];
@@ -103,9 +104,34 @@ export function initEvents(k) {
     document.body.append(back); requestAnimationFrame(() => back.classList.add("show"));
   };
 
+  /** Where a saved name leads: its event page, or the page of your own post of that name; "" when there is neither. */
+  function linkFor(title) {
+    const e = EVENTS.find((x) => x.title === title) || PAST.find((x) => x.title === title);
+    if (e) return "#/e/" + evId(e);
+    const po = myPosts().find((x) => x.title === title);
+    return po ? "#/e/" + po.id : "";
+  }
+
+  /* ---------- Your own post about something that isn't a listed event: it opens like an event page. Only this browser has it. ---------- */
+  function renderOwnPost(po) {
+    document.title = `${po.title} — PeanutButterJelly.fun`;
+    const t = TYPES[po.type] || TYPES.went, photos = (po.photos || []).map(safeImg).filter(Boolean), me = profile(), inApp = !firstPage();
+    const meta = [po.when ? shortDate(po.when) : "", po.area || "Mumbai", po.spots ? po.spots + " spots" : ""].filter(Boolean).join(" · ");
+    app.innerHTML = `<a class="back" href="#/profile/posts" data-back>${inApp ? "← Back" : "← Back to profile"}</a>
+      <section class="ep-hero" style="${photos[0] ? `background-image:url('${esc(photos[0])}')` : "background:var(--bread);color:var(--brown)"}"><span class="ep-emoji">${photos[0] ? "" : t.em}</span><span class="ep-st">${esc(t.label)}</span></section>
+      <header class="ep-head"><h1 class="cut">${esc(po.title)}</h1><p class="ep-meta">${esc(meta)}</p>
+        <div class="ep-host"><a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(me.name || "You")}</b><small>Your post · only you can see it for now</small></span></div></header>
+      ${po.link ? `<div class="ep-acts"><a class="btn" href="${esc(po.link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a></div>` : ""}
+      ${po.text ? `<h2 class="ep-h">About</h2><p class="ep-text">${esc(po.text)}</p>` : ""}
+      ${photos.length ? `<h2 class="ep-h">Photos</h2><div class="mp-photos n${photos.length}">${photos.map((u) => `<img src="${esc(u)}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />`).join("")}</div>` : ""}`;
+    app.querySelector("[data-back]").addEventListener("click", (ev) => { if (inApp) { ev.preventDefault(); history.back(); } });
+  }
+
   /* ---------- Event page: details, the host's recap, who went ---------- */
   function renderEvent(id) {
     const e = find(id);
+    const own = !e && myPosts().find((x) => x.id === id);
+    if (own) return renderOwnPost(own);
     if (!e) { document.title = "Not found — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that event</h2><p class="sp-sub">It may have been removed.</p><a class="btn" href="#/">Back to the thread</a></section>`; return; }
     document.title = `${e.title} — PeanutButterJelly.fun`;
     const past = isPast(e) || e.mine, mine = attended().find((a) => a.ref === id), host = e.mine ? null : personBy(e.host);
@@ -349,5 +375,5 @@ export function initEvents(k) {
   /** Counts for the tabs on your own profile. */
   const counts = () => ({ attended: attended().length, hosted: recaps().length });
 
-  return { renderEvent, renderRecapForm, ownTab, bindOwn, askCard, counts, evId };
+  return { renderEvent, renderRecapForm, ownTab, bindOwn, askCard, counts, evId, linkFor };
 }

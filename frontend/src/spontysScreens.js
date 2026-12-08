@@ -127,16 +127,19 @@ export function initScreens(k) {
   /** Your own posts (made with "+" > add an event or gem), laid out like everyone else's. Kept in this browser for now, so only you see them. */
   const agoOf = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? "just now" : m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; };
   const RATE = { fav: "⭐ Favorite", rec: "👍 Recommend", ok: "🙂 Just okay" };
+  // a post about something that isn't a listed event: its card opens the post's own page
+  const postRow = (po) => {
+    const t = TYPES[po.type] || TYPES.went, photo = safeImg(po.photos?.[0]);
+    const meta = [po.area, po.when ? shortDate(po.when) : "", po.spots ? po.spots + " spots" : ""].filter(Boolean).join(" · ");
+    return `<a class="fd-ev pe-ev" href="#/e/${esc(po.id)}">${photo ? `<span class="fd-thumb ph" style="background-image:url('${esc(photo)}')"></span>` : `<span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span>`}<span class="fd-ev-t"><b>${esc(po.title)}</b><em>${esc(t.label)}</em><small>${esc(meta)}</small></span></a>`;
+  };
   const ownPost = (po) => {
     const me = k.profile(), t = TYPES[po.type] || TYPES.went, name = me.name || "You";
     const handle = "@" + ((me.handle || me.name || "you").toLowerCase().replace(/[^a-z0-9_.]/g, "") || "you");
     const ev = upcoming().find((e) => e.title === po.ref), past = !ev && po.ref ? PAST.find((e) => e.title === po.ref) : null;
-    const meta = [po.area, po.when ? shortDate(po.when) : "", po.spots ? po.spots + " spots" : ""].filter(Boolean).join(" · ");
-    const card = ev ? evCard(ev) : past ? pastRow(past)
-      : `<div class="fd-ev"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.title)}</b><em>${esc(t.label)}</em><small>${esc(meta)}</small></span><span></span></div>`;
+    const card = ev ? evCard(ev) : past ? pastRow(past) : postRow(po);
     const tags = [RATE[po.rate], ...(po.vibes || []), po.buddy ? "👯 Looking for a buddy" : ""].filter(Boolean);
-    const go = ev || past;
-    return `<article class="fd-post th-post th-own"${go ? ` data-go="#/e/${esc(evId(go))}"` : ""}><a class="fd-av th-av" href="#/profile" aria-label="Your profile">${bread(me)}</a><div class="fd-body">
+    return `<article class="fd-post th-post th-own" data-go="#/e/${esc(ev || past ? evId(ev || past) : po.id)}"><a class="fd-av th-av" href="#/profile" aria-label="Your profile">${bread(me)}</a><div class="fd-body">
       <header class="th-head"><span class="th-who"><a class="th-name" href="#/profile">${esc(name)}</a><small>${esc(handle)} · ${esc(agoOf(po.at))}</small></span><span class="th-you">Only you for now</span></header>${bdg(me.badge)}
       <p class="th-type">${t.em} ${esc(t.label)}</p>${po.text ? `<p class="fd-text">${esc(po.text)}</p>` : ""}
       ${po.photos?.length ? `<div class="mp-photos n${po.photos.length}">${po.photos.map((u) => (safeImg(u) ? `<img src="${esc(safeImg(u))}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />` : "")).join("")}</div>` : ""}
@@ -534,7 +537,7 @@ export function initScreens(k) {
     res.addEventListener("pointerover", (ev) => { const c = ev.target.closest(".fs-ev[data-n]"); if (c) hiPin(+c.dataset.n); });
     res.addEventListener("pointerleave", () => hiPin(0));
     // tapping a result opens the event; remember the question so Back brings the same answers
-    res.addEventListener("click", (ev) => { const a = ev.target.closest("a.ev-go"); if (a) resume = { q: a.closest(".as-answer")?.dataset.q || asked, href: a.getAttribute("href") }; }); // the question whose answer was tapped
+    res.addEventListener("click", (ev) => { const a = ev.target.closest("a.ev-go, a.pe-ev"); if (a) resume = { q: a.closest(".as-answer")?.dataset.q || asked, href: a.getAttribute("href") }; }); // the question whose answer was tapped
     app.querySelector("#fs-x").addEventListener("click", () => renderSearch());
 
     // ----- the thread -----
@@ -595,7 +598,8 @@ export function initScreens(k) {
           addPins(more, from); flyTo(fitView(pins.map((p) => [p.x, p.y]))); find.textContent = "look beyond PBJ";
         });
       } else if (picks.length) {
-        ans.innerHTML = `<p>Nothing new on PBJ for that, but you have ${plural(picks.length, "pick")} that match.</p><div class="fd-results">${picks.map((p) => { const e = upcoming().find((x) => x.title === p.title) || PAST.find((x) => x.title === p.title); return e ? evRow(e) : `<div class="fd-ev"><span class="fd-thumb">${esc(p.title.slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(p.title)}</b><em>${esc(LISTNAME[p.list] || "Saved")}</em><small>${esc(p.area)}</small></span><span></span></div>`; }).join("")}</div>`; setChips([], q);
+        ans.innerHTML = `<p>Nothing new on PBJ for that, but you have ${plural(picks.length, "pick")} that ${picks.length === 1 ? "matches" : "match"}.</p><div class="fd-results">${picks.map((p) => { const e = upcoming().find((x) => x.title === p.title) || PAST.find((x) => x.title === p.title); const po = !e && myPosts().find((x) => x.title === p.title); return e ? evRow(e) : po ? postRow(po) : `<div class="fd-ev"><span class="fd-thumb">${esc(p.title.slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(p.title)}</b><em>${esc(LISTNAME[p.list] || "Saved")}</em><small>${esc(p.area)}</small></span><span></span></div>`; }).join("")}</div>`; setChips([], q);
+        addPins(picks); flyTo(fitView(pins.map((p) => [p.x, p.y]))); // your picks get their pins too
       } else {
         ans.innerHTML = `<p>I couldn't find anything for “${esc(q)}” on PBJ yet. Would you like to try something else, or should I step out of the zone to fetch what you need?</p><div class="as-btns"><button type="button" class="btn small ghost" data-else>Try something else</button><button type="button" class="btn small" data-out>Step out of the zone</button></div>`;
         ans.querySelector("[data-else]").addEventListener("click", (e) => { e.currentTarget.parentElement.remove(); form.q.value = ""; form.q.focus(); });

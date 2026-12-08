@@ -1003,6 +1003,11 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .pe-counts b { margin: 0; }
 .pe-info .pe-btns { margin: 0; }
 .back { display: inline-block; margin: 0.8em 0 0.6em; }
+/* a saved name opens its page: the link covers the picture and the words, not the list picker */
+.sp-post:has(h3 a) { position: relative; }
+.sp-post h3 a { color: inherit; text-decoration: none; }
+.sp-post h3 a::after { content: ""; position: absolute; inset: 0; }
+.sp-post .side { position: relative; z-index: 1; }
 @media (max-width: 767px) { .pe-av .sp-avatar { width: 8em; height: 8.5em; } .pe-info .sp-counts.pe-counts { justify-content: center; } .pe-info { justify-items: center; text-align: center; } }
 @media (max-width: 767px) { .pe-info .sp-name { justify-content: center; } .pe-info .sp-name h1 { text-align: center; } .pe-av { justify-self: center; } }
 

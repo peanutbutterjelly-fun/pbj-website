@@ -205,9 +205,9 @@ function renderProfile() {
     ${pview === "saved" ? "" : pview === "posts" ? ownPosts() : screens.ev.ownTab(pview)}
     <div class="sp-tiles" role="tablist" ${pview === "saved" ? "" : "hidden"}>${TILES.map(([k, label, ico]) => `<button type="button" class="sp-tile ${tile === k ? "on" : ""}" data-tile="${k}" role="tab" aria-selected="${tile === k}">${svg(I[ico])}<b>${count(k)}</b><span>${label}</span></button>`).join("")}</div>
     <div class="sp-bar"><h2 class="cut">${esc(TILES.find((t) => t[0] === tile)[1])}</h2></div>
-    <div class="sp-posts">${shown.length ? shown.map((x) => `<article class="sp-post" data-id="${esc(x.id)}"><div class="pic">${esc(x.title.slice(0, 1).toUpperCase())}</div>
-      <div><h3>${esc(x.title)}</h3><p>${esc(x.area)}</p></div>
-      <div class="side"><select aria-label="List">${TILES.filter((t) => t[0] !== "all").map(([k, l]) => `<option value="${k}" ${x.list === k ? "selected" : ""}>${l}</option>`).join("")}</select><button class="x" aria-label="Remove">×</button></div></article>`).join("")
+    <div class="sp-posts">${shown.length ? shown.map((x) => { const to = screens.ev.linkFor(x.src || x.title); return `<article class="sp-post" data-id="${esc(x.id)}"><div class="pic">${esc(x.title.slice(0, 1).toUpperCase())}</div>
+      <div><h3>${to ? `<a href="${esc(to)}">${esc(x.title)}</a>` : esc(x.title)}</h3><p>${esc(x.area)}</p></div>
+      <div class="side"><select aria-label="List">${TILES.filter((t) => t[0] !== "all").map(([k, l]) => `<option value="${k}" ${x.list === k ? "selected" : ""}>${l}</option>`).join("")}</select><button class="x" aria-label="Remove">×</button></div></article>`; }).join("")
       : `<div class="empty"><h2>Nothing here yet</h2><p>${tile === "all" ? "Save events with the bookmark and they will show up here, ready to sort into your lists." : "Nothing in this list yet. Move something here from another list."}</p></div>`}</div>`;
   enhanceSelects(app);
   // Signed out, Following is this browser's list. Signed in, the real counts come from the account, plus the made-up people followed here (they
