@@ -7,7 +7,6 @@ Each note has a dedupe key, so running a job twice never sends twice. No emails 
                       event's city (at most 3 per host a day).
   - reminders         send_reminders(): the day before, and the morning of, an event someone is going to.
   - friends activity  friend_went(): when someone says they went, to their followers (only as far as their privacy choice allows).
-                      friend_planning(): when they save or book a coming event.
 
 run_jobs() runs the first two; app/main.py calls it every few minutes while the server is up.
 """
@@ -97,6 +96,25 @@ def send_reminders(db: Connection) -> int:
     return sent
 
 
+def friend_went(db: Connection, user_id: UUID, event_id: str) -> int:
+    """Someone said they went: tell the people who follow them, unless their profile or their attended list is private."""
+    cur = db.execute(
+        """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
+           select f.follower_id, e.id, 'friend_activity',
+                  left(coalesce(nullif(btrim(me.full_name), ''), me.handle, 'Someone') || ' went to ' || (e.data->>'title'), 300),
+                  'friend:' || me.id || ':' || e.id
+           from public.follows f
+           join public.profiles me on me.id = f.followee_id
+           join public.profiles fan on fan.id = f.follower_id
+           join public.events e on e.id = %s
+           where f.followee_id = %s and me.public_profile and me.attended_visibility <> 'private' and fan.notify_friends
+             and e.status <> 'draft' and e.hidden_at is null and coalesce(e.data->>'title', '') <> ''
+           on conflict do nothing""",
+        (event_id, user_id),
+    )
+    return cur.rowcount
+
+
 def friend_planning(db: Connection, user_id: UUID, event_id: str, did: str) -> int:
     """Someone saved or booked a coming event (`did`: "saved" or "is going to"): tell their followers, once per event.
 
@@ -120,25 +138,6 @@ def friend_planning(db: Connection, user_id: UUID, event_id: str, did: str) -> i
            on conflict do nothing""",
         (did, event_id, user_id),
     ).rowcount
-
-
-def friend_went(db: Connection, user_id: UUID, event_id: str) -> int:
-    """Someone said they went: tell the people who follow them, unless their profile or their attended list is private."""
-    cur = db.execute(
-        """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
-           select f.follower_id, e.id, 'friend_activity',
-                  left(coalesce(nullif(btrim(me.full_name), ''), me.handle, 'Someone') || ' went to ' || (e.data->>'title'), 300),
-                  'friend:' || me.id || ':' || e.id
-           from public.follows f
-           join public.profiles me on me.id = f.followee_id
-           join public.profiles fan on fan.id = f.follower_id
-           join public.events e on e.id = %s
-           where f.followee_id = %s and me.public_profile and me.attended_visibility <> 'private' and fan.notify_friends
-             and e.status <> 'draft' and e.hidden_at is null and coalesce(e.data->>'title', '') <> ''
-           on conflict do nothing""",
-        (event_id, user_id),
-    )
-    return cur.rowcount
 
 
 def run_jobs(db: Connection) -> dict:
