@@ -346,7 +346,7 @@ function renderList() {
     const set = ev.target.closest("[data-set]"), act = ev.target.closest("[data-act]");
     if (set) {
       const e = find(set), to = set.dataset.set; openMenu = null;
-      if (goesLive(to) && !(await needVerified("host"))) { paint(); toast("Not published. Verify your identity first."); return; }
+      if (to !== e.status && goesLive(to) && !(await needVerified("host"))) { paint(); toast("Not published. Verify your identity first."); return; }
       e.status = to; save(events); paint(); toast(`Status: ${STATUSES[to].label}`); return;
     }
     if (!act) return;
