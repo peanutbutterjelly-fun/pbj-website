@@ -468,12 +468,12 @@ function renderPrivacy() {
 /* ---------- Notifications: one row for each kind of note PBJ really sends (backend notifier.py, events.py, comments.py) ---------- */
 const subTop = (title) => `<div class="pv-top"><a class="sp-ico" href="#/settings" aria-label="Back to settings">${svg('<path d="m15 5-7 7 7 7"/>')}</a><h1 class="cut">${title}</h1></div>`;
 const NOTES = [
-  ["pushes", "📣", "Event alerts", "New events near you in Mumbai"],
-  ["reminders", "⏰", "Reminders", "The day before, and the morning of, events you're going to"],
-  ["friends", "👯", "Friends activity", "When people you follow say they went to something"],
+  ["pushes", "📣", "Event alerts", "New events in Mumbai"],
+  ["reminders", "⏰", "Reminders", "Before events you're going to, and news on ones you saved"],
+  ["friends", "👯", "Friends activity", "When people you follow save, book or go to an event"],
   ["comments", "💬", "Comments", "When someone comments on an event you host"],
   ["requests", "🙋", "Join requests", "When someone asks to join, or joins, your Sponty plan"],
-  ["", "🎟️", "Your spot", "Accepted, declined, waiting list or a spot opening up"],
+  ["", "🎟️", "Your bookings", "Your spot, cancellations and new dates or places"],
 ];
 function renderNotifications() {
   document.title = "Notification settings — PeanutButterJelly.fun";

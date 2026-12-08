@@ -42,8 +42,8 @@ export function initChats(k) {
       <div class="fd-upds">${list.map(({ chat: c, msg: m }) => `<a class="fd-upd" href="#/chat/${esc(c.id)}"><span class="ch-tag">${tagFor(c, m)}</span><b>${esc(c.title)}</b><p>${esc(m.text)}</p><small>${esc(who(c, m.from))} · ${ago(m.at)} · open the group chat</small></a>`).join("")}</div>`; };
 
   /* ---------- Notifications: everything the app has told you, newest first (the bell opens this) ---------- */
-  const NOTE_TILE = { event_alert: "✨", reminder: "⏰", friend_activity: "👋", requested: "🙋", joined: "🎟️", accepted: "🎉", declined: "💛", removed: "💛", waitlisted: "⏳", spot_open: "🎈", comment: "💬", update: "📣" };
-  const NOTE_GROUPS = [["all", "All", null], ["events", "Events", ["event_alert", "reminder", "spot_open", "waitlisted", "comment"]], ["friends", "Friends", ["friend_activity"]],
+  const NOTE_TILE = { event_alert: "✨", reminder: "⏰", friend_activity: "👋", requested: "🙋", joined: "🎟️", accepted: "🎉", declined: "💛", removed: "💛", waitlisted: "⏳", spot_open: "🎈", comment: "💬", update: "📣", changed: "🔁", cancelled: "🚫", saved_low: "⚡", saved_soldout: "🙈", saved_ended: "🏁" };
+  const NOTE_GROUPS = [["all", "All", null], ["events", "Events", ["event_alert", "reminder", "spot_open", "waitlisted", "comment", "changed", "cancelled", "saved_low", "saved_soldout", "saved_ended"]], ["friends", "Friends", ["friend_activity"]],
     ["requests", "Requests", ["requested", "joined", "accepted", "declined", "removed"]], ["hosts", "Host updates", ["update"]]];
   const NOTES_SHOWN = 30; let noteFilter = "all", notesFor = ""; // notesFor: "Show older" was pressed by this account
   const held = new Set(); // notes that were unread when the page opened keep their highlight until you leave it
@@ -71,7 +71,7 @@ export function initChats(k) {
       <div class="mg-main nt-page">
       ${groups.length > 1 ? `<div class="fd-chips nt-chips" role="tablist">${groups.map(([id, label]) => `<button type="button" class="fd-chip ${id === noteFilter ? "on" : ""}" data-nf="${id}" aria-pressed="${id === noteFilter}">${label}</button>`).join("")}</div>` : ""}
       ${rows ? `<div class="ch-list ch-notes nt-list">${rows}</div>${older > 0 || (notifications().more && noteFilter === "all") ? `<button type="button" class="btn small ghost" data-older>${older > 0 ? `Show ${older} older` : "Load older"}</button>` : ""}`
-        : `<section class="sp-card msg-empty">${ic("bell", "3.4em")}<h2>Nothing yet</h2><p class="sp-sub">New events in Mumbai, reminders for events you're going to, what friends went to, your requests and updates from hosts all land here.</p></section>`}
+        : `<section class="sp-card msg-empty">${ic("bell", "3.4em")}<h2>Nothing yet</h2><p class="sp-sub">New events in Mumbai, reminders for events you're going to, what friends are up to, your requests and updates from hosts all land here.</p></section>`}
       </div>`;
     if (fresh.length) markNotificationsRead(fresh);
     if (freshUpdates.length) { markUpdatesSeen(freshUpdates); paintBell(); }
