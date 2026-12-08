@@ -468,7 +468,7 @@ function cutHeadings(root = app) {
       w.className = "w"; w.setAttribute("aria-hidden", "true");
       [...word].forEach((ch) => {
         const letter = createCutLetter(ch, { fill: h.dataset.fill || "var(--pop)", shadow: h.dataset.shadow || "var(--brown)" });
-        if (letter) { (root === app ? cutLetters : made).push(letter); w.append(letter.el); } else w.append(document.createTextNode(ch));
+        if (letter) { (app.contains(root) ? cutLetters : made).push(letter); w.append(letter.el); } else w.append(document.createTextNode(ch));
       });
       h.append(w);
       if (i < all.length - 1) h.append(" ");
