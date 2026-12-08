@@ -5,9 +5,9 @@ Each note has a dedupe key, so running a job twice never sends twice. No emails 
 
   - event alerts      announce_new_events(): events by real hosts that went live and haven't been announced, to members in the
                       event's city (at most 3 per host a day).
-  - reminders         send_reminders(): the day before, and the morning of, an event someone is going to.
   - saved events      send_saved_news(): few spots left, sold out, cancelled or over, for events someone saved but didn't
                       book. Under the Reminders switch.
+  - reminders         send_reminders(): the day before, and the morning of, an event someone is going to.
   - friends activity  friend_went(): when someone says they went, to their followers (only as far as their privacy choice allows).
 
 run_jobs() runs the first three; app/main.py calls it every few minutes while the server is up.
@@ -72,32 +72,6 @@ def announce_new_events(db: Connection) -> int:
     return sent
 
 
-def send_reminders(db: Connection) -> int:
-    """A note the day before, and (from 8 am) the day of, an event the person is going to."""
-    sent = 0
-    for label, day_sql, word, when in (
-        ("day-before", f"{TODAY} + 1", "Tomorrow", True),
-        ("day-of", TODAY, "Today", f"extract(hour from now() at time zone 'Asia/Kolkata') >= {MORNING_HOUR}"),
-    ):
-        if when is not True:
-            ok = db.execute(f"select {when} as ok").fetchone()["ok"]
-            if not ok:
-                continue
-        cur = db.execute(
-            f"""insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
-                select t.user_id, e.id, 'reminder', left(%s || ': ' || (e.data->>'title'), 300), 'reminder:' || e.id || ':' || %s
-                from public.tickets t
-                join public.events e on e.id = t.event_id
-                join public.profiles p on p.id = t.user_id
-                where t.status = 'going' and p.notify_reminders and {LIVE}
-                  and coalesce(e.starts_on, e.ends_on) = {day_sql} and coalesce(e.data->>'title', '') <> ''
-                on conflict do nothing""",
-            (word, label),
-        )
-        sent += cur.rowcount
-    return sent
-
-
 # Love / Like / Curious and the saved lists (the "Going" list among them) all count as saving
 SAVERS = """(select user_id from public.reactions where event_id = e.id
              union select l.user_id from public.saved_items i join public.saved_lists l on l.id = i.list_id where i.event_id = e.id)"""
@@ -146,6 +120,32 @@ def send_saved_news(db: Connection) -> int:
                 on conflict do nothing""",
             (kind, body, "saved_cancelled" if kind == "cancelled" else kind, ev["id"]),
         ).rowcount
+    return sent
+
+
+def send_reminders(db: Connection) -> int:
+    """A note the day before, and (from 8 am) the day of, an event the person is going to."""
+    sent = 0
+    for label, day_sql, word, when in (
+        ("day-before", f"{TODAY} + 1", "Tomorrow", True),
+        ("day-of", TODAY, "Today", f"extract(hour from now() at time zone 'Asia/Kolkata') >= {MORNING_HOUR}"),
+    ):
+        if when is not True:
+            ok = db.execute(f"select {when} as ok").fetchone()["ok"]
+            if not ok:
+                continue
+        cur = db.execute(
+            f"""insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
+                select t.user_id, e.id, 'reminder', left(%s || ': ' || (e.data->>'title'), 300), 'reminder:' || e.id || ':' || %s
+                from public.tickets t
+                join public.events e on e.id = t.event_id
+                join public.profiles p on p.id = t.user_id
+                where t.status = 'going' and p.notify_reminders and {LIVE}
+                  and coalesce(e.starts_on, e.ends_on) = {day_sql} and coalesce(e.data->>'title', '') <> ''
+                on conflict do nothing""",
+            (word, label),
+        )
+        sent += cur.rowcount
     return sent
 
 
