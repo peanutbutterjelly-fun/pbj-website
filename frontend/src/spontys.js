@@ -450,11 +450,14 @@ function renderPrivacy() {
     const r = await account.saveNotifyPref("publicProfile", !hide); // kept on the account: the server decides who sees what
     if (!r.ok) { write(PREFS, { ...prefs(), publicProfile: hide }); sw.setAttribute("aria-checked", String(!hide)); paint(); toast(r.message); }
   });
+  let picks = 0;
   radios.forEach((radio) => radio.addEventListener("change", async () => {
+    const mine = ++picks;
     const want = radio.value, undo = () => { if (radio.checked) radios.find((x) => x.value === kept).checked = true; };
     if (!write(PROFILE, { ...profile(), attendedVisibility: want })) return undo();
     const r = await account.saveAttended(want); // only this setting is sent
     if (r.ok) { kept = want; toast("Saved"); return; }
+    if (mine !== picks) return; // a newer pick is on its way
     store(PROFILE, { ...profile(), attendedVisibility: kept }); undo(); toast("Couldn't save. Try again."); // only the account can keep this one
   }));
   // what the account says wins over this device's copy
@@ -480,7 +483,9 @@ function renderNotifications() {
   const on = prefs();
   app.innerHTML = `${subTop("Notification settings")}<ul class="nt-set">${NOTES.map(([k, icon, label, say]) => `<li><span class="nt-ico" aria-hidden="true">${icon}</span><div><b>${label}</b><p>${say}</p></div>
     ${k ? `<button type="button" class="sp-switch" role="switch" aria-checked="${on[k]}" aria-label="${label}" data-pref="${k}"></button>` : '<span class="nt-always">Always on</span>'}</li>`).join("")}</ul>`;
+  const tapped = new Set();
   app.querySelectorAll("[data-pref]").forEach((b) => b.addEventListener("click", async () => {
+    tapped.add(b.dataset.pref);
     const key = b.dataset.pref, next = b.getAttribute("aria-checked") !== "true";
     if (!write(PREFS, { ...prefs(), [key]: next })) return;
     b.setAttribute("aria-checked", String(next));
@@ -490,8 +495,9 @@ function renderNotifications() {
   // what the account says wins over this device's copy
   account.notifyPrefs().then((got) => {
     if (!got || !app.querySelector(".nt-set")) return;
-    write(PREFS, { ...prefs(), ...got });
-    for (const [k, v] of Object.entries(got)) app.querySelector(`[data-pref="${k}"]`)?.setAttribute("aria-checked", String(v));
+    const fresh = Object.entries(got).filter(([k]) => !tapped.has(k));
+    write(PREFS, { ...prefs(), ...Object.fromEntries(fresh) });
+    for (const [k, v] of fresh) app.querySelector(`[data-pref="${k}"]`)?.setAttribute("aria-checked", String(v));
   });
 }
 
@@ -502,8 +508,10 @@ const SIGNS = [[1, 20, "♒", "Aquarius"], [2, 19, "♓", "Pisces"], [3, 21, "�
   [7, 23, "♌", "Leo"], [8, 23, "♍", "Virgo"], [9, 23, "♎", "Libra"], [10, 23, "♏", "Scorpio"], [11, 22, "♐", "Sagittarius"], [12, 22, "♑", "Capricorn"]];
 const signOf = (m, d) => SIGNS.filter(([sm, sd]) => m > sm || (m === sm && d >= sd)).pop() || SIGNS[11];
 const ROW = 48; // one line of a wheel, in pixels (same as .bd-wheel li)
+let birthdayTouched = false;
 function renderBirthday() {
   document.title = "Your birthday — PeanutButterJelly.fun";
+  birthdayTouched = false;
   const now = today(), thisYear = Number(now.slice(0, 4));
   const saved = /^\d{4}-\d{2}-\d{2}$/.test(profile().birthday || "") ? profile().birthday : "";
   const [y0, m0, d0] = (saved || "2000-01-01").split("-").map(Number);
@@ -515,7 +523,9 @@ function renderBirthday() {
   app.innerHTML = `${subTop("Your birthday")}<p class="bd-say">Helps keep PBJ safe for everyone<br>(🔒 private)</p>
     <p class="bd-sign" role="img"></p>
     <div class="bd-wheels">${Object.entries(wheels).map(([k, w]) => `<ul class="bd-wheel" data-wheel="${k}" role="listbox" tabindex="0" aria-label="${w.label}">${w.items.map(([v, text]) => `<li role="option" id="bd-${k}-${v}" data-v="${v}">${text}</li>`).join("")}</ul>`).join("")}</div>
-    <button type="button" class="btn bd-save">Save</button>`;
+    <button type="button" class="btn bd-save" ${saved ? "" : "disabled"}>Save</button>
+    ${saved ? '<button type="button" class="bd-remove">Remove my birthday</button>' : ""}`;
+  const touch = () => { birthdayTouched = true; app.querySelector(".bd-save").disabled = false; };
   const els = Object.fromEntries(Object.keys(wheels).map((k) => [k, app.querySelector(`[data-wheel="${k}"]`)]));
   const shown = (k) => [...els[k].children].filter((li) => !li.hidden);
   const paint = () => {
@@ -536,9 +546,9 @@ function renderBirthday() {
   for (const [k, el] of Object.entries(els)) {
     el.addEventListener("scroll", () => {
       const li = shown(k)[Math.round(el.scrollTop / ROW)];
-      if (li && Number(li.dataset.v) !== wheels[k].value) { wheels[k].value = Number(li.dataset.v); paint(); }
+      if (li && Number(li.dataset.v) !== wheels[k].value) { wheels[k].value = Number(li.dataset.v); touch(); paint(); }
     }, { passive: true });
-    el.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) pick(k, shown(k).indexOf(li)); });
+    el.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) { touch(); pick(k, shown(k).indexOf(li)); } });
     el.addEventListener("keydown", (e) => {
       const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 }[e.key];
       if (!step) return;
@@ -554,6 +564,15 @@ function renderBirthday() {
     e.target.disabled = true;
     const r = await account.save(next);
     e.target.disabled = false; toast(r.ok ? "Saved" : r.message);
+    if (r.ok && location.hash.startsWith("#/settings/birthday")) { renderBirthday(); cutHeadings(); }
+  });
+  app.querySelector(".bd-remove")?.addEventListener("click", async (e) => {
+    const was = profile(), next = { ...was, birthday: "" }; if (!write(PROFILE, next)) return;
+    e.target.disabled = true;
+    const r = await account.save(next);
+    if (!r.ok) { store(PROFILE, was); e.target.disabled = false; toast(r.message); return; }
+    toast("Birthday removed");
+    if (location.hash.startsWith("#/settings/birthday")) { renderBirthday(); cutHeadings(); }
   });
 }
 
@@ -586,7 +605,7 @@ new MutationObserver(() => { cutLetters.forEach((l) => l.dispose()); cutLetters 
 
 // Edit profile is redrawn with the account's newer copy too (say, a badge just approved), but never once the person has started changing it
 let editTouched = false;
-const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); if (/^#\/(profile|settings)/.test(location.hash) || (location.hash.startsWith("#/edit") && !editTouched)) route(); } });
+const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); if ((/^#\/(profile|settings)/.test(location.hash) && !(location.hash.startsWith("#/settings/birthday") && birthdayTouched)) || (location.hash.startsWith("#/edit") && !editTouched)) route(); } });
 const screens = initScreens({ showPosts: () => { pview = "posts"; tile = "all"; if (location.hash === "#/" || location.hash === "" || location.hash === "#") { route(); window.scrollTo({ top: 0 }); } else location.hash = "#/"; }, account, cut: cutHeadings, app, esc, svg, toast, bread, places, writePlaces: (v) => write(PLACES, v), newId, enhanceSelects, profile, firstPage });
 
 /* ---------- Bottom bar (For you, Map, Messages, Search, Profile) and the round "+" button ---------- */

@@ -1855,7 +1855,8 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .pv-picks input { appearance: none; -webkit-appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--card); cursor: pointer; }
 .pv-picks input:checked { background: radial-gradient(circle, var(--ink) 0 5px, var(--card) 6px); }
 .pv-picks input:focus-visible { outline: 3px solid var(--bread); outline-offset: 2px; }
-.pv-picks label:has(input:disabled), .pv-picks input:disabled { opacity: 0.45; cursor: default; }
+.pv-picks label:has(input:disabled) { opacity: 0.45; cursor: default; }
+.pv-picks input:disabled { cursor: default; }
 .pv-note { margin: 1em 0 8em; } /* room to scroll clear of the floating bottom bar */
 
 /* Notification settings: one card, a row per kind with its picture, words and switch */
@@ -1877,4 +1878,7 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .bd-wheel li[aria-selected="true"] { opacity: 1; font-weight: 700; }
 .bd-wheel:focus-visible { outline: 2px solid var(--bread); }
 button.btn.bd-save { display: flex; justify-content: center; width: min(320px, 85%); min-height: 54px; margin: 2em auto 8em; border-radius: 999px; }
+button.btn.bd-save:disabled { opacity: 0.45; cursor: default; }
+button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
+.bd-remove { display: block; margin: 0 auto 8em; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; text-transform: uppercase; text-decoration: underline; opacity: 0.7; cursor: pointer; }
 
