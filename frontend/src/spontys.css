@@ -910,6 +910,10 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ep-mine p { grid-column: 1 / -1; margin: 0 0 0.6em; text-transform: uppercase; opacity: 0.65; }
 .ep-h { font-size: calc(var(--h) * 0.4); margin: 1.6em 0 0.6em; text-align: left; }
 .ep-text { margin: 0; line-height: 1.5; text-transform: uppercase; }
+.ep-full { white-space: pre-line; overflow-wrap: anywhere; }
+.ep-place { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1em; text-transform: uppercase; }
+.ep-place span { display: grid; gap: 0.4em; min-width: 0; overflow-wrap: anywhere; }
+.ep-place small { opacity: 0.6; line-height: 1.4; }
 .ep-best { margin: 0.8em 0 0; opacity: 0.8; text-transform: uppercase; }
 .ep-gal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; margin-top: 1em; }
 .ep-gal button { border: 0; padding: 0; border-radius: 16px; overflow: hidden; aspect-ratio: 1; cursor: pointer; background: var(--card); }
