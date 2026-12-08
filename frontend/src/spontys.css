@@ -1857,3 +1857,24 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .pv-picks input:focus-visible { outline: 3px solid var(--bread); outline-offset: 2px; }
 .pv-picks label:has(input:disabled), .pv-picks input:disabled { opacity: 0.45; cursor: default; }
 .pv-note { margin: 1em 0 8em; } /* room to scroll clear of the floating bottom bar */
+
+/* Notification settings: one card, a row per kind with its picture, words and switch */
+.nt-list { list-style: none; margin: 0 0 8em; padding: 0.2em 1.4em; background: var(--card); border: 1px solid var(--line); border-radius: 22px; text-transform: uppercase; }
+.nt-list li { display: grid; grid-template-columns: 2.6em 1fr auto; gap: 1.2em; align-items: center; padding: 1.2em 0; }
+.nt-list li + li { border-top: 1px solid var(--line); }
+.nt-ico { font-size: 1.8em; align-self: start; line-height: 1.2; }
+.nt-list b { display: block; font-family: var(--display); font-weight: 700; font-size: 1.25em; letter-spacing: -0.3px; }
+.nt-list p { margin: 0.4em 0 0; opacity: 0.7; line-height: 1.4; }
+.nt-always { opacity: 0.6; white-space: nowrap; }
+/* Birthday: a note, the star sign, three wheels with the picked line in a pill, and Save */
+.bd-say { margin: 0; text-align: center; text-transform: uppercase; line-height: 1.5; opacity: 0.65; }
+.bd-sign { margin: 0.2em 0; text-align: center; font-size: 7em; line-height: 1.3; color: var(--pop); text-shadow: 0 2px 0 var(--crust), 0 10px 24px color-mix(in srgb, var(--pop) 45%, transparent); }
+.bd-wheels { position: relative; display: grid; grid-template-columns: 1.5fr 0.8fr 1fr; width: min(420px, 100%); margin: 0 auto; text-transform: uppercase; }
+.bd-wheels::before { content: ""; position: absolute; left: 0; right: 0; top: 96px; height: 48px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); pointer-events: none; }
+.bd-wheel { position: relative; list-style: none; margin: 0; padding: 96px 0; height: 240px; box-sizing: border-box; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; text-align: center; -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); border-radius: 18px; }
+.bd-wheel::-webkit-scrollbar { display: none; }
+.bd-wheel li { height: 48px; line-height: 48px; scroll-snap-align: center; cursor: pointer; font-size: 1.2em; opacity: 0.45; white-space: nowrap; }
+.bd-wheel li[aria-selected="true"] { opacity: 1; font-weight: 700; }
+.bd-wheel:focus-visible { outline: 2px solid var(--bread); }
+button.btn.bd-save { display: flex; justify-content: center; width: min(320px, 85%); min-height: 54px; margin: 2em auto 8em; border-radius: 999px; }
+

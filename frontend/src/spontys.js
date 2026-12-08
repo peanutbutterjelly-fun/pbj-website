@@ -52,7 +52,7 @@ const bread = (p, id = "") => `<div class="sp-avatar" ${id ? `id="${id}"` : ""} 
 
 const profile = () => ({ badge: "vibes", name: "", handle: "", cities: "Mumbai", bio: "", instagram: "", youtube: "", x: "", birthday: "", photo: "", ...read(PROFILE, {}) });
 const places = () => read(PLACES, []);
-const prefs = () => ({ pushes: true, reminders: true, friends: true, publicProfile: true, ...read(PREFS, {}) });
+const prefs = () => ({ pushes: true, reminders: true, friends: true, comments: true, requests: true, publicProfile: true, ...read(PREFS, {}) });
 const newId = () => "p" + Date.now().toString(36);
 
 function toast(msg) {
@@ -396,15 +396,12 @@ function hostingFields(box, go) {
 /* ---------- Settings ---------- */
 function renderSettings() {
   document.title = "Settings — PeanutButterJelly.fun";
-  const p = profile(), pr = prefs();
-  const sw = (k, label, sub) => `<div class="sp-row"><div><b>${label}</b><p class="sp-sub">${sub}</p></div><button type="button" class="sp-switch" role="switch" aria-checked="${pr[k]}" aria-label="${label}" data-pref="${k}"></button></div>`;
   app.innerHTML = `<div class="sp-bar"><h1 class="cut">Settings</h1></div><div class="sp-list">
     <a class="sp-link" href="#/edit">Edit profile</a>
     <a class="sp-link" href="/dashboard.html">Events dashboard</a>
     <a class="sp-link" href="#/settings/privacy">Privacy</a>
-    <div class="sp-row"><div><small>Birthday</small><input id="sp-bday" class="sp-in" type="date" value="${esc(p.birthday)}" max="${today()}" data-from="1920" aria-label="Birthday" /></div></div>
-    <h2 class="sp-group cut">Notifications</h2>
-    ${sw("pushes", "Event alerts", "New events near you in Mumbai")}${sw("reminders", "Reminders", "The day before, and the morning of, events you're going to")}${sw("friends", "Friends activity", "When people you follow say they went to something")}
+    <a class="sp-link" href="#/settings/notifications">Notifications</a>
+    <a class="sp-link" href="#/settings/birthday">Birthday</a>
     <h2 class="sp-group cut">Help</h2>
     <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=PBJ%20feedback">Send feedback</a>
     <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=Contact%20PBJ">Contact us</a>
@@ -412,23 +409,6 @@ function renderSettings() {
     <button class="sp-link" id="sp-out" type="button">Sign out</button>
     <button class="sp-link danger" id="sp-del" type="button">Delete account</button></div>`;
   enhanceDates(app, enhanceSelects);
-  app.querySelector("#sp-bday").addEventListener("change", async (e) => {
-    const next = { ...profile(), birthday: e.target.value }; if (!write(PROFILE, next)) return;
-    const r = await account.save(next); toast(r.ok ? "Saved" : r.message);
-  });
-  app.querySelectorAll("[data-pref]").forEach((b) => b.addEventListener("click", async () => {
-    const key = b.dataset.pref, on = b.getAttribute("aria-checked") !== "true";
-    if (!write(PREFS, { ...prefs(), [key]: on })) return;
-    b.setAttribute("aria-checked", String(on));
-    const r = await account.saveNotifyPref(key, on); // the notification switches and Public profile live on the account; the rest stay on this device
-    if (!r.ok) { write(PREFS, { ...prefs(), [key]: !on }); b.setAttribute("aria-checked", String(!on)); toast(r.message); }
-  }));
-  // what the account says wins over this device's copy
-  account.notifyPrefs().then((saved) => {
-    if (!saved || !app.isConnected) return;
-    write(PREFS, { ...prefs(), ...saved });
-    for (const [k, v] of Object.entries(saved)) app.querySelector(`[data-pref="${k}"]`)?.setAttribute("aria-checked", String(v));
-  });
   app.querySelector("#sp-legal").addEventListener("click", () => toast("Legal pages are coming soon"));
   app.querySelector("#sp-out").addEventListener("click", () => account.openSheet());
   app.querySelector("#sp-out").textContent = account.isSignedIn() ? "Account and sign out" : account.configured() ? "Sign in" : "Sign in (not connected yet)";
@@ -482,6 +462,98 @@ function renderPrivacy() {
     if (!got || !sw.isConnected) return;
     write(PREFS, { ...prefs(), ...got });
     sw.setAttribute("aria-checked", String(!got.publicProfile)); paint();
+  });
+}
+
+/* ---------- Notifications: one row for each kind of note PBJ really sends (backend notifier.py, events.py, comments.py) ---------- */
+const subTop = (title) => `<div class="pv-top"><a class="sp-ico" href="#/settings" aria-label="Back to settings">${svg('<path d="m15 5-7 7 7 7"/>')}</a><h1 class="cut">${title}</h1></div>`;
+const NOTES = [
+  ["pushes", "📣", "Event alerts", "New events near you in Mumbai"],
+  ["reminders", "⏰", "Reminders", "The day before, and the morning of, events you're going to"],
+  ["friends", "👯", "Friends activity", "When people you follow say they went to something"],
+  ["comments", "💬", "Comments", "When someone comments on an event you host"],
+  ["requests", "🙋", "Join requests", "When someone asks to join, or joins, your Sponty plan"],
+  ["", "🎟️", "Your spot", "Accepted, declined, waiting list or a spot opening up"],
+];
+function renderNotifications() {
+  document.title = "Notification settings — PeanutButterJelly.fun";
+  const on = prefs();
+  app.innerHTML = `${subTop("Notification settings")}<ul class="nt-list">${NOTES.map(([k, icon, label, say]) => `<li><span class="nt-ico" aria-hidden="true">${icon}</span><div><b>${label}</b><p>${say}</p></div>
+    ${k ? `<button type="button" class="sp-switch" role="switch" aria-checked="${on[k]}" aria-label="${label}" data-pref="${k}"></button>` : '<span class="nt-always">Always on</span>'}</li>`).join("")}</ul>`;
+  app.querySelectorAll("[data-pref]").forEach((b) => b.addEventListener("click", async () => {
+    const key = b.dataset.pref, next = b.getAttribute("aria-checked") !== "true";
+    if (!write(PREFS, { ...prefs(), [key]: next })) return;
+    b.setAttribute("aria-checked", String(next));
+    const r = await account.saveNotifyPref(key, next); // kept on the account: the server checks it before it writes a note
+    if (!r.ok) { write(PREFS, { ...prefs(), [key]: !next }); b.setAttribute("aria-checked", String(!next)); toast(r.message); }
+  }));
+  // what the account says wins over this device's copy
+  account.notifyPrefs().then((got) => {
+    if (!got || !app.querySelector(".nt-list")) return;
+    write(PREFS, { ...prefs(), ...got });
+    for (const [k, v] of Object.entries(got)) app.querySelector(`[data-pref="${k}"]`)?.setAttribute("aria-checked", String(v));
+  });
+}
+
+/* ---------- Birthday: three wheels (month, day, year) and the star sign they make ---------- */
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+// each sign with the month and day it starts on; Capricorn also covers the first days of January
+const SIGNS = [[1, 20, "♒", "Aquarius"], [2, 19, "♓", "Pisces"], [3, 21, "♈", "Aries"], [4, 20, "♉", "Taurus"], [5, 21, "♊", "Gemini"], [6, 21, "♋", "Cancer"],
+  [7, 23, "♌", "Leo"], [8, 23, "♍", "Virgo"], [9, 23, "♎", "Libra"], [10, 23, "♏", "Scorpio"], [11, 22, "♐", "Sagittarius"], [12, 22, "♑", "Capricorn"]];
+const signOf = (m, d) => SIGNS.filter(([sm, sd]) => m > sm || (m === sm && d >= sd)).pop() || SIGNS[11];
+const ROW = 48; // one line of a wheel, in pixels (same as .bd-wheel li)
+function renderBirthday() {
+  document.title = "Your birthday — PeanutButterJelly.fun";
+  const now = today(), thisYear = Number(now.slice(0, 4));
+  const saved = /^\d{4}-\d{2}-\d{2}$/.test(profile().birthday || "") ? profile().birthday : "";
+  const [y0, m0, d0] = (saved || "2000-01-01").split("-").map(Number);
+  const wheels = {
+    month: { label: "Month", items: MONTHS.map((name, i) => [i + 1, name]), value: m0 },
+    day: { label: "Day", items: Array.from({ length: 31 }, (_, i) => [i + 1, i + 1]), value: d0 },
+    year: { label: "Year", items: Array.from({ length: thisYear - 1919 }, (_, i) => [1920 + i, 1920 + i]), value: Math.max(1920, y0) },
+  };
+  app.innerHTML = `${subTop("Your birthday")}<p class="bd-say">Helps keep PBJ safe for everyone<br>(🔒 private)</p>
+    <p class="bd-sign" role="img"></p>
+    <div class="bd-wheels">${Object.entries(wheels).map(([k, w]) => `<ul class="bd-wheel" data-wheel="${k}" role="listbox" tabindex="0" aria-label="${w.label}">${w.items.map(([v, text]) => `<li role="option" id="bd-${k}-${v}" data-v="${v}">${text}</li>`).join("")}</ul>`).join("")}</div>
+    <button type="button" class="btn bd-save">Save</button>`;
+  const els = Object.fromEntries(Object.keys(wheels).map((k) => [k, app.querySelector(`[data-wheel="${k}"]`)]));
+  const shown = (k) => [...els[k].children].filter((li) => !li.hidden);
+  const paint = () => {
+    const days = new Date(wheels.year.value, wheels.month.value, 0).getDate(); // February and the short months have fewer
+    [...els.day.children].forEach((li) => (li.hidden = Number(li.dataset.v) > days));
+    if (wheels.day.value > days) { wheels.day.value = days; els.day.scrollTop = (days - 1) * ROW; }
+    for (const [k, w] of Object.entries(wheels)) {
+      [...els[k].children].forEach((li) => li.setAttribute("aria-selected", String(Number(li.dataset.v) === w.value)));
+      els[k].setAttribute("aria-activedescendant", `bd-${k}-${w.value}`);
+    }
+    const [, , glyph, name] = signOf(wheels.month.value, wheels.day.value), sign = app.querySelector(".bd-sign");
+    sign.textContent = `${glyph}\uFE0E`; sign.setAttribute("aria-label", name); // \uFE0E: the plain sign, not the emoji tile
+  };
+  const pick = (k, index, smooth = true) => {
+    const list = shown(k), li = list[Math.max(0, Math.min(list.length - 1, index))];
+    els[k].scrollTo({ top: list.indexOf(li) * ROW, behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "auto" });
+  };
+  for (const [k, el] of Object.entries(els)) {
+    el.addEventListener("scroll", () => {
+      const li = shown(k)[Math.round(el.scrollTop / ROW)];
+      if (li && Number(li.dataset.v) !== wheels[k].value) { wheels[k].value = Number(li.dataset.v); paint(); }
+    }, { passive: true });
+    el.addEventListener("click", (e) => { const li = e.target.closest("li"); if (li) pick(k, shown(k).indexOf(li)); });
+    el.addEventListener("keydown", (e) => {
+      const step = { ArrowUp: -1, ArrowDown: 1, PageUp: -5, PageDown: 5 }[e.key];
+      if (!step) return;
+      e.preventDefault(); pick(k, shown(k).findIndex((li) => Number(li.dataset.v) === wheels[k].value) + step, false);
+    });
+  }
+  paint();
+  for (const [k, w] of Object.entries(wheels)) els[k].scrollTop = w.items.findIndex(([v]) => v === w.value) * ROW;
+  app.querySelector(".bd-save").addEventListener("click", async (e) => {
+    const date = [wheels.year.value, wheels.month.value, wheels.day.value].map((n) => String(n).padStart(2, "0")).join("-");
+    if (date > now) { toast("That day hasn't happened yet."); return; }
+    const next = { ...profile(), birthday: date }; if (!write(PROFILE, next)) return;
+    e.target.disabled = true;
+    const r = await account.save(next);
+    e.target.disabled = false; toast(r.ok ? "Saved" : r.message);
   });
 }
 
@@ -550,6 +622,8 @@ function route() {
   app.classList.toggle("feedwide", !/^#\/(profile|edit|settings|messages|notifications|chat\/|search|u\/|e\/|recap|list\/)/.test(h));
   if (h.startsWith("#/edit")) renderEdit();
   else if (h.startsWith("#/settings/privacy")) renderPrivacy();
+  else if (h.startsWith("#/settings/notifications")) renderNotifications();
+  else if (h.startsWith("#/settings/birthday")) renderBirthday();
   else if (h.startsWith("#/settings")) renderSettings();
   else if (h.startsWith("#/profile")) {
     // #/profile/attended (and the other tabs) opens that tab, then the address goes back to #/profile so later visits start as usual
