@@ -20,7 +20,7 @@ from pydantic import BaseModel, Field, field_validator
 from app.auth import LoggedIn, OptionalUser
 from app.config import get_settings
 from app.db import get_db
-from app.notifier import friend_went
+from app.notifier import friend_planning, friend_went
 
 router = APIRouter(tags=["activity"])
 Db = Annotated[Connection, Depends(get_db)]
@@ -157,6 +157,7 @@ class ReactionIn(BaseModel):
 def react(event_id: EventId, body: ReactionIn, user: LoggedIn, db: Db) -> dict:
     """One reaction per person per event; picking another replaces it."""
     _event(db, event_id, user.id)
+    friend_planning(db, user.id, event_id, "saved")
     return db.execute(
         """insert into public.reactions (user_id, event_id, kind) values (%s, %s, %s)
            on conflict (user_id, event_id) do update set kind = excluded.kind, created_at = now()
@@ -235,6 +236,7 @@ def save_to_list(list_id: UUID, event_id: EventId, user: LoggedIn, db: Db) -> Re
     if db.execute("select count(*) as n from public.saved_items where list_id = %s", (list_id,)).fetchone()["n"] >= MAX_ITEMS:
         raise HTTPException(422, f"A list holds up to {MAX_ITEMS} events")
     db.execute("insert into public.saved_items (list_id, event_id) values (%s, %s) on conflict do nothing", (list_id, event_id))
+    friend_planning(db, user.id, event_id, "saved")
     return Response(status_code=204)
 
 

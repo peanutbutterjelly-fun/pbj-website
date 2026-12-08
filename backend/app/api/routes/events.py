@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import CurrentUser, LoggedIn, OptionalUser
 from app.db import get_db
+from app.notifier import friend_planning
 
 router = APIRouter(prefix="/events", tags=["events"])
 Db = Annotated[Connection, Depends(get_db)]
@@ -257,6 +258,8 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
              checked_in_at = null, created_at = now()""",
         (event_id, user.id, status, note),
     )
+    if status == "going":
+        friend_planning(db, user.id, event_id, "is going to")
     if ev["type"] == "guestlist" and status in ("requested", "going"):
         who = name_of(db, user.id)
         if status == "requested":
