@@ -76,13 +76,12 @@ Decided by the owner on 8 Dec 2026. All three are needed for launch.
 - [ ] 8. Sandwich mascot (now built from the owner's four photos: bread, jelly, peanut butter, bread; a real 3D sandwich wrapped in the photos (each photo cut into a solid slab and projected back on), so it stays 3D from every side; same scroll animation as the earlier 3D version: layout, drops, camera follow and 360-degree spin; click to wobble)
 - [ ] 9. Phone version rounds
 - [ ] Before launch: write an engineer guide (how to run the site, what each file does, what's unfinished), label the "version 1" point in GitHub, and have an engineer review it (optional short check-in earlier, once the main pages are built)
-- [ ] 10. Launch on PeanutButterJelly.fun (only when desktop and phone are both ready)
+- [ ] 10. Launch on PeanutButterJelly.fun (only when desktop and phone are both ready, and the "Must Do Before Launch" list above is done)
 
 ## Not Building Yet
 - Spin-off Events section (later, once we've handpicked and organised our own events)
 - Partner Hosts list with a profile page for each host (later, once we have partners on our roster; see "No Art Music Week artist page" in INSPIRATION.md)
 - Buying tickets or paying on the site
-- Guest accounts and logins (host sign-up for the dashboard is the only login for now)
 - Curator program (3rd wave)
 - Sections for hobby learners and parents (2nd and 3rd waves)
 - AI helper to catch events cancelled before their date
