@@ -548,7 +548,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
   .ct-list button { min-height: 3.7em; }
 
   /* small round buttons keep their look but get a bigger invisible tap area */
-  .fd-acts button, .fd-macts > button, .fd-pill button, .sp-post .x { position: relative; }
+  .fd-acts button, .fd-macts > button, .fd-pill button, .sp-post .x, .ct-x { position: relative; }
   .fd-acts button::after, .fd-macts > button::after, .fd-pill button::after, .sp-post .x::after, .fd-x::after, .fd-follow::after, .ct-x::after, .sp-switch::before { content: ""; position: absolute; inset: -0.7em; }
   .sp-post .x { width: 3.2em; height: 3.2em; }
   .fd-x { width: 2.4em; height: 2.4em; }
