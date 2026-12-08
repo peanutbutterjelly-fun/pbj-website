@@ -78,15 +78,42 @@ SAVERS = """(select user_id from public.reactions where event_id = e.id
 FEW_SPOTS = 5  # "only a few left" from this many, or a fifth of a smaller event
 
 
+def saved_news(ev: dict, cap: int | None) -> tuple[str, str] | None:
+    """What to tell savers about this event right now, as (kind, words before the title), or None."""
+    left = None if cap is None else cap - ev["going"]
+    if ev["status"] == "cancelled":
+        return ("cancelled", "An event you saved was cancelled: ") if ev["upcoming"] else None
+    if not ev["upcoming"]:
+        return "saved_ended", "An event you saved has ended: "
+    if ev["status"] == "soldout" or (left is not None and left <= 0):
+        return "saved_soldout", "Sold out: "
+    if ev["status"] == "published" and left is not None and left < cap and left <= min(FEW_SPOTS, -(-cap // 5)):
+        return "saved_low", f"Only {left} {'spot' if left == 1 else 'spots'} left: "
+    return None
+
+
+SAVED_NEWS_EVENT = f"""select e.id, e.host_id, e.status, e.data->'tickets' as tickets,
+                          coalesce(e.ends_on, e.starts_on) >= {TODAY} as upcoming,
+                          (select count(*) from public.tickets t where t.event_id = e.id and t.status = 'going') as going
+                   from public.events e"""
+
+
 def send_saved_news(db: Connection) -> int:
-    """One note of each kind, once, to people who saved an event and hold no spot in it."""
+    """One note of each kind, once, to people who saved an event and hold no spot in it.
+
+    News that was already true when this shipped (saved_news_old) is never told: events that existed then are looked at
+    once, on the first run, and whatever their news was is written down as old.
+    """
     from app.api.routes.events import free_spots  # here, so the two modules can import each other
 
+    for ev in db.execute(f"{SAVED_NEWS_EVENT} where exists (select 1 from public.saved_news_old o where o.event_id = e.id and o.kind = '*')").fetchall():
+        news = saved_news(ev, free_spots(ev["tickets"]))
+        if news:
+            db.execute("insert into public.saved_news_old (event_id, kind) values (%s, %s) on conflict do nothing", (ev["id"], news[0]))
+        db.execute("delete from public.saved_news_old where event_id = %s and kind = '*'", (ev["id"],))
+
     events = db.execute(
-        f"""select e.id, e.host_id, e.status, e.data->'tickets' as tickets, e.data->>'title' as title,
-                   coalesce(e.ends_on, e.starts_on) >= {TODAY} as upcoming,
-                   (select count(*) from public.tickets t where t.event_id = e.id and t.status = 'going') as going
-            from public.events e
+        f"""{SAVED_NEWS_EVENT}
             where e.status in ('published', 'coming', 'soldout', 'cancelled') and e.hidden_at is null
               and btrim(coalesce(e.data->>'title', '')) <> ''
               and coalesce(e.ends_on, e.starts_on) >= {TODAY} - 2  -- long-finished events say nothing
@@ -95,30 +122,22 @@ def send_saved_news(db: Connection) -> int:
     ).fetchall()
     sent = 0
     for ev in events:
-        title, cap = ev["title"].strip(), free_spots(ev["tickets"])
-        left = None if cap is None else cap - ev["going"]
-        if ev["status"] == "cancelled":
-            if not ev["upcoming"]:
-                continue
-            kind, body = "cancelled", f"An event you saved was cancelled: {title}"
-        elif not ev["upcoming"]:
-            kind, body = "saved_ended", f"An event you saved has ended: {title}"
-        elif ev["status"] == "soldout" or (left is not None and left <= 0):
-            kind, body = "saved_soldout", f"Sold out: {title}"
-        elif ev["status"] == "published" and left is not None and left < cap and left <= min(FEW_SPOTS, -(-cap // 5)):
-            kind, body = "saved_low", f"Only {left} {'spot' if left == 1 else 'spots'} left: {title}"
-        else:
+        news = saved_news(ev, free_spots(ev["tickets"]))
+        if not news:
             continue
+        kind, words = news
+        # The title is the host's own words: quoted, on one line and cut to 80 characters (public.host_words)
         sent += db.execute(
             f"""insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
-                select p.id, e.id, %s, left(%s, 300), %s || ':' || e.id
+                select p.id, e.id, %s, left(%s || public.host_words(e.data->>'title'), 300), %s || ':' || e.id
                 from public.events e
                 join public.profiles p on p.id in {SAVERS}
                 where e.id = %s and p.notify_reminders and p.id is distinct from e.host_id
+                  and not exists (select 1 from public.saved_news_old o where o.event_id = e.id and o.kind = %s)
                   and not exists (select 1 from public.tickets t where t.event_id = e.id and t.user_id = p.id
                                   and t.status in ('going', 'requested', 'waitlist'))
                 on conflict do nothing""",
-            (kind, body, "saved_cancelled" if kind == "cancelled" else kind, ev["id"]),
+            (kind, words, "saved_cancelled" if kind == "cancelled" else kind, ev["id"], kind),
         ).rowcount
     return sent
 

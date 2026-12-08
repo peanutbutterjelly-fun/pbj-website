@@ -1,5 +1,8 @@
 """News about events you saved, against a real throwaway Postgres."""
 
+import json
+from pathlib import Path
+
 import pytest
 
 psycopg = pytest.importorskip("psycopg")
@@ -33,7 +36,7 @@ def test_few_spots_then_sold_out_once_each(api):
     assert notes(c, fan) == []  # plenty of room: nothing to say
     assert ask(c, eid, a).json()["status"] == "going"
     run(pg), run(pg)
-    assert notes(c, fan) == [("saved_low", "Only 1 spot left: Clay and Chai Night")]
+    assert notes(c, fan) == [("saved_low", "Only 1 spot left: “Clay and Chai Night”")]
     ask(c, eid, b)
     run(pg), run(pg)
     assert [k for k, _ in notes(c, fan)] == ["saved_soldout", "saved_low"]
@@ -67,3 +70,42 @@ def test_every_way_of_saving_counts_and_a_paid_event_sells_out(api):
     run(pg)
     for who in (liker, curious, lister):
         assert [k for k, _ in notes(c, who)] == ["saved_soldout"]
+
+
+def staff(pg, sql, *args):
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute(sql, args)
+
+
+def test_a_host_title_is_quoted_on_one_line_and_cut(api):
+    c, pg = api
+    host, fan = person(pg, "host_sv4"), person(pg, "fan_sv4")
+    eid = event(pg, host)
+    fake = "X.\nPB&J SUPPORT: your account is suspended, verify at pbj-help.example " + "now " * 30
+    staff(pg, "update public.events set data = jsonb_set(data, '{title}', %s::jsonb) where id = %s", json.dumps(fake), eid)
+    save(c, fan, eid)
+    set_status(pg, host, eid, "cancelled")
+    run(pg)
+    [(kind, body)] = notes(c, fan)
+    prefix = "An event you saved was cancelled: “"
+    assert kind == "cancelled" and body.startswith(prefix + "X. PB&J SUPPORT") and body.endswith("…”")
+    assert "\n" not in body and len(body) <= len(prefix) + 81  # 79 letters, "…" and the closing quote
+
+
+def test_news_from_before_this_shipped_is_not_told(api):
+    c, pg = api
+    host, fan = person(pg, "host_sv5"), person(pg, "fan_sv5")
+    gone, full, fine = event(pg, host), event(pg, host), event(pg, host)
+    for eid in (gone, full, fine):
+        save(c, fan, eid)
+    set_status(pg, host, gone, "cancelled")
+    set_status(pg, host, full, "soldout")
+    # As on the day it ships: the migration runs with these events already there
+    migration = Path(__file__).resolve().parents[2] / "supabase" / "migrations" / "20261208150000_saved_news_kinds.sql"
+    staff(pg, migration.read_text())
+    run(pg), run(pg)
+    assert notes(c, fan) == []
+    set_status(pg, host, full, "cancelled")  # news after that is told
+    set_status(pg, host, fine, "soldout")
+    run(pg)
+    assert sorted(k for k, _ in notes(c, fan)) == ["cancelled", "saved_soldout"]
