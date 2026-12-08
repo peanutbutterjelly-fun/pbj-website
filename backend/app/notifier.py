@@ -1,4 +1,4 @@
-"""Notifications that nobody asked for in the moment: new-event alerts, reminders and friends activity.
+"""Notifications that nobody asked for in the moment: new-event alerts, reminders, news on saved events and friends activity.
 
 Every note goes into public.notifications (the bell and Messages read it) and only if the person's Settings switch is on.
 Each note has a dedupe key, so running a job twice never sends twice. No emails or pop-ups: in-app only.
@@ -6,9 +6,11 @@ Each note has a dedupe key, so running a job twice never sends twice. No emails 
   - event alerts      announce_new_events(): events by real hosts that went live and haven't been announced, to members in the
                       event's city (at most 3 per host a day).
   - reminders         send_reminders(): the day before, and the morning of, an event someone is going to.
+  - saved events      send_saved_news(): few spots left, sold out, cancelled or over, for events someone saved but didn't
+                      book. Under the Reminders switch.
   - friends activity  friend_went(): when someone says they went, to their followers (only as far as their privacy choice allows).
 
-run_jobs() runs the first two; app/main.py calls it every few minutes while the server is up.
+run_jobs() runs the first three; app/main.py calls it every few minutes while the server is up.
 """
 
 from uuid import UUID
@@ -96,6 +98,57 @@ def send_reminders(db: Connection) -> int:
     return sent
 
 
+# Love / Like / Curious and the saved lists (the "Going" list among them) all count as saving
+SAVERS = """(select user_id from public.reactions where event_id = e.id
+             union select l.user_id from public.saved_items i join public.saved_lists l on l.id = i.list_id where i.event_id = e.id)"""
+FEW_SPOTS = 5  # "only a few left" from this many, or a fifth of a smaller event
+
+
+def send_saved_news(db: Connection) -> int:
+    """One note of each kind, once, to people who saved an event and hold no spot in it."""
+    from app.api.routes.events import free_spots  # here, so the two modules can import each other
+
+    events = db.execute(
+        f"""select e.id, e.host_id, e.status, e.data->'tickets' as tickets, e.data->>'title' as title,
+                   coalesce(e.ends_on, e.starts_on) >= {TODAY} as upcoming,
+                   (select count(*) from public.tickets t where t.event_id = e.id and t.status = 'going') as going
+            from public.events e
+            where e.status in ('published', 'coming', 'soldout', 'cancelled') and e.hidden_at is null
+              and coalesce(e.data->>'title', '') <> ''
+              and coalesce(e.ends_on, e.starts_on) >= {TODAY} - 2  -- long-finished events say nothing
+              and (exists (select 1 from public.reactions r where r.event_id = e.id)
+                   or exists (select 1 from public.saved_items i where i.event_id = e.id))"""
+    ).fetchall()
+    sent = 0
+    for ev in events:
+        title, cap = ev["title"].strip(), free_spots(ev["tickets"])
+        left = None if cap is None else cap - ev["going"]
+        if ev["status"] == "cancelled":
+            if not ev["upcoming"]:
+                continue
+            kind, body = "cancelled", f"An event you saved was cancelled: {title}"
+        elif not ev["upcoming"]:
+            kind, body = "saved_ended", f"An event you saved has ended: {title}"
+        elif ev["status"] == "soldout" or (left is not None and cap > 0 and left <= 0):
+            kind, body = "saved_soldout", f"Sold out: {title}"
+        elif ev["status"] == "published" and left is not None and left < cap and left <= min(FEW_SPOTS, -(-cap // 5)):
+            kind, body = "saved_low", f"Only {left} {'spot' if left == 1 else 'spots'} left: {title}"
+        else:
+            continue
+        sent += db.execute(
+            f"""insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
+                select p.id, e.id, %s, left(%s, 300), %s || ':' || e.id
+                from public.events e
+                join public.profiles p on p.id in {SAVERS}
+                where e.id = %s and p.notify_reminders and p.id is distinct from e.host_id
+                  and not exists (select 1 from public.tickets t where t.event_id = e.id and t.user_id = p.id
+                                  and t.status in ('going', 'requested', 'waitlist'))
+                on conflict do nothing""",
+            (kind, body, "saved_cancelled" if kind == "cancelled" else kind, ev["id"]),
+        ).rowcount
+    return sent
+
+
 def friend_went(db: Connection, user_id: UUID, event_id: str) -> int:
     """Someone said they went: tell the people who follow them, unless their profile or their attended list is private."""
     cur = db.execute(
@@ -116,5 +169,5 @@ def friend_went(db: Connection, user_id: UUID, event_id: str) -> int:
 
 
 def run_jobs(db: Connection) -> dict:
-    return {"event_alerts": announce_new_events(db), "reminders": send_reminders(db)}
+    return {"event_alerts": announce_new_events(db), "reminders": send_reminders(db), "saved": send_saved_news(db)}
 
