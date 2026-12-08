@@ -426,7 +426,7 @@ function openEmail(title, subject) {
 let feedbackDraft = "";
 function openFeedback() {
   // data-copy: tapping the address also copies it, in case no email app opens
-  const { back, close } = openHelp("Give feedback", "fb-card", `<p class="em-say">Email us at 💌 <a href="mailto:${MAIL}?subject=PBJ%20feedback" data-copy>${MAIL}</a> or write your feedback below</p>
+  const { back, close } = openHelp("Give feedback", "fb-card", `<p class="em-say">Email us at 💌 <a href="mailto:${MAIL}?subject=PBJ%20feedback" data-copy>${MAIL}</a> or<br>submit your feedback below</p>
     <form class="fb-form"><textarea name="body" maxlength="2000" placeholder="Type your honest feedback here…" aria-label="Your feedback"></textarea>
     <button type="submit" class="btn">Submit feedback</button></form>`);
   const form = back.querySelector(".fb-form"), box = form.elements.body, send = form.querySelector("[type=submit]");
