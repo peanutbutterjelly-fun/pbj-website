@@ -162,6 +162,8 @@
 .sp-group { margin: 2em 0 0.4em; font-size: calc(var(--h) * 0.4) !important; }
 .sp-row { display: flex; justify-content: space-between; align-items: center; gap: 1.5em; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 1.3em 1.6em; }
 .sp-row b { font-weight: 400; }
+.sp-row .dd { flex: none; }
+.sp-row .dd-btn { white-space: nowrap; }
 .sp-row small { display: block; opacity: 0.6; margin-bottom: 0.8em; }
 .sp-sub { margin: 0.5em 0 0; opacity: 0.6; text-transform: uppercase; line-height: 1.3; }
 .sp-link { display: block; width: 100%; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 1.2em; cursor: pointer; text-decoration: none; font-family: var(--display); font-weight: 700; font-size: 1.3em; letter-spacing: -0.5px; text-transform: uppercase; transition: background .15s, transform .2s cubic-bezier(.34,1.56,.64,1); }
@@ -188,6 +190,7 @@
   .sp-post .dd { flex: 1; }
   .sp-form label { grid-template-columns: 1fr; gap: 0.5em; }
   .sp-row { padding: 1.1em 1.2em; }
+  .sp-row:has(.dd) { flex-direction: column; align-items: stretch; gap: 0.9em; } /* a dropdown gets its own line, so its words never squeeze */
   .btn, .sp-tile { min-height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) { .sp-tile, .sp-ico, .sp-link, .sp-switch::after { transition: none; } .sp-tile:hover, .sp-ico:hover, .sp-link:hover { transform: none; } }
