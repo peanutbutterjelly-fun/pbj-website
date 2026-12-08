@@ -159,7 +159,7 @@
 
 /* Settings */
 .sp-list { display: grid; gap: 0.8em; }
-.sp-group { margin: 2em 0 0.4em; font-size: calc(var(--h) * 0.4) !important; }
+.sp-group { margin: 1em 0 0.4em; font-size: var(--h) !important; } /* the same size as the Settings title */
 .sp-row { display: flex; justify-content: space-between; align-items: center; gap: 1.5em; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 1.3em 1.6em; }
 .sp-row b { font-weight: 400; }
 .sp-row small { display: block; opacity: 0.6; margin-bottom: 0.8em; }
@@ -596,11 +596,11 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 
 /* Phone: bigger headings (they were half the headline size) */
 @media (max-width: 767px) {
-  .fd-h, .fd-hrow .fd-h, .fd-row .fd-h, .sp-bar h2, .sp-group { font-size: calc(var(--h) * 0.85) !important; }
+  .fd-h, .fd-hrow .fd-h, .fd-row .fd-h, .sp-bar h2 { font-size: calc(var(--h) * 0.85) !important; }
   .fd-invite h2, .msg-empty h2, .ct-card h2 { font-size: calc(var(--h) * 0.75); }
   .sp h1, .fd-search h1 { font-size: calc(var(--h) * 1.05); }
   .fd-top.msg h1 { font-size: calc(var(--h) * 0.85); }
-  .sp-group { margin-top: 1.6em; }
+  .sp-group { margin-top: 0.8em; font-size: calc(var(--h) * 1.05) !important; }
   .fd-count { font-size: 1em; }
 }
 .fd-stack .fd-missed.top { box-shadow: none !important; }
@@ -1907,3 +1907,46 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .fd-ev:has(.ev-go):hover { border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .fd-ev:has(.ev-go) .fd-rx, .fs-ev .fd-rx { position: relative; z-index: 1; }
 .th-post { cursor: pointer; }
+
+/* Privacy screen: back arrow and title, the switch, what each kind of account shows, then who sees the events you went to */
+.pv-top { display: grid; grid-template-columns: 3.7em 1fr 3.7em; align-items: center; margin: 0 0 1.8em; }
+.pv-top h1 { grid-column: 2; text-align: center; margin: 0; }
+@media (max-width: 767px) { .sp .pv-top h1 { font-size: calc(var(--h) * 0.75); } } /* long titles stay in proportion beside the back arrow */
+.pv-top .sp-ico { border-color: transparent; }
+.pv-card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; }
+.pv-say, .pv-went { text-transform: uppercase; }
+.pv-say h2, .pv-went h2 { margin: 1.8em 0 0.8em; font-family: var(--display); font-weight: 700; font-size: 1.6em; letter-spacing: -0.5px; line-height: 1.1; }
+.pv-say p, .pv-note { margin: 0 0 1.2em; line-height: 1.5; opacity: 0.75; }
+.pv-went { margin-top: 1.4em; border-top: 1px solid var(--line); }
+.pv-picks { padding: 0.5em 1.6em; }
+.pv-picks label { display: flex; justify-content: space-between; align-items: center; gap: 1em; min-height: 52px; cursor: pointer; }
+.pv-picks input { appearance: none; -webkit-appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--card); cursor: pointer; }
+.pv-picks input:checked { background: radial-gradient(circle, var(--ink) 0 5px, var(--card) 6px); }
+.pv-picks input:focus-visible { outline: 3px solid var(--bread); outline-offset: 2px; }
+.pv-picks label:has(input:disabled) { opacity: 0.45; cursor: default; }
+.pv-picks input:disabled { cursor: default; }
+.pv-note { margin: 1em 0 8em; } /* room to scroll clear of the floating bottom bar */
+
+/* Notification settings: one card, a row per kind with its picture, words and switch */
+.nt-set { list-style: none; margin: 0 0 8em; padding: 0.2em 1.4em; background: var(--card); border: 1px solid var(--line); border-radius: 22px; text-transform: uppercase; }
+.nt-set li { display: grid; grid-template-columns: 2.6em 1fr auto; gap: 1.2em; align-items: center; padding: 1.2em 0; }
+.nt-set li + li { border-top: 1px solid var(--line); }
+.nt-ico { font-size: 1.8em; align-self: start; line-height: 1.2; }
+.nt-set b { display: block; font-family: var(--display); font-weight: 700; font-size: 1.25em; letter-spacing: -0.3px; }
+.nt-set p { margin: 0.4em 0 0; opacity: 0.7; line-height: 1.4; }
+.nt-always { opacity: 0.6; white-space: nowrap; }
+/* Birthday: a note, the star sign, three wheels with the picked line in a pill, and Save */
+.bd-say { margin: 0; text-align: center; text-transform: uppercase; line-height: 1.5; opacity: 0.65; }
+.bd-sign { margin: 0.2em 0; text-align: center; font-size: 7em; line-height: 1.3; color: var(--pop); text-shadow: 0 2px 0 var(--crust), 0 10px 24px color-mix(in srgb, var(--pop) 45%, transparent); }
+.bd-wheels { position: relative; display: grid; grid-template-columns: 1.5fr 0.8fr 1fr; width: min(420px, 100%); margin: 0 auto; text-transform: uppercase; }
+.bd-wheels::before { content: ""; position: absolute; left: 0; right: 0; top: 96px; height: 48px; border-radius: 999px; background: color-mix(in srgb, var(--ink) 8%, transparent); pointer-events: none; }
+.bd-wheel { position: relative; list-style: none; margin: 0; padding: 96px 0; height: 240px; box-sizing: border-box; overflow-y: auto; scroll-snap-type: y mandatory; scrollbar-width: none; overscroll-behavior: contain; text-align: center; -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); border-radius: 18px; }
+.bd-wheel::-webkit-scrollbar { display: none; }
+.bd-wheel li { height: 48px; line-height: 48px; scroll-snap-align: center; cursor: pointer; font-size: 1.2em; opacity: 0.45; white-space: nowrap; }
+.bd-wheel li[aria-selected="true"] { opacity: 1; font-weight: 700; }
+.bd-wheel:focus-visible { outline: 2px solid var(--bread); }
+button.btn.bd-save { display: flex; justify-content: center; width: min(320px, 85%); min-height: 54px; margin: 2em auto 8em; border-radius: 999px; }
+button.btn.bd-save:disabled { opacity: 0.45; cursor: default; }
+button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
+.bd-remove { display: block; margin: 0 auto 8em; min-height: 44px; border: 0; background: none; color: inherit; font: inherit; text-transform: uppercase; text-decoration: underline; opacity: 0.7; cursor: pointer; }
+

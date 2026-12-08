@@ -125,7 +125,7 @@ export function initAccount({ esc, toast, onProfile }) {
   }
 
   /* ---------- Settings switches kept on the account: the notification ones (the server decides who gets a note) and Public profile (the server decides who sees it) ---------- */
-  const NOTIFY = { pushes: "notify_event_alerts", reminders: "notify_reminders", friends: "notify_friends", publicProfile: "public_profile" }; // Settings switches kept on the account
+  const NOTIFY = { pushes: "notify_event_alerts", reminders: "notify_reminders", friends: "notify_friends", comments: "notify_comments", requests: "notify_requests", publicProfile: "public_profile" }; // Settings switches kept on the account
   /** { pushes, reminders, friends, publicProfile } as saved on the account, or null when signed out or the server can't be read. */
   async function notifyPrefs() {
     if (!readyDone) await ready;
