@@ -520,7 +520,8 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .cut .w { white-space: nowrap; }
 .cut svg { margin-right: 0.02em; }
 .ep-h.cut { color: var(--pop); } /* event page sections, lettered like the title */
-.ep-text { color: color-mix(in srgb, var(--ink) 85%, var(--page)); }
+.ep-text, .ep-place b { color: color-mix(in srgb, var(--ink) 85%, var(--page)); }
+.ep-place b { font-weight: 400; } /* the place reads like the rest of the text */
 #ep-turnout, #cm-slot .sp-sub { opacity: 1; color: color-mix(in srgb, var(--ink) 76%, var(--page)); }
 .fd-hrow { display: flex; align-items: center; gap: 0.8em; margin: 2.8em 0 1.1em; }
 .fd-hrow .fd-h { margin: 0; }
