@@ -1,7 +1,7 @@
 -- A cancelled event, or a new date, time or place, now reaches the bell as well as the group chat.
 --   Who: everyone holding a spot, waiting to be let in or on the waiting list. There is no switch for these: they are always on.
 --   The words are the same ones the group chat gets, so a hidden address is never written here either.
---   A host who deletes a coming event instead of cancelling it tells them too.
+--   Deleting a coming event instead of cancelling it (the host, or staff) tells them too.
 
 alter table public.notifications drop constraint notifications_kind_check;
 alter table public.notifications add constraint notifications_kind_check
@@ -61,7 +61,7 @@ set search_path = ''
 as $$
 begin
   perform public.tell_ticket_holders(old.id, 'cancelled',
-    'Cancelled: the host removed ' || public.host_words(coalesce(nullif(btrim(old.data->>'title'), ''), 'an event')) || '.', null);
+    'Cancelled and removed: ' || public.host_words(coalesce(nullif(btrim(old.data->>'title'), ''), 'an event')), null);
   return old;
 end;
 $$;

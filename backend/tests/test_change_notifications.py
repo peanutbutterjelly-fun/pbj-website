@@ -18,11 +18,13 @@ def run(pg, host, sql, *args):
         conn.execute(sql, args)
 
 
-def booked(api, name):
+def booked(api, name, status="published"):
     c, pg = api
     host, guest, other = person(pg, f"host_{name}"), person(pg, f"guest_{name}"), person(pg, f"other_{name}")
     eid = event(pg, host)
     assert ask(c, eid, guest).json()["status"] == "going"
+    if status != "published":
+        set_status(pg, host, eid, status)
     return c, pg, host, guest, other, eid
 
 
@@ -44,7 +46,23 @@ def test_cancelling_reaches_the_bell_once(api):
 
 
 def test_deleting_a_coming_event_tells_them(api):
-    c, pg, host, guest, _, eid = booked(api, "chg3")
+    c, pg, host, guest, _, eid = booked(api, "chg3", status="coming")
     run(pg, host, "delete from public.events where id = %s", eid)
     [note] = bell(c, guest)
     assert note["kind"] == "cancelled" and "Clay and Chai Night" in note["body"] and note["event_id"] is None
+
+
+def test_requests_and_the_waiting_list_hear_too(api):
+    c, pg = api
+    host, asking, waiting, late = (person(pg, n) for n in ("host_chg4", "ask_chg4", "wait_chg4", "late_chg4"))
+    eid = event(pg, host, kind="guestlist", qty=1)
+    assert ask(c, eid, asking).json()["status"] == "requested"
+    [g] = c.get(f"/api/events/{eid}/guests", headers=token(host)).json()["guests"]
+    c.post(f"/api/events/{eid}/guests/{g['ticket_id']}/accept", headers=token(host))
+    assert ask(c, eid, waiting).json()["status"] == "waitlist"
+    other = event(pg, host, kind="guestlist")
+    assert ask(c, other, late).json()["status"] == "requested"
+    set_status(pg, host, eid, "cancelled")
+    set_status(pg, host, other, "cancelled")
+    for who in (asking, waiting, late):
+        assert bell(c, who)[0]["kind"] == "cancelled"
