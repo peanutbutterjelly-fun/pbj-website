@@ -3,7 +3,7 @@ import { restoreDrafts, backupDrafts } from "./devBackup.js";
 import { renderHostChat, renderCheckIn, syncEventChat } from "./hostChat.js";
 import { welcomeGate } from "./welcome.js";
 import { signOut } from "./auth.js";
-import { needVerified, isVerified, checkOff } from "./verify.js";
+import { needVerified } from "./verify.js";
 import { shrinkImage, uploadImage, blobToDataUrl, imageMessage, photoLinks, removeImages } from "./images.js";
 import { loadMyEvents, saveEvents, deleteEvents, liftInlineImages, eventPath } from "./eventsStore.js";
 
@@ -344,7 +344,11 @@ function renderList() {
   document.addEventListener("click", outside);
   listEl.addEventListener("click", async (ev) => {
     const set = ev.target.closest("[data-set]"), act = ev.target.closest("[data-act]");
-    if (set) { const e = find(set); e.status = set.dataset.set; save(events); openMenu = null; paint(); toast(`Status: ${STATUSES[e.status].label}`); return; }
+    if (set) {
+      const e = find(set), to = set.dataset.set; openMenu = null;
+      if (to !== e.status && goesLive(to) && !(await needVerified("host"))) { paint(); toast("Not published. Verify your identity first."); return; }
+      e.status = to; save(events); paint(); toast(`Status: ${STATUSES[to].label}`); return;
+    }
     if (!act) return;
     const e = find(act), what = act.dataset.act;
     if (what === "status") { openMenu = openMenu === `st-${e.id}` ? null : `st-${e.id}`; paint(); }
@@ -363,6 +367,9 @@ function renderList() {
     else if (what === "del") { openMenu = null; if (await ask({ title: "Delete this event?", message: "This can't be undone.", ok: "Delete" })) { save(events.filter((x) => x.id !== e.id)); renderList(); } else paint(); }
   });
 }
+
+// Filling in an event is open to every host; putting it in front of people needs a verified identity
+const goesLive = (status) => ["published", "coming", "soldout"].includes(status);
 
 // "Event created!" window: choose what status the new event starts with
 function openStatusModal(onDone) {
@@ -2272,9 +2279,10 @@ function stepReview(host) {
     if (!STATUSES[draft.status]) draft.status = "draft";
     persist(7);
     const made = draft;
-    openStatusModal((choice) => {
-      if (choice) { made.status = choice; draft = made; persist(7); }
-      toast(choice ? `Event created: ${STATUSES[choice].label}` : "Event created as a draft");
+    openStatusModal(async (choice) => {
+      const refused = goesLive(choice) && !(await needVerified("host"));
+      if (choice && !refused) { made.status = choice; draft = made; persist(7); }
+      toast(refused ? "Not published. Verify your identity first." : choice ? `Event created: ${STATUSES[choice].label}` : "Event created as a draft");
       draft = null; location.hash = "#/";
     });
   });
@@ -2921,8 +2929,6 @@ function route() {
   // A person has one profile, in For You: old links to the dashboard's profile page go there
   if (location.hash === "#/profile" && account.session) { location.replace("/spontys.html#/profile"); return; }
   const m = location.hash.match(/^#\/create\/(\d)$/);
-  // Making an event or a Sponty plan needs a verified identity; everything else in the dashboard stays open
-  if (m && !isVerified() && !checkOff) { needVerified("host").then((ok) => { if (ok) route(); else location.hash = "#/"; }); return; }
   const ev = location.hash.match(/^#\/event\/([^/]+)\/(coupons|sales|chat|requests|checkin)$/);
   document.querySelector('[data-nav="list"]').classList.toggle("on", !m);
   if (ev) {
