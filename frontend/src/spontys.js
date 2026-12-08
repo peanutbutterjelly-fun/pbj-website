@@ -406,7 +406,15 @@ function openHelp(title, cls, html) {
     document.removeEventListener("keydown", onKey); window.removeEventListener("hashchange", close);
     back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); from?.focus?.({ preventScroll: true });
   };
-  const onKey = (e) => { if (e.key === "Escape") close(); };
+  const onKey = (e) => {
+    if (e.key === "Escape") return close();
+    if (e.key !== "Tab") return;
+    // Tab stays inside the pop-up instead of wandering into the page behind it
+    const stops = [...back.querySelectorAll("button, a[href], textarea")].filter((el) => !el.disabled);
+    const first = stops[0], last = stops[stops.length - 1], here = document.activeElement;
+    if (e.shiftKey && (here === first || !back.contains(here))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (here === last || !back.contains(here))) { e.preventDefault(); first.focus(); }
+  };
   document.addEventListener("keydown", onKey); window.addEventListener("hashchange", close);
   back.addEventListener("click", async (e) => {
     if (e.target === back || e.target.closest(".ct-x")) return close();
@@ -424,6 +432,7 @@ function openEmail(title, subject) {
 }
 // What they have typed is kept while the page is open, so closing the box by mistake loses nothing
 let feedbackDraft = "";
+window.addEventListener("pbj-signout", () => { feedbackDraft = ""; }); // the next person on this device starts blank
 function openFeedback() {
   // data-copy: tapping the address also copies it, in case no email app opens
   const { back, close } = openHelp("Give feedback", "fb-card", `<p class="em-say">Email us at 💌 <a href="mailto:${MAIL}?subject=PBJ%20feedback" data-copy>${MAIL}</a> or<br>submit your feedback below</p>
