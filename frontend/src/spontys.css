@@ -1844,6 +1844,7 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 /* Privacy screen: back arrow and title, the switch, what each kind of account shows, then who sees the events you went to */
 .pv-top { display: grid; grid-template-columns: 3.7em 1fr 3.7em; align-items: center; margin: 0 0 1.8em; }
 .pv-top h1 { grid-column: 2; text-align: center; margin: 0; }
+@media (max-width: 767px) { .sp .pv-top h1 { font-size: calc(var(--h) * 0.75); } } /* long titles stay in proportion beside the back arrow */
 .pv-top .sp-ico { border-color: transparent; }
 .pv-card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; }
 .pv-say, .pv-went { text-transform: uppercase; }
