@@ -401,12 +401,10 @@ function renderSettings() {
   app.innerHTML = `<div class="sp-bar"><h1 class="cut">Settings</h1></div><div class="sp-list">
     <a class="sp-link" href="#/edit">Edit profile</a>
     <a class="sp-link" href="/dashboard.html">Events dashboard</a>
+    <a class="sp-link" href="#/settings/privacy">Privacy</a>
     <div class="sp-row"><div><small>Birthday</small><input id="sp-bday" class="sp-in" type="date" value="${esc(p.birthday)}" max="${today()}" data-from="1920" aria-label="Birthday" /></div></div>
     <h2 class="sp-group cut">Notifications</h2>
     ${sw("pushes", "Event alerts", "New events near you in Mumbai")}${sw("reminders", "Reminders", "The day before, and the morning of, events you're going to")}${sw("friends", "Friends activity", "When people you follow say they went to something")}
-    <h2 class="sp-group cut">Privacy</h2>
-    ${sw("publicProfile", "Public profile", "Off: others see only your name and photo")}
-    <div class="sp-row"><div><b>Who sees events I went to</b><p class="sp-sub">The Attended tab on your profile. Saved and Going are always only yours.</p></div><select id="sp-att" class="sp-in" aria-label="Who sees events I went to"><option value="public">Anyone</option><option value="followers">People who follow me</option><option value="private">Only me</option></select></div>
     <h2 class="sp-group cut">Help</h2>
     <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=PBJ%20feedback">Send feedback</a>
     <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=Contact%20PBJ">Contact us</a>
@@ -414,15 +412,6 @@ function renderSettings() {
     <button class="sp-link" id="sp-out" type="button">Sign out</button>
     <button class="sp-link danger" id="sp-del" type="button">Delete account</button></div>`;
   enhanceDates(app, enhanceSelects);
-  const att = app.querySelector("#sp-att"); att.value = ["public", "followers", "private"].includes(p.attendedVisibility) ? p.attendedVisibility : "followers"; enhanceSelects(app);
-  let attKept = att.value; // the choice last saved; a choice that fails to save puts the menu back to it
-  att.addEventListener("change", async () => {
-    const want = att.value, undo = () => { if (att.value === want) { att.value = attKept; att.closest(".dd")?._paint?.(); } };
-    if (!write(PROFILE, { ...profile(), attendedVisibility: want })) return undo();
-    const r = await account.saveAttended(want); // only this setting is sent
-    if (r.ok) { attKept = want; toast("Saved"); return; }
-    store(PROFILE, { ...profile(), attendedVisibility: attKept }); undo(); toast("Couldn't save. Try again."); // only the account can keep this one
-  });
   app.querySelector("#sp-bday").addEventListener("change", async (e) => {
     const next = { ...profile(), birthday: e.target.value }; if (!write(PROFILE, next)) return;
     const r = await account.save(next); toast(r.ok ? "Saved" : r.message);
@@ -452,6 +441,49 @@ function renderSettings() {
   });
 }
 
+
+/* ---------- Privacy: its own screen. Each line here must match what the server really hides (people.py, activity.py) ---------- */
+const SEEN_BY = [["public", "Anyone"], ["followers", "People who follow me"], ["private", "Only me"]];
+function renderPrivacy() {
+  document.title = "Privacy — PeanutButterJelly.fun";
+  const saved = profile().attendedVisibility;
+  let kept = SEEN_BY.some(([v]) => v === saved) ? saved : "followers"; // the choice last saved; one that fails to save goes back to it
+  app.innerHTML = `<div class="pv-top"><a class="sp-ico" href="#/settings" aria-label="Back to settings">${svg('<path d="m15 5-7 7 7 7"/>')}</a><h1 class="cut">Privacy</h1></div>
+    <div class="sp-row pv-card"><b>Private account</b><button type="button" class="sp-switch" role="switch" aria-checked="${!prefs().publicProfile}" aria-label="Private account" data-private></button></div>
+    <section class="pv-say"><h2>With a public account</h2><p>Anyone can see your profile: photo, bio, links, followers and who you follow.</p>
+      <h2>With a private account</h2><p>Others see only your name, username and photo. Your current followers stay.</p>
+      <p>Your bio, links, follower lists and the events you went to are hidden.</p></section>
+    <section class="pv-went"><h2 id="pv-went">Events you went to</h2>
+      <div class="pv-card pv-picks" role="radiogroup" aria-labelledby="pv-went">${SEEN_BY.map(([v, label]) => `<label><span>${label}</span><input type="radio" name="pv-seen" value="${v}" ${v === kept ? "checked" : ""} /></label>`).join("")}</div>
+      <p class="pv-note"></p></section>`;
+  const sw = app.querySelector("[data-private]"), radios = [...app.querySelectorAll("[name=pv-seen]")];
+  const paint = () => {
+    const hidden = sw.getAttribute("aria-checked") === "true";
+    radios.forEach((r) => (r.disabled = hidden));
+    app.querySelector(".pv-note").textContent = hidden ? "Your account is private, so only you see these." : "Who sees the Attended tab on your profile. Saved and Going are always only yours.";
+  };
+  paint();
+  sw.addEventListener("click", async () => {
+    const hide = sw.getAttribute("aria-checked") !== "true";
+    if (!write(PREFS, { ...prefs(), publicProfile: !hide })) return;
+    sw.setAttribute("aria-checked", String(hide)); paint();
+    const r = await account.saveNotifyPref("publicProfile", !hide); // kept on the account: the server decides who sees what
+    if (!r.ok) { write(PREFS, { ...prefs(), publicProfile: hide }); sw.setAttribute("aria-checked", String(!hide)); paint(); toast(r.message); }
+  });
+  radios.forEach((radio) => radio.addEventListener("change", async () => {
+    const want = radio.value, undo = () => { if (radio.checked) radios.find((x) => x.value === kept).checked = true; };
+    if (!write(PROFILE, { ...profile(), attendedVisibility: want })) return undo();
+    const r = await account.saveAttended(want); // only this setting is sent
+    if (r.ok) { kept = want; toast("Saved"); return; }
+    store(PROFILE, { ...profile(), attendedVisibility: kept }); undo(); toast("Couldn't save. Try again."); // only the account can keep this one
+  }));
+  // what the account says wins over this device's copy
+  account.notifyPrefs().then((got) => {
+    if (!got || !sw.isConnected) return;
+    write(PREFS, { ...prefs(), ...got });
+    sw.setAttribute("aria-checked", String(!got.publicProfile)); paint();
+  });
+}
 
 /* ---------- Paper-cut headings: the same hand-cut wobbling lettering as the website's headlines (see cutword.js) ---------- */
 let cutLetters = [];
@@ -517,6 +549,7 @@ function route() {
   app.classList.toggle("msgwide", h.startsWith("#/messages")); app.classList.toggle("chwide", h.startsWith("#/chat/"));
   app.classList.toggle("feedwide", !/^#\/(profile|edit|settings|messages|notifications|chat\/|search|u\/|e\/|recap|list\/)/.test(h));
   if (h.startsWith("#/edit")) renderEdit();
+  else if (h.startsWith("#/settings/privacy")) renderPrivacy();
   else if (h.startsWith("#/settings")) renderSettings();
   else if (h.startsWith("#/profile")) {
     // #/profile/attended (and the other tabs) opens that tab, then the address goes back to #/profile so later visits start as usual

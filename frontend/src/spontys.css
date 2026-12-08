@@ -1840,3 +1840,20 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .fd-ev:has(.ev-go):hover { border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .fd-ev:has(.ev-go) .fd-rx, .fs-ev .fd-rx { position: relative; z-index: 1; }
 .th-post { cursor: pointer; }
+
+/* Privacy screen: back arrow and title, the switch, what each kind of account shows, then who sees the events you went to */
+.pv-top { display: grid; grid-template-columns: 3.7em 1fr 3.7em; align-items: center; margin: 0 0 1.8em; }
+.pv-top h1 { grid-column: 2; text-align: center; margin: 0; }
+.pv-top .sp-ico { border-color: transparent; }
+.pv-card { background: var(--card); border: 1px solid var(--line); border-radius: 22px; }
+.pv-say, .pv-went { text-transform: uppercase; }
+.pv-say h2, .pv-went h2 { margin: 1.8em 0 0.8em; font-family: var(--display); font-weight: 700; font-size: 1.6em; letter-spacing: -0.5px; line-height: 1.1; }
+.pv-say p, .pv-note { margin: 0 0 1.2em; line-height: 1.5; opacity: 0.75; }
+.pv-went { margin-top: 1.4em; border-top: 1px solid var(--line); }
+.pv-picks { padding: 0.5em 1.6em; }
+.pv-picks label { display: flex; justify-content: space-between; align-items: center; gap: 1em; min-height: 52px; cursor: pointer; }
+.pv-picks input { appearance: none; -webkit-appearance: none; flex: none; width: 22px; height: 22px; margin: 0; border: 1.5px solid var(--ink); border-radius: 50%; background: var(--card); cursor: pointer; }
+.pv-picks input:checked { background: radial-gradient(circle, var(--ink) 0 5px, var(--card) 6px); }
+.pv-picks input:focus-visible { outline: 3px solid var(--bread); outline-offset: 2px; }
+.pv-picks label:has(input:disabled), .pv-picks input:disabled { opacity: 0.45; cursor: default; }
+.pv-note { margin: 1em 0 8em; } /* room to scroll clear of the floating bottom bar */
