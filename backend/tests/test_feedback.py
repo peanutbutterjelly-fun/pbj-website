@@ -5,6 +5,7 @@ import pytest
 pytest.importorskip("psycopg")
 import psycopg  # noqa: E402
 
+from tests.test_admin import admin, login  # noqa: E402,F401  (admin is a fixture)
 from tests.test_events_chats import api, person, token  # noqa: E402,F401  (api is a fixture)
 
 
@@ -31,3 +32,11 @@ def test_not_too_many_an_hour(api):
         assert c.post("/api/feedback", json={"body": f"note {i}"}, headers=token(ravi)).status_code == 201
     assert c.post("/api/feedback", json={"body": "one more"}, headers=token(ravi)).status_code == 429
     assert len(saved(pg, ravi)) == 5
+
+
+def test_staff_read_it(admin):
+    c, pg = admin
+    meera = person(pg, "meera_f3")
+    c.post("/api/feedback", json={"body": "Loved the pottery night"}, headers=token(meera))
+    newest = c.get("/api/admin/feedback", headers=login()).json()[0]
+    assert newest["body"] == "Loved the pottery night" and newest["handle"] == "meera_f3"
