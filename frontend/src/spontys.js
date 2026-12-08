@@ -495,11 +495,11 @@ function renderSettings() {
     write(PREFS, { ...prefs(), ...saved });
     for (const [k, v] of Object.entries(saved)) app.querySelector(`[data-pref="${k}"]`)?.setAttribute("aria-checked", String(v));
   });
-  app.querySelectorAll("[data-mail]").forEach((b) => b.addEventListener("click", () => openEmail(b.textContent, b.dataset.mail)));
-  app.querySelector("#sp-feedback").addEventListener("click", openFeedback);
   app.querySelector("#sp-legal").addEventListener("click", () => toast("Legal pages are coming soon"));
   app.querySelector("#sp-out").addEventListener("click", () => account.openSheet());
   app.querySelector("#sp-out").textContent = account.isSignedIn() ? "Account and sign out" : account.configured() ? "Sign in" : "Sign in (not connected yet)";
+  app.querySelectorAll("[data-mail]").forEach((b) => b.addEventListener("click", () => openEmail(b.textContent, b.dataset.mail)));
+  app.querySelector("#sp-feedback").addEventListener("click", openFeedback);
   const del = app.querySelector("#sp-del");
   del.addEventListener("click", () => {
     // Signed in: the account lives on our server; deleting it there needs typing DELETE first
