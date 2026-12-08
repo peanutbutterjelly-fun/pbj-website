@@ -114,7 +114,7 @@ def send_saved_news(db: Connection) -> int:
                    (select count(*) from public.tickets t where t.event_id = e.id and t.status = 'going') as going
             from public.events e
             where e.status in ('published', 'coming', 'soldout', 'cancelled') and e.hidden_at is null
-              and coalesce(e.data->>'title', '') <> ''
+              and btrim(coalesce(e.data->>'title', '')) <> ''
               and coalesce(e.ends_on, e.starts_on) >= {TODAY} - 2  -- long-finished events say nothing
               and (exists (select 1 from public.reactions r where r.event_id = e.id)
                    or exists (select 1 from public.saved_items i where i.event_id = e.id))"""
@@ -129,7 +129,7 @@ def send_saved_news(db: Connection) -> int:
             kind, body = "cancelled", f"An event you saved was cancelled: {title}"
         elif not ev["upcoming"]:
             kind, body = "saved_ended", f"An event you saved has ended: {title}"
-        elif ev["status"] == "soldout" or (left is not None and cap > 0 and left <= 0):
+        elif ev["status"] == "soldout" or (left is not None and left <= 0):
             kind, body = "saved_soldout", f"Sold out: {title}"
         elif ev["status"] == "published" and left is not None and left < cap and left <= min(FEW_SPOTS, -(-cap // 5)):
             kind, body = "saved_low", f"Only {left} {'spot' if left == 1 else 'spots'} left: {title}"
