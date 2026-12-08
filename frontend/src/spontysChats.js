@@ -71,7 +71,7 @@ export function initChats(k) {
       <div class="mg-main nt-page">
       ${groups.length > 1 ? `<div class="fd-chips nt-chips" role="tablist">${groups.map(([id, label]) => `<button type="button" class="fd-chip ${id === noteFilter ? "on" : ""}" data-nf="${id}" aria-pressed="${id === noteFilter}">${label}</button>`).join("")}</div>` : ""}
       ${rows ? `<div class="ch-list ch-notes nt-list">${rows}</div>${older > 0 || (notifications().more && noteFilter === "all") ? `<button type="button" class="btn small ghost" data-older>${older > 0 ? `Show ${older} older` : "Load older"}</button>` : ""}`
-        : `<section class="sp-card msg-empty">${ic("bell", "3.4em")}<h2>Nothing yet</h2><p class="sp-sub">New events in Mumbai, reminders for events you're going to, what friends are up to, your requests and updates from hosts all land here.</p></section>`}
+        : `<section class="sp-card msg-empty">${ic("bell", "3.4em")}<h2>Nothing yet</h2><p class="sp-sub">New events in Mumbai, reminders for events you're going to, friends going to the same events, your requests and updates from hosts all land here.</p></section>`}
       </div>`;
     if (fresh.length) markNotificationsRead(fresh);
     if (freshUpdates.length) { markUpdatesSeen(freshUpdates); paintBell(); }

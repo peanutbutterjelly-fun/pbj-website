@@ -440,9 +440,11 @@ export function initScreens(k) {
   const KIND = { music: "🎷", workshop: "🏺", comedy: "🎤", vinyl: "💿", film: "🎬", food: "🍜", art: "🎨", games: "🎲" };
   const LISTNAME = { want: "Want to go", going: "Going", fav: "Favorite", rec: "Recommended", okay: "Okay" };
   const sleep = (ms) => new Promise((r) => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms));
-  // India, drawn by hand (longitude, latitude), with Mumbai drawn in more detail for when the map zooms in
-  const AREAS = { "Bandra West": [19.06, 72.83], "Kala Ghoda": [18.928, 72.832], "Andheri West": [19.136, 72.828], "Lower Parel": [19.0, 72.83], Versova: [19.131, 72.811], Fort: [18.934, 72.838], Colaba: [18.915, 72.825], Powai: [19.118, 72.905] };
-  const COAST = [[19.7, 72.7], [19.3, 72.78], [19.17, 72.8], [19.13, 72.803], [19.09, 72.812], [19.04, 72.815], [19.0, 72.81], [18.96, 72.805], [18.925, 72.805], [18.903, 72.815], [18.92, 72.842], [18.96, 72.852], [19.01, 72.868], [19.05, 72.9], [19.1, 72.935], [19.16, 72.96], [19.3, 73.0], [19.7, 73.4]];
+  // India, drawn by hand (longitude, latitude). Mumbai up close is the real shape, in mumbaiMap.js
+  const AREAS = { "Bandra West": [19.058, 72.83], "Kala Ghoda": [18.928, 72.833], "Andheri West": [19.117, 72.834], "Lower Parel": [19.003, 72.83], Versova: [19.131, 72.819], Fort: [18.933, 72.835], Colaba: [18.915, 72.826], Powai: [19.119, 72.907] };
+  const SPOTS = { ...AREAS, "Marine Drive": [18.943, 72.823], "Mohammed Ali Road": [18.957, 72.833], "Minara Masjid": [18.956, 72.832], "Horniman Circle": [18.932, 72.836], Churchgate: [18.932, 72.827], "Nariman Point": [18.927, 72.824], "Cuffe Parade": [18.916, 72.819], Byculla: [18.975, 72.833], Parel: [19.008, 72.843], Worli: [19.012, 72.818], Prabhadevi: [19.015, 72.828], Dadar: [19.022, 72.841], Matunga: [19.029, 72.848], Mahim: [19.042, 72.84], Sion: [19.043, 72.865], Bandra: [19.058, 72.83], "Bandra East": [19.062, 72.85], "Bandra Kurla Complex": [19.067, 72.866], BKC: [19.067, 72.866], "Pali Hill": [19.065, 72.827], "Pali Village": [19.064, 72.83], Khar: [19.072, 72.834], Santacruz: [19.084, 72.84], "Vile Parle": [19.104, 72.842], Juhu: [19.107, 72.828], Andheri: [19.117, 72.845], Lokhandwala: [19.143, 72.825], Goregaon: [19.165, 72.848], Malad: [19.185, 72.848], Kandivali: [19.205, 72.852], Borivali: [19.227, 72.857], Kurla: [19.069, 72.879], Chembur: [19.055, 72.898], Ghatkopar: [19.086, 72.91], Vikhroli: [19.115, 72.93], Mulund: [19.172, 72.953] };
+  // where a place is: the longest neighbourhood name written in it as a whole word ("Fusion" is not Sion) ("Pali Village Cafe, Bandra West" is Pali Village), else mid-Mumbai
+  const spotOf = (area) => { const t = String(area || "").toLowerCase(), k = Object.keys(SPOTS).filter((n) => new RegExp(`(^|[^a-z])${n.toLowerCase()}([^a-z]|$)`).test(t)).sort((a, b) => b.length - a.length)[0]; return SPOTS[k] || [19.07, 72.84]; };
   const INDIA = [[74.3, 37], [76.8, 35.9], [78.9, 35.5], [80.2, 35.3], [79.2, 33], [78.8, 31.2], [80, 30.2], [81, 30.1], [80.1, 28.8], [81.8, 27.9], [84, 27.3], [86, 26.6], [88.1, 26.4], [88, 27.9], [88.8, 27.3], [89.8, 26.7], [92, 26.9], [92.1, 27.8], [94, 27], [95.5, 28.2], [97.3, 28.2], [96, 27.3], [95.2, 26], [94.5, 24], [93.4, 22.8], [92.6, 21.9], [92.3, 24.3], [91.5, 24.1], [91.2, 25.2], [90, 25.2], [89.8, 26], [89, 26.3], [88.4, 25.9], [88.3, 25], [88.9, 24.2], [88.7, 23], [89, 21.7], [87, 21.4], [86.5, 20.3], [85, 19.3], [84, 18.3], [82.3, 16.7], [80.3, 15.5], [80.2, 13.4], [79.8, 11.5], [79.9, 10.3], [78.9, 9.2], [77.5, 8.1], [76.5, 8.9], [75.8, 11], [74.8, 12.9], [74, 15], [73.4, 16.5], [72.9, 18.9], [72.8, 19.1], [72.7, 20.5], [72.9, 21.2], [72.5, 22.3], [72, 21], [70.5, 20.8], [69, 22.3], [68.2, 23.5], [68.8, 23.9], [70, 24.1], [70.5, 25.5], [70.2, 26.2], [70.1, 27.6], [71.6, 28], [72.9, 29], [74.4, 30.1], [74.6, 31.1], [74.5, 32], [75, 32.8]];
   const MAP_CITIES = [["Delhi", 77.2, 28.6], ["Mumbai", 72.88, 19.07], ["Kolkata", 88.36, 22.57], ["Chennai", 80.27, 13.08], ["Bengaluru", 77.59, 12.97], ["Hyderabad", 78.48, 17.39], ["Ahmedabad", 72.57, 23.03], ["Pune", 73.86, 18.52], ["Jaipur", 75.79, 26.91], ["Lucknow", 80.95, 26.85], ["Goa", 73.83, 15.5], ["Kochi", 76.27, 9.93]];
   const MX = (lon) => (lon - 67) * 10, MY = (lat) => (38 - lat) * 10;
@@ -461,7 +463,7 @@ export function initScreens(k) {
     app.innerHTML = `<div class="fs" id="fs">
       <section class="fs-hero"><h1 class="cut">Ask FUN</h1><p class="sp-sub">the more you save, the more personal it gets</p>
         <div class="fs-rows">${ROWS.map((r) => `<div class="fs-row">${r.map((n) => `<button type="button" class="fd-idea" data-idea="${esc(IDEAS[n][1])}"><span class="e">${IDEAS[n][0]}</span>${esc(IDEAS[n][1])}</button>`).join("")}</div>`).join("")}</div></section>
-      <div class="fs-map" id="fs-map"><svg id="fs-svg" role="img" aria-label="Map of Mumbai with your results pinned"></svg><button type="button" class="fs-x" id="fs-x" aria-label="New search">${ic("close", "1.2em")}</button></div>
+      <div class="fs-map" id="fs-map"><svg id="fs-svg" role="img" aria-label="Map of Mumbai with your results pinned"></svg><button type="button" class="fs-x" id="fs-x" aria-label="New search">${ic("close", "1.2em")}</button><a class="fs-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a></div>
       <section class="fs-sheet" id="fs-sheet"><i class="fs-grab"></i><div id="fd-res" class="as-thread" aria-live="polite"></div></section>
       <div class="fs-dock"><div class="fs-chips" id="fs-chips"></div>
         <form class="fd-ask" id="fd-ask"><input name="q" placeholder="Ask FUN anything" aria-label="Ask FUN anything" autocomplete="off" /><button type="submit" class="fd-go" aria-label="Ask FUN">${ic("arrow", "1.3em")}</button></form></div></div>`;
@@ -482,10 +484,15 @@ export function initScreens(k) {
       wide.insertBefore(g, outline); outline.remove();
     }).catch(() => {});
     MAP_CITIES.forEach(([n, lo, la]) => { sv("circle", { cx: MX(lo), cy: MY(la), r: 0.9, fill: "var(--ink)", opacity: 0.55 }, wide); const left = ["Mumbai", "Goa", "Kochi", "Bengaluru", "Ahmedabad"].includes(n), t = sv("text", { x: MX(lo) + (left ? -2 : 2), y: MY(la) + 1, class: "fs-lbl", "text-anchor": left ? "end" : "start" }, wide); t.textContent = n; });
-    sv("path", { class: "land", d: `M${pts(COAST.map(([la, lo]) => [lo, la])).join("L")}Z` }, near);
-    [[72.91, 19.2, 0.28, 0.14], [72.9, 19.07, 0.14, 0.08]].forEach(([lo, la, rx, ry]) => sv("ellipse", { cx: MX(lo), cy: MY(la), rx, ry, fill: "var(--bread)", opacity: 0.9 }, near));
+    // Mumbai up close, drawn in the full map's own style (soft thin edge); loaded in the background like the state map
+    const city = sv("g", {}, near);
+    import("./mumbaiMap.js").then(({ LAND, WATER, RIVER }) => {
+      LAND.forEach((d) => sv("path", { class: "land state", d }, city));
+      WATER.forEach((d) => sv("path", { class: "water", d }, city));
+      RIVER.forEach((d) => sv("path", { class: "river", d }, city));
+    }).catch(() => {});
     // each area name sits on its own side of its spot so neighbours (Fort / Kala Ghoda / Colaba, Versova / Andheri) never pile up
-    const SIDE = { Versova: [-1, 0.03], "Andheri West": [1, 0.03], "Bandra West": [1, 0.03], "Lower Parel": [1, 0.03], Fort: [1, -0.02], "Kala Ghoda": [-1, 0.04], Colaba: [1, 0.07], Powai: [1, 0.03] };
+    const SIDE = { Versova: [-1, 0.03], "Andheri West": [1, 0.03], "Bandra West": [1, 0.03], "Lower Parel": [1, 0.03], Fort: [1, -0.02], "Kala Ghoda": [-1, 0.04], Colaba: [1, 0.07], Powai: [1, -0.09] };
     const areaLbl = {};
     Object.entries(AREAS).forEach(([n, [la, lo]]) => { const [d, dy] = SIDE[n] || [1, 0.03], t = sv("text", { x: MX(lo) + d * 0.09, y: MY(la) + dy, class: "fs-lbl", "text-anchor": d < 0 ? "end" : "start" }, near); t.textContent = n; areaLbl[n] = t; });
     const pinLayer = sv("g", {}, svg);
@@ -519,7 +526,7 @@ export function initScreens(k) {
     };
     const clearPins = () => { pins = []; layer?.clear(); Object.values(areaLbl).forEach((t) => t.removeAttribute("visibility")); };
     const addPins = (list, from = 1) => { list.forEach((e, i) => {
-      const [la, lo] = AREAS[e.area] || [19.07, 72.84], dup = pins.filter((p) => p.e.area === e.area).length;
+      const at = (x) => x.geo || spotOf(x.area), [la, lo] = at(e), dup = pins.filter((p) => String(at(p.e)) === String([la, lo])).length; // a host's exact venue point wins over the name
       const x = MX(lo) + dup * 0.17 - 0.08, y = MY(la) + dup * 0.12, n = from + i;
       pins.push({ e, x, y, n }); Object.entries(AREAS).forEach(([an, [ala, alo]]) => { if (Math.hypot(MX(alo) - x, MY(ala) - y) < 0.45) areaLbl[an]?.setAttribute("visibility", "hidden"); }); // names under or right beside a pin would pile up
     }); showPins(); };
@@ -584,7 +591,14 @@ export function initScreens(k) {
           <div class="fs-help"><span>Was this helpful?</span><button type="button" class="fs-th" data-th="up" aria-label="Yes">${ic("thumb", "1.4em")}</button><button type="button" class="fs-th dn" data-th="down" aria-label="No">${ic("thumb", "1.4em")}</button></div>
           ${rest.length ? `<details class="fs-more"><summary>${plural(rest.length, "more event")} we considered</summary><div class="fd-results">${rest.map((e, i) => evBig(e, main.length + i + 1)).join("")}</div></details>` : ""}
           <button type="button" class="btn fs-find" data-find>find more</button>`;
-        addPins(events); flyTo(fitView(pins.map((p) => [p.x, p.y]))); setChips(events, q);
+        addPins(main); flyTo(fitView(pins.map((p) => [p.x, p.y]))); setChips(events, q);
+        // the map only pins the events listed: opening "more events we considered" adds theirs, closing it takes them away
+        ans.querySelector(".fs-more")?.addEventListener("toggle", () => {
+          if (ans !== [...res.querySelectorAll(".as-answer.fs-card")].at(-1)) return; // an older answer: the map has moved on
+          clearPins();
+          ans.querySelectorAll(".fs-ev[data-n]").forEach((c) => { if (!c.closest("details:not([open])")) addPins([shown[c.dataset.n - 1]], +c.dataset.n); });
+          flyTo(fitView(pins.map((p) => [p.x, p.y])));
+        });
         ans.querySelectorAll("[data-th]").forEach((b) => b.addEventListener("click", () => { ans.querySelectorAll("[data-th]").forEach((x) => x.classList.toggle("on", x === b)); toast(b.dataset.th === "up" ? "Thanks!" : "Noted"); }));
         const find = ans.querySelector("[data-find]");
         if (!upcoming().some((x) => !shown.includes(x))) find.textContent = "look beyond PBJ"; // nothing left here, so the button goes further out

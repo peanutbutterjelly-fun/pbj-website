@@ -4,7 +4,7 @@
 // to that list. Every screen then shows them without knowing where they came from.
 // They carry `real: true` and a `link` to their own public page (/e/<name>-<id>), where tickets are bought.
 import { EVENTS } from "./eventsData.js";
-import { fetchListedEvents, safeImg, eventPath, eventsOnline } from "./eventsStore.js";
+import { fetchListedEvents, safeImg, eventPath, eventsOnline, locationHidden } from "./eventsStore.js";
 import { guestPays, rupees } from "./gst.js";
 
 // The lineup's little picture (and its colour) from the dashboard's category, by keyword
@@ -20,11 +20,24 @@ const clock = (t) => { const h = Number(t?.h), m = String(t?.m ?? "00").padStart
 const plain = (html) => (new DOMParser().parseFromString(String(html || ""), "text/html").body.textContent || "").replace(/\s+/g, " ").trim();
 const short = (s, n = 160) => (s.length > n ? s.slice(0, n - 1).replace(/\s+\S*$/, "") + "…" : s);
 
+// The whole description for the event screen: plain text too, but each paragraph and list point keeps its own line
+const paragraphs = (html) => {
+  const doc = new DOMParser().parseFromString(String(html || ""), "text/html");
+  doc.querySelectorAll("script, style").forEach((n) => n.remove());
+  doc.querySelectorAll("li").forEach((n) => n.prepend("• "));
+  doc.querySelectorAll("p, div, li, h1, h2, h3, h4, blockquote, br").forEach((n) => n.after("\n"));
+  return (doc.body.textContent || "").split("\n").map((l) => l.replace(/\s+/g, " ").trim()).filter(Boolean).join("\n");
+};
+
 /** One dashboard event in the shape of a lineup event. */
 export function asLineupEvent(e) {
   const prices = (e.tickets || []).filter((t) => t.enabled !== false && t.status !== "Sold Out").map((t) => (t.paid ? guestPays(t) : 0));
   const low = prices.length ? Math.min(...prices) : 0;
-  const hidePlace = e.womenOnly || e.hideLocation; // the host chose to share the exact place only with guests
+  const hidePlace = locationHidden(e); // the host chose to share the exact place only with guests
+  // the exact place, only once the venue is decided and public: the same rule as the full event page
+  const open = e.venueStatus === "Decided" && !!e.venue && !hidePlace, lat = Number(e.venueLat), lon = Number(e.venueLon);
+  const geo = open && e.venueLat != null && e.venueLon != null && Number.isFinite(lat) && Number.isFinite(lon) ? [lat, lon] : null;
+  const dest = geo ? geo.join(",") : [e.venue, e.venueAddress].filter(Boolean).join(", ");
   const photo = safeImg((e.images || []).filter(Boolean)[0]);
   let h = 0; for (const c of String(e.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return {
@@ -36,6 +49,10 @@ export function asLineupEvent(e) {
     venue: hidePlace ? "" : e.venue || "",
     price: low ? rupees(Math.round(low)) : "Free",
     blurb: short(plain(e.description)),
+    details: paragraphs(e.description),
+    endTime: e.showEnd ? clock(e.end) : "",
+    place: open ? { name: e.venue, address: e.venueAddress || "", directions: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}` } : null,
+    geo, // where the map pins it
     link: eventPath(e),
     paper: PAPERS[h % PAPERS.length],
     photos: photo ? [photo] : [],

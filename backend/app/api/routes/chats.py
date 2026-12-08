@@ -10,6 +10,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.auth import CurrentUser, LoggedIn
 from app.db import get_db
+from app.notifier import friend_planning
 
 router = APIRouter(prefix="/chats", tags=["chats"])
 Db = Annotated[Connection, Depends(get_db)]
@@ -84,6 +85,9 @@ def hide_my_name(chat_id: UUID, body: HiddenIn, user: LoggedIn, db: Db) -> dict:
     ).fetchone()
     if done is None:
         raise HTTPException(404, "You don't have a ticket for this one")
+    if not body.hidden:
+        event_id = db.execute("select event_id from public.chats where id = %s", (chat_id,)).fetchone()["event_id"]
+        friend_planning(db, user.id, event_id)  # friends going too hear it now (once)
     return {"hidden": body.hidden}
 
 

@@ -2854,3 +2854,16 @@ label .info-btn, .section-sub .info-btn { vertical-align: -0.2em; margin-left: 0
 
 /* No movement on hover for the event-type boxes (colour only) */
 .kind:hover span { transform: none; }
+
+/* Ticket code box: the same yellow focus as the other fields, not the browser's blue */
+.ci-code:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 4px rgba(255, 227, 134, 0.35); }
+
+/* Phones: Back sits above the title, no tall blank under empty coupons, easy taps */
+@media (max-width: 767px) {
+  .sub-head { gap: 0.9em; }
+  .sub-head .sh-t { flex: 1 1 100%; min-width: 0; }
+  .sub-head .back-pill { min-height: 44px; }
+  .cp-list:has(> .empty) { min-height: 0; margin-top: 1.5em; }
+  .dash-logo, .ev-link button, .hc-asmember { position: relative; }
+  .dash-logo::after, .ev-link button::after, .hc-asmember::after { content: ""; position: absolute; inset: -12px -6px; }
+}

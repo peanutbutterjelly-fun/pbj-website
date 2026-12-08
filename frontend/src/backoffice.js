@@ -296,6 +296,16 @@ const screens = {
     view.querySelectorAll("[data-save-note]").forEach((b) => b.addEventListener("click", () => change(b.dataset.saveNote, { note: view.querySelector(`[data-call-note="${CSS.escape(b.dataset.saveNote)}"]`).value }, "Note saved")));
   },
 
+  async feedback() {
+    const rows = await api("/admin/feedback");
+    view.innerHTML = head("Feedback", "What members wrote from Settings, newest first.") +
+      (rows.length ? table(["Message", "From", "Sent"], rows.map((r) => `<tr>
+        ${td("Message", `<span class="bo-note">${esc(r.body)}</span>`)}
+        ${td("From", `${esc(r.full_name || "No name")}${r.handle ? `<span class="bo-sub">@${esc(r.handle)}</span>` : ""}${r.email ? `<a class="bo-sub" href="mailto:${esc(r.email)}">${esc(r.email)}</a>` : ""}`)}
+        ${td("Sent", esc(when(r.created_at)))}
+      </tr>`)) : empty("No feedback yet."));
+  },
+
   async reports() {
     const show = params().get("show") || "open";
     const rows = await api(`/admin/reports?${query()}`);

@@ -26,6 +26,7 @@ from pydantic import BaseModel, Field
 
 from app.auth import CurrentUser, LoggedIn, OptionalUser
 from app.db import get_db
+from app.notifier import friend_planning
 
 router = APIRouter(prefix="/events", tags=["events"])
 Db = Annotated[Connection, Depends(get_db)]
@@ -110,6 +111,9 @@ def leave_chat(db: Connection, event_id: str, user_id: UUID) -> None:
 
 
 def notify(db: Connection, user_id: UUID, kind: str, event_id: str, body: str) -> None:
+    if kind in ("requested", "joined") and not db.execute("select notify_requests from public.profiles where id = %s",
+                                                          (user_id,)).fetchone()["notify_requests"]:
+        return  # the planner switched "Join requests" off in Settings
     db.execute("insert into public.notifications (user_id, event_id, kind, body) values (%s, %s, %s, %s)",
                (user_id, event_id, kind, body[:300]))
 
@@ -257,6 +261,8 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
              checked_in_at = null, created_at = now()""",
         (event_id, user.id, status, note),
     )
+    if status == "going":
+        friend_planning(db, user.id, event_id)  # only if they already chose to show their name (kept from an earlier ticket)
     if ev["type"] == "guestlist" and status in ("requested", "going"):
         who = name_of(db, user.id)
         if status == "requested":

@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter
 
-from app.api.routes import activity, admin, chats, comments, community, events, health, me, mine, people
+from app.api.routes import activity, admin, chats, comments, community, events, feedback, health, me, mine, people
 
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
@@ -15,3 +15,4 @@ api_router.include_router(community.router)
 api_router.include_router(admin.router)
 api_router.include_router(activity.router)
 api_router.include_router(comments.router)
+api_router.include_router(feedback.router)

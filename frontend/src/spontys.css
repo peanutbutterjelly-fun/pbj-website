@@ -484,9 +484,11 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ct-card h2 { grid-column: 2; text-align: center; font-size: calc(var(--h) * 0.5); text-transform: uppercase; }
 .ct-x { grid-column: 3; justify-self: end; width: 2.6em; height: 2.6em; border: 0; border-radius: 50%; background: none; cursor: pointer; color: var(--ink); display: grid; place-items: center; }
 .ct-x:hover { background: var(--bread); }
-.ct-search { display: flex; align-items: center; gap: 0.9em; background: var(--ink); color: var(--cream); border-radius: 999px; padding: 0 1.4em; }
-.ct-search input { flex: 1; min-width: 0; height: 3.6em; border: 0; background: none; color: var(--cream); outline: none; text-transform: uppercase; }
-.ct-search input::placeholder { color: rgba(248, 248, 240, 0.55); }
+/* white, like the other search bars on For you */
+.ct-search { display: flex; align-items: center; gap: 0.9em; background: var(--card); color: var(--ink); border: 1.5px solid var(--line); border-radius: 999px; padding: 0 1.4em; }
+.ct-search:focus-within { border-color: var(--bread); }
+.ct-search input { flex: 1; min-width: 0; height: 3.6em; border: 0; background: none; color: var(--ink); outline: none; text-transform: uppercase; }
+.ct-search input::placeholder { color: var(--ink); opacity: 0.7; }
 .ct-scroll { overflow-y: auto; padding-bottom: 1em; margin: 0 -0.6em; padding-inline: 0.6em; }
 .ct-scroll h3 { font-family: var(--mono); font-weight: 400; opacity: 0.65; margin: 0.4em 0 0.8em; font-size: 1em; letter-spacing: 0; text-transform: uppercase; }
 .ct-all { margin-top: 1.8em !important; }
@@ -502,6 +504,32 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ct-list button.live { border-color: var(--ink); background: color-mix(in srgb, var(--bread) 55%, var(--card)); }
 .ct-none { text-align: center; opacity: 0.6; padding: 2em 0; }
 @media (prefers-reduced-motion: reduce) { .ct-card { animation: none; } .ct-back { transition: none; } .ct-list button { transition: none; } }
+/* Send feedback / Contact us: the address, a copy button and an email app button */
+.em-card { grid-template-rows: auto auto auto; padding-bottom: 1.6em; }
+.em-card .ct-x { position: relative; } /* keeps the bigger phone tap area on the button itself */
+.em-card .ct-x svg { width: 1.4em; height: 1.4em; }
+.em-say { margin: 0; text-align: center; text-transform: uppercase; }
+.em-say b { display: block; margin-top: 0.6em; font-size: 1.25em; text-transform: none; user-select: all; overflow-wrap: anywhere; }
+.em-btns { display: grid; gap: 0.9em; }
+.em-btns .btn { justify-content: center; text-align: center; text-decoration: none; min-height: 48px; }
+.em-btns .btn.ghost { background: var(--card); border: 1px solid var(--ink); box-shadow: none; color: var(--ink); }
+/* Give feedback: two centred lines, a tall writing box (about one and a half times as long as it is wide), then the button.
+   The same shape on computers and phones; shorter screens get a shorter box so the button stays in view. */
+.fb-card { width: min(clamp(380px, 60dvh, 420px), 100%); max-height: 96dvh; grid-template-rows: none; grid-auto-rows: max-content; gap: 0; padding: 20px 20px 24px; overflow-y: auto; }
+.fb-card .em-say { margin: 20px 0 24px; line-height: 1.5; }
+.fb-card .em-say a { color: inherit; text-transform: none; }
+.fb-form { display: grid; gap: 31px; }
+.fb-form textarea { width: 100%; height: min(576px, calc(96dvh - 250px)); min-height: 160px; resize: none; padding: 1.2em 1.3em; border: 1.5px solid var(--line); border-radius: 22px; background: var(--card); color: var(--ink); font: inherit; line-height: 1.5; outline: none; box-shadow: 0 6px 18px rgba(70, 55, 33, 0.08); }
+.fb-form textarea:focus { border-color: var(--bread); }
+.fb-form textarea::placeholder { color: var(--ink); opacity: 0.45; text-transform: uppercase; }
+.fb-form .btn { justify-self: center; width: 85%; justify-content: center; min-height: 54px; border-radius: 999px; }
+.fb-form .btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+@media (max-width: 767px) {
+  .ct-back:has(.fb-card) { padding: 0; }
+  .fb-card { width: 100%; height: 100dvh; max-height: none; align-content: start; border: 0; border-radius: 0; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); }
+  .fb-form textarea { height: min(calc((100vw - 40px) * 1.52), calc(100dvh - 260px)); font-size: max(16px, 1em); } /* smaller text makes iPhones zoom in */
+  .fb-form textarea::placeholder { font-size: 0.8em; } /* the hint matches the line above; typing stays big enough not to zoom */
+}
 
 /* Labels use the site's text style: Chivo Mono, regular weight, all caps, no letter-spacing */
 .fd-tabs button, .fd-city { font-family: var(--mono); font-weight: 400; letter-spacing: 0; text-transform: uppercase; font-size: 1.15em; line-height: 1.2; }
@@ -519,6 +547,11 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .cut { line-height: 1.15; }
 .cut .w { white-space: nowrap; }
 .cut svg { margin-right: 0.02em; }
+.ep-h.cut { color: var(--pop); } /* event page sections, lettered like the title */
+.ep-text, .ep-place b { color: color-mix(in srgb, var(--ink) 85%, var(--page)); }
+.ep-place b { font-weight: 400; } /* the place reads like the rest of the text */
+@media (max-width: 767px) { .ep-h.cut { font-size: calc(var(--h) * 0.65); } } /* phones: a size up, so they read as headings */
+#ep-turnout, #cm-slot .sp-sub { opacity: 1; color: color-mix(in srgb, var(--ink) 76%, var(--page)); }
 .fd-hrow { display: flex; align-items: center; gap: 0.8em; margin: 2.8em 0 1.1em; }
 .fd-hrow .fd-h { margin: 0; }
 .fd-count { font-size: 0.85em; margin: 0; }
@@ -548,7 +581,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
   .ct-list button { min-height: 3.7em; }
 
   /* small round buttons keep their look but get a bigger invisible tap area */
-  .fd-acts button, .fd-macts > button, .fd-pill button, .sp-post .x { position: relative; }
+  .fd-acts button, .fd-macts > button, .fd-pill button, .sp-post .x, .ct-x { position: relative; }
   .fd-acts button::after, .fd-macts > button::after, .fd-pill button::after, .sp-post .x::after, .fd-x::after, .fd-follow::after, .ct-x::after, .sp-switch::before { content: ""; position: absolute; inset: -0.7em; }
   .sp-post .x { width: 3.2em; height: 3.2em; }
   .fd-x { width: 2.4em; height: 2.4em; }
@@ -910,6 +943,10 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ep-mine p { grid-column: 1 / -1; margin: 0 0 0.6em; text-transform: uppercase; opacity: 0.65; }
 .ep-h { font-size: calc(var(--h) * 0.4); margin: 1.6em 0 0.6em; text-align: left; }
 .ep-text { margin: 0; line-height: 1.5; text-transform: uppercase; }
+.ep-full { white-space: pre-line; overflow-wrap: anywhere; }
+.ep-place { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1em; text-transform: uppercase; }
+.ep-place span { display: grid; gap: 0.4em; min-width: 0; overflow-wrap: anywhere; }
+.ep-place small { opacity: 0.6; line-height: 1.4; }
 .ep-best { margin: 0.8em 0 0; opacity: 0.8; text-transform: uppercase; }
 .ep-gal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; margin-top: 1em; }
 .ep-gal button { border: 0; padding: 0; border-radius: 16px; overflow: hidden; aspect-ratio: 1; cursor: pointer; background: var(--card); }
@@ -1316,6 +1353,12 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 
 
 .fs-map .land.state { stroke-opacity: 0.25; stroke-width: 0.5px; }
+.fs-map .river { fill: none; stroke: var(--sea); stroke-width: 2px; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.fs-map .water { fill: var(--sea); stroke: var(--ink); stroke-width: 0.5px; stroke-opacity: 0.25; vector-effect: non-scaling-stroke; }
+/* the map data's credit, shown with the close-up it belongs to */
+.fs-credit { display: none; position: absolute; top: 0.9em; right: 0.9em; z-index: 3; padding: 0.3em 0.7em; border-radius: 999px; background: color-mix(in srgb, var(--page) 85%, transparent); color: var(--ink); font-size: 0.75em; text-decoration: none; opacity: 0.8; }
+.fs-map svg.zoomed ~ .fs-credit { display: block; }
+.fs-credit::after { content: ""; position: absolute; inset: -12px -6px; } /* a 44px tap area around the small credit */
 .fs-near { opacity: 0; transition: opacity 0.4s; }
 .fs-map svg.zoomed .fs-near { opacity: 1; }
 
@@ -1717,8 +1760,8 @@ button.ch-people .ch-pav + .ch-pav { margin-left: -0.8em; }
 /* Ask FUN bar: no shadow */
 .fs-dock .fd-ask, .fd-ask { box-shadow: none; }
 .fd-ask:focus-within, .fs-dock .fd-ask:focus-within { box-shadow: 0 0 0 3px var(--bread); }
-/* Ask FUN bar: a thin outline when you tap into it (no thick ring), in toasted crust brown so it is easy to see on the cream bar */
-.fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--crust); box-shadow: none; }
+/* Ask FUN bar: a thin yellow outline when you tap into it (no thick ring), like the other search bars */
+.fd-ask:focus-within, .fs-dock .fd-ask:focus-within { border-color: var(--bread); box-shadow: none; }
 /* For you: hosts' newest published events (src/realEvents.js) */
 .fd-listed-list { display: grid; gap: 0.8em; margin: 0 0 2em; }
 
@@ -1836,6 +1879,30 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 /* Event cards and posts open when tapped: the name's link covers the whole card, the heart sits on top */
 .ev-go { color: inherit; text-decoration: none; }
 .ev-go::after { content: ""; position: absolute; inset: 0; }
+/* Phones: proportions (gaps, search results, back links, easy taps) */
+@media (max-width: 767px) {
+  .fd-h, .fd-invite + .fd-h { margin: 1.8em 0 0.9em; }
+  .fd-h.fd-listed { margin-top: 0.6em; }
+  .fd-row { margin-top: 2em; }
+  .sp.col > .back, .sp.col > .ch-col > .back { margin: 1.8em 0 0.4em; }
+  .fs-card { padding: 1em; }
+  /* a square picture beside the name, and the place and time across the full card so nothing spills */
+  .fs-ev { grid-template-columns: 5em minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: 0.4em 0.9em; align-items: start; }
+  .fs-ev .fs-info { display: contents; }
+  .fs-art { grid-area: 1 / 1 / 3 / 2; width: 5em; height: 5em; min-height: 0; padding-top: 0.5em; }
+  .fs-art span { font-size: 2.2em; }
+  .fs-art b { top: 0.3em; left: 0.3em; min-width: 1.7em; height: 1.7em; }
+  .fs-info h3 { grid-area: 1 / 2; font-size: 1.15em; overflow-wrap: anywhere; }
+  .fs-info em { grid-area: 2 / 2; }
+  .fs-ev .fd-rx { grid-area: 1 / 3 / 3 / 4; }
+  .fs-info small { grid-area: 3 / 1 / 4 / -1; padding-top: 0.4em; overflow-wrap: anywhere; }
+  .fs-info small span:first-child { white-space: normal; }
+  /* the ideas can scroll clear of the ask bar */
+  .fs:not(.live) .fs-hero { padding-bottom: 8em; }
+  .th-name { position: relative; }
+  .th-name::after { content: ""; position: absolute; inset: -12px 0; }
+}
+
 .fd-ev:has(.ev-go), .fs-ev { position: relative; }
 .fd-ev:has(.ev-go):hover { border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .fd-ev:has(.ev-go) .fd-rx, .fs-ev .fd-rx { position: relative; z-index: 1; }
