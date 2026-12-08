@@ -347,3 +347,10 @@
 .tk-modal .tk-note { font-size: 12px; }
 .ep-tickets { filter: drop-shadow(0 2px 3px rgba(70, 55, 33, 0.18)); }
 .ep-tickets li.tk .tc-name b { overflow-wrap: anywhere; }
+
+/* Phones: a missing cover is a slim banner, not a tall yellow square; easy taps */
+@media (max-width: 767px) {
+  .ep-hero.ep-none { aspect-ratio: 16 / 7; }
+  .ep-link, .ep-step button { position: relative; }
+  .ep-link::after, .ep-step button::after { content: ""; position: absolute; inset: -12px -5px; }
+}

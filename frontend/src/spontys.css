@@ -1838,6 +1838,30 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 /* Event cards and posts open when tapped: the name's link covers the whole card, the heart sits on top */
 .ev-go { color: inherit; text-decoration: none; }
 .ev-go::after { content: ""; position: absolute; inset: 0; }
+/* Phones: proportions (gaps, search results, back links, easy taps) */
+@media (max-width: 767px) {
+  .fd-h, .fd-invite + .fd-h { margin: 1.8em 0 0.9em; }
+  .fd-h.fd-listed { margin-top: 0.6em; }
+  .fd-row { margin-top: 2em; }
+  .sp.col > .back, .sp.col > .ch-col > .back { margin: 1.8em 0 0.4em; }
+  .fs-card { padding: 1em; }
+  /* a square picture beside the name, and the place and time across the full card so nothing spills */
+  .fs-ev { grid-template-columns: 5em minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: 0.4em 0.9em; align-items: start; }
+  .fs-ev .fs-info { display: contents; }
+  .fs-art { grid-area: 1 / 1 / 3 / 2; width: 5em; height: 5em; min-height: 0; padding-top: 0.5em; }
+  .fs-art span { font-size: 2.2em; }
+  .fs-art b { top: 0.3em; left: 0.3em; min-width: 1.7em; height: 1.7em; }
+  .fs-info h3 { grid-area: 1 / 2; font-size: 1.15em; overflow-wrap: anywhere; }
+  .fs-info em { grid-area: 2 / 2; }
+  .fs-ev .fd-rx { grid-area: 1 / 3 / 3 / 4; }
+  .fs-info small { grid-area: 3 / 1 / 4 / -1; padding-top: 0.4em; overflow-wrap: anywhere; }
+  .fs-info small span:first-child { white-space: normal; }
+  /* the ideas can scroll clear of the ask bar */
+  .fs:not(.live) .fs-hero { padding-bottom: 8em; }
+  .th-name { position: relative; }
+  .th-name::after { content: ""; position: absolute; inset: -12px 0; }
+}
+
 .fd-ev:has(.ev-go), .fs-ev { position: relative; }
 .fd-ev:has(.ev-go):hover { border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .fd-ev:has(.ev-go) .fd-rx, .fs-ev .fd-rx { position: relative; z-index: 1; }
