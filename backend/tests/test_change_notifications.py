@@ -66,3 +66,38 @@ def test_requests_and_the_waiting_list_hear_too(api):
     set_status(pg, host, other, "cancelled")
     for who in (asking, waiting, late):
         assert bell(c, who)[0]["kind"] == "cancelled"
+
+
+def staff(pg, sql, *args):
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute(sql, args)
+
+
+def test_many_changes_in_an_hour_ring_once(api):
+    c, pg, host, guest, _, eid = booked(api, "chg5")
+    for d in (9, 10, 11):
+        run(pg, host, "update public.events set starts_on = %s, ends_on = %s where id = %s", day(d), day(d), eid)
+    assert [n["kind"] for n in bell(c, guest)] == ["changed"]
+
+
+def test_cancel_bring_back_cancel_rings_once(api):
+    c, pg, host, guest, _, eid = booked(api, "chg6")
+    set_status(pg, host, eid, "cancelled")
+    staff(pg, "update public.events set status = 'published' where id = %s", eid)
+    set_status(pg, host, eid, "cancelled")
+    assert [n["kind"] for n in bell(c, guest)] == ["cancelled"]
+
+
+def test_a_finished_or_hidden_event_rings_nobody(api):
+    c, pg = api
+    host, past_guest, hidden_guest = (person(pg, n) for n in ("host_chg7", "past_chg7", "hid_chg7"))
+    past, hidden = event(pg, host), event(pg, host)
+    assert ask(c, past, past_guest).json()["status"] == "going"
+    assert ask(c, hidden, hidden_guest).json()["status"] == "going"
+    staff(pg, "update public.events set starts_on = %s, ends_on = %s where id = %s", day(-3), day(-3), past)
+    staff(pg, "update public.events set hidden_at = now() where id = %s", hidden)
+    staff(pg, "update public.events set starts_on = %s, ends_on = %s where id = %s", day(12), day(12), hidden)
+    set_status(pg, host, past, "cancelled")
+    staff(pg, "update public.events set status = 'cancelled' where id = %s", hidden)
+    assert [n for n in bell(c, past_guest) if n["kind"] == "cancelled"] == []
+    assert bell(c, hidden_guest) == []
