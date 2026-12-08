@@ -1,4 +1,4 @@
-"""New-event alerts, reminders and friends activity (app/notifier.py), against a real throwaway Postgres.
+"""New-event alerts and reminders (app/notifier.py; friends activity is in test_friend_plans.py), against a real throwaway Postgres.
 What matters: only people with the switch on get a note, only the right people, and never twice."""
 
 import json
@@ -158,41 +158,6 @@ def test_reminders_the_day_before_once_and_only_with_the_switch(api):
     assert [(n["event_id"], n["body"]) for n in got if n["event_id"] == tomorrow] == [(tomorrow, "Tomorrow: Clay and Chai Night")]
     assert all(n["event_id"] != later for n in got)  # not yet
     assert [n for n in notes(pg, quiet, "reminder") if n["event_id"] == tomorrow] == []
-
-
-def test_a_follower_hears_when_someone_says_they_went(api):
-    c, pg = api
-    host, asha, ravi, quiet, stranger = (person(pg, n) for n in ("host_n4", "asha_n4", "ravi_n4", "quiet_n4", "stranger_n4"))
-    switch(pg, quiet, notify_friends=False)
-    for fan in (ravi, quiet):
-        assert c.put("/api/people/asha_n4/follow", headers=token(fan)).status_code == 204
-    eid = event(pg, host, start=-1)
-    assert c.put(f"/api/events/{eid}/attendance", json={"mood": "loved", "note": ""}, headers=token(asha)).status_code == 200
-    c.put(f"/api/events/{eid}/attendance", json={"mood": "good", "note": "edited"}, headers=token(asha))  # editing doesn't re-send
-    assert [n["body"] for n in notes(pg, ravi, "friend_activity")] == ["asha_n4 went to Clay and Chai Night"]
-    assert notes(pg, quiet, "friend_activity") == []  # switch off
-    assert notes(pg, stranger, "friend_activity") == []  # doesn't follow
-    assert notes(pg, asha, "friend_activity") == []
-
-
-def test_a_private_attended_list_tells_no_one(api):
-    c, pg = api
-    host, asha, ravi = person(pg, "host_n5"), person(pg, "asha_n5"), person(pg, "ravi_n5")
-    c.put("/api/people/asha_n5/follow", headers=token(ravi))
-    assert c.patch("/api/me", json={"attended_visibility": "private"}, headers=token(asha)).status_code == 200
-    eid = event(pg, host, start=-1)
-    c.put(f"/api/events/{eid}/attendance", json={"mood": "loved", "note": ""}, headers=token(asha))
-    assert notes(pg, ravi, "friend_activity") == []
-
-
-def test_a_private_profile_tells_no_one(api):
-    c, pg = api
-    host, asha, ravi = person(pg, "host_n6"), person(pg, "asha_n6"), person(pg, "ravi_n6")
-    c.put("/api/people/asha_n6/follow", headers=token(ravi))
-    assert c.patch("/api/me", json={"attended_visibility": "public", "public_profile": False}, headers=token(asha)).status_code == 200
-    eid = event(pg, host, start=-1)
-    c.put(f"/api/events/{eid}/attendance", json={"mood": "loved", "note": ""}, headers=token(asha))
-    assert notes(pg, ravi, "friend_activity") == []
 
 
 def test_the_switches_save_to_the_account(api):
