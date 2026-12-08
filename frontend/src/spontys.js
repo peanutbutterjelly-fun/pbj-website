@@ -394,6 +394,70 @@ function hostingFields(box, go) {
 }
 
 /* ---------- Settings ---------- */
+const MAIL = "hello@peanutbutterjelly.fun";
+// A pop-up with a heading and a cross: Escape, the backdrop or leaving the screen closes it too
+function openHelp(title, cls, html) {
+  const from = document.activeElement, back = document.createElement("div");
+  back.className = "ct-back";
+  back.innerHTML = `<div class="ct-card em-card ${cls}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><header><h2 class="cut">${esc(title)}</h2><button type="button" class="ct-x" aria-label="Close">${svg('<path d="m6 6 12 12M18 6 6 18"/>')}</button></header>${html}</div>`;
+  document.body.append(back);
+  const letters = cutHeadings(back);
+  const close = () => {
+    document.removeEventListener("keydown", onKey); window.removeEventListener("hashchange", close);
+    back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); from?.focus?.({ preventScroll: true });
+  };
+  const onKey = (e) => {
+    if (e.key === "Escape") return close();
+    if (e.key !== "Tab") return;
+    // Tab stays inside the pop-up instead of wandering into the page behind it
+    const stops = [...back.querySelectorAll("button, a[href], textarea")].filter((el) => !el.disabled);
+    const first = stops[0], last = stops[stops.length - 1], here = document.activeElement;
+    if (e.shiftKey && (here === first || !back.contains(here))) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && (here === last || !back.contains(here))) { e.preventDefault(); first.focus(); }
+  };
+  document.addEventListener("keydown", onKey); window.addEventListener("hashchange", close);
+  back.addEventListener("click", async (e) => {
+    if (e.target === back || e.target.closest(".ct-x")) return close();
+    if (!e.target.closest("[data-copy]")) return;
+    try { await navigator.clipboard.writeText(MAIL); toast("Email copied"); } catch { toast("Couldn't copy. Press and hold the address."); }
+  });
+  requestAnimationFrame(() => back.classList.add("show"));
+  return { back, close };
+}
+// An email link alone does nothing on a device with no email app, so the address is shown and can be copied
+function openEmail(title, subject) {
+  const { back } = openHelp(title, "", `<p class="em-say">Email us at<b>${MAIL}</b></p>
+    <div class="em-btns"><button type="button" class="btn" data-copy>Copy email</button><a class="btn ghost" href="mailto:${MAIL}?subject=${encodeURIComponent(subject)}">Open email app</a></div>`);
+  requestAnimationFrame(() => back.querySelector("[data-copy]").focus({ preventScroll: true }));
+}
+// What they have typed is kept while the page is open, so closing the box by mistake loses nothing
+let feedbackDraft = "";
+window.addEventListener("pbj-signout", () => { feedbackDraft = ""; }); // the next person on this device starts blank
+function openFeedback() {
+  // data-copy: tapping the address also copies it, in case no email app opens
+  const { back, close } = openHelp("Give feedback", "fb-card", `<p class="em-say">Email us at 💌 <a href="mailto:${MAIL}?subject=PBJ%20feedback" data-copy>${MAIL}</a> or<br>submit your feedback below</p>
+    <form class="fb-form"><textarea name="body" maxlength="2000" placeholder="Type your honest feedback here…" aria-label="Your feedback"></textarea>
+    <button type="submit" class="btn">Submit feedback</button></form>`);
+  const form = back.querySelector(".fb-form"), box = form.elements.body, send = form.querySelector("[type=submit]");
+  box.value = feedbackDraft;
+  const ready = () => { feedbackDraft = box.value; send.disabled = !box.value.trim(); };
+  box.addEventListener("input", ready); ready();
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const body = box.value.trim(); if (!body) return;
+    if (!account.isSignedIn()) { if (account.configured()) { close(); account.openSheet("Sign in to send your feedback."); } else toast("Not connected yet. Email us instead."); return; }
+    send.disabled = true; send.textContent = "Sending…";
+    try {
+      await apiCall(account.session(), "/api/feedback", { method: "POST", body: { body } });
+      feedbackDraft = ""; close(); toast("Thank you! We got your feedback.");
+    } catch (err) {
+      send.textContent = "Submit feedback"; send.disabled = false;
+      toast(err.status === 429 ? "That's a lot of feedback. Try again in an hour." : "Couldn't send it. Try again, or email us.");
+    }
+  });
+  if (matchMedia("(pointer: fine)").matches) requestAnimationFrame(() => box.focus({ preventScroll: true })); // on phones the keyboard waits for a tap
+}
+
 function renderSettings() {
   document.title = "Settings — PeanutButterJelly.fun";
   const p = profile(), pr = prefs();
@@ -408,8 +472,8 @@ function renderSettings() {
     ${sw("publicProfile", "Public profile", "Off: others see only your name and photo")}
     <div class="sp-row"><div><b>Who sees events I went to</b><p class="sp-sub">The Attended tab on your profile. Saved and Going are always only yours.</p></div><select id="sp-att" class="sp-in" aria-label="Who sees events I went to"><option value="public">Anyone</option><option value="followers">People who follow me</option><option value="private">Only me</option></select></div>
     <h2 class="sp-group cut">Help</h2>
-    <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=PBJ%20feedback">Send feedback</a>
-    <a class="sp-link" href="mailto:hello@peanutbutterjelly.fun?subject=Contact%20PBJ">Contact us</a>
+    <button class="sp-link" type="button" id="sp-feedback">Send feedback</button>
+    <button class="sp-link" type="button" data-mail="Contact PBJ">Contact us</button>
     <button class="sp-link" id="sp-legal" type="button">Legal</button>
     <button class="sp-link" id="sp-out" type="button">Sign out</button>
     <button class="sp-link danger" id="sp-del" type="button">Delete account</button></div>`;
@@ -443,6 +507,8 @@ function renderSettings() {
   app.querySelector("#sp-legal").addEventListener("click", () => toast("Legal pages are coming soon"));
   app.querySelector("#sp-out").addEventListener("click", () => account.openSheet());
   app.querySelector("#sp-out").textContent = account.isSignedIn() ? "Account and sign out" : account.configured() ? "Sign in" : "Sign in (not connected yet)";
+  app.querySelectorAll("[data-mail]").forEach((b) => b.addEventListener("click", () => openEmail(b.textContent, b.dataset.mail)));
+  app.querySelector("#sp-feedback").addEventListener("click", openFeedback);
   const del = app.querySelector("#sp-del");
   del.addEventListener("click", () => {
     // Signed in: the account lives on our server; deleting it there needs typing DELETE first

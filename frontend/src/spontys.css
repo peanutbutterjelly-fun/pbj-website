@@ -504,6 +504,32 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .ct-list button.live { border-color: var(--ink); background: color-mix(in srgb, var(--bread) 55%, var(--card)); }
 .ct-none { text-align: center; opacity: 0.6; padding: 2em 0; }
 @media (prefers-reduced-motion: reduce) { .ct-card { animation: none; } .ct-back { transition: none; } .ct-list button { transition: none; } }
+/* Send feedback / Contact us: the address, a copy button and an email app button */
+.em-card { grid-template-rows: auto auto auto; padding-bottom: 1.6em; }
+.em-card .ct-x { position: relative; } /* keeps the bigger phone tap area on the button itself */
+.em-card .ct-x svg { width: 1.4em; height: 1.4em; }
+.em-say { margin: 0; text-align: center; text-transform: uppercase; }
+.em-say b { display: block; margin-top: 0.6em; font-size: 1.25em; text-transform: none; user-select: all; overflow-wrap: anywhere; }
+.em-btns { display: grid; gap: 0.9em; }
+.em-btns .btn { justify-content: center; text-align: center; text-decoration: none; min-height: 48px; }
+.em-btns .btn.ghost { background: var(--card); border: 1px solid var(--ink); box-shadow: none; color: var(--ink); }
+/* Give feedback: two centred lines, a tall writing box (about one and a half times as long as it is wide), then the button.
+   The same shape on computers and phones; shorter screens get a shorter box so the button stays in view. */
+.fb-card { width: min(clamp(380px, 60dvh, 420px), 100%); max-height: 96dvh; grid-template-rows: none; grid-auto-rows: max-content; gap: 0; padding: 20px 20px 24px; overflow-y: auto; }
+.fb-card .em-say { margin: 20px 0 24px; line-height: 1.5; }
+.fb-card .em-say a { color: inherit; text-transform: none; }
+.fb-form { display: grid; gap: 31px; }
+.fb-form textarea { width: 100%; height: min(576px, calc(96dvh - 250px)); min-height: 160px; resize: none; padding: 1.2em 1.3em; border: 1.5px solid var(--line); border-radius: 22px; background: var(--card); color: var(--ink); font: inherit; line-height: 1.5; outline: none; box-shadow: 0 6px 18px rgba(70, 55, 33, 0.08); }
+.fb-form textarea:focus { border-color: var(--bread); }
+.fb-form textarea::placeholder { color: var(--ink); opacity: 0.45; text-transform: uppercase; }
+.fb-form .btn { justify-self: center; width: 85%; justify-content: center; min-height: 54px; border-radius: 999px; }
+.fb-form .btn:disabled { opacity: 0.5; cursor: default; transform: none; }
+@media (max-width: 767px) {
+  .ct-back:has(.fb-card) { padding: 0; }
+  .fb-card { width: 100%; height: 100dvh; max-height: none; align-content: start; border: 0; border-radius: 0; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); }
+  .fb-form textarea { height: min(calc((100vw - 40px) * 1.52), calc(100dvh - 260px)); font-size: max(16px, 1em); } /* smaller text makes iPhones zoom in */
+  .fb-form textarea::placeholder { font-size: 0.8em; } /* the hint matches the line above; typing stays big enough not to zoom */
+}
 
 /* Labels use the site's text style: Chivo Mono, regular weight, all caps, no letter-spacing */
 .fd-tabs button, .fd-city { font-family: var(--mono); font-weight: 400; letter-spacing: 0; text-transform: uppercase; font-size: 1.15em; line-height: 1.2; }
