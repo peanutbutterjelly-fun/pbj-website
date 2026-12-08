@@ -3,7 +3,7 @@
 //   needVerified(reason)         -> Promise<boolean>. Resolves true straight away if verified; otherwise opens the pop-up and
 //                                   resolves true only if they finish, false if they tap "Not now" or close it.
 //   idStatus()                   -> "none" | "verified"
-// Who needs it: hosts creating events, planners creating Sponty plans, and anyone joining a Sponty plan ("I'm in").
+// Who needs it: hosts publishing events, planners creating Sponty plans, and anyone joining a Sponty plan ("I'm in").
 // Browsing needs nothing, so people can make an account and skip it at first.
 //
 // STAND-IN: no third-party ID service is connected yet, so finishing the pop-up marks the person verified right away
