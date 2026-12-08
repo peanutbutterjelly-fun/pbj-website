@@ -42,7 +42,7 @@ export function initChats(k) {
       <div class="fd-upds">${list.map(({ chat: c, msg: m }) => `<a class="fd-upd" href="#/chat/${esc(c.id)}"><span class="ch-tag">${tagFor(c, m)}</span><b>${esc(c.title)}</b><p>${esc(m.text)}</p><small>${esc(who(c, m.from))} · ${ago(m.at)} · open the group chat</small></a>`).join("")}</div>`; };
 
   /* ---------- Notifications: everything the app has told you, newest first (the bell opens this) ---------- */
-  const NOTE_TILE = { event_alert: "✨", reminder: "⏰", friend_activity: "👋", requested: "🙋", joined: "🎟️", accepted: "🎉", declined: "💛", removed: "💛", waitlisted: "⏳", spot_open: "🎈", comment: "💬", update: "📣", changed: "🔁", cancelled: "🚫", saved_low: "⚡", saved_soldout: "🙈", saved_ended: "🏁" };
+  const NOTE_TILE = { event_alert: "✨", reminder: "⏰", friend_activity: "👋", requested: "🙋", joined: "🎟️", accepted: "🎉", declined: "💛", removed: "💛", waitlisted: "⏳", spot_open: "🎈", comment: "💬", update: "📣", changed: "🔁", cancelled: "🚫", saved_low: "⚡", saved_soldout: "🎫", saved_ended: "🏁" };
   const NOTE_GROUPS = [["all", "All", null], ["events", "Events", ["event_alert", "reminder", "spot_open", "waitlisted", "comment", "changed", "cancelled", "saved_low", "saved_soldout", "saved_ended"]], ["friends", "Friends", ["friend_activity"]],
     ["requests", "Requests", ["requested", "joined", "accepted", "declined", "removed"]], ["hosts", "Host updates", ["update"]]];
   const NOTES_SHOWN = 30; let noteFilter = "all", notesFor = ""; // notesFor: "Show older" was pressed by this account
