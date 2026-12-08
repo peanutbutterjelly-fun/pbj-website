@@ -110,6 +110,9 @@ def leave_chat(db: Connection, event_id: str, user_id: UUID) -> None:
 
 
 def notify(db: Connection, user_id: UUID, kind: str, event_id: str, body: str) -> None:
+    if kind in ("requested", "joined") and not db.execute("select notify_requests from public.profiles where id = %s",
+                                                          (user_id,)).fetchone()["notify_requests"]:
+        return  # the planner switched "Join requests" off in Settings
     db.execute("insert into public.notifications (user_id, event_id, kind, body) values (%s, %s, %s, %s)",
                (user_id, event_id, kind, body[:300]))
 

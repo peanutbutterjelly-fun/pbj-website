@@ -33,7 +33,7 @@ class FakeDb:
                         "onboarded_at": None, "handle": None, "instagram": None, "youtube": None, "x_handle": None,
                         "badge": "vibes", "birthday": "2002-09-21", "attended_visibility": "followers", "email": "private@example.com",
                         "created_at": None, "updated_at": None, "call_when": None, "call_status": None,
-                        "notify_event_alerts": True, "notify_reminders": True, "notify_friends": True, "public_profile": True}
+                        "notify_event_alerts": True, "notify_reminders": True, "notify_friends": True, "notify_comments": True, "notify_requests": True, "public_profile": True}
         self.last = None
         self.updates = []
         self.fail_with = None  # an error the next update raises, like the database would

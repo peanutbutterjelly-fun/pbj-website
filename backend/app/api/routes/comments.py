@@ -84,7 +84,8 @@ def add_comment(event_id: EventId, body: CommentIn, user: LoggedIn, db: Db) -> d
     if me is None or not me["handle"]:
         raise HTTPException(409, "Finish setting up your profile first")
     row = db.execute("insert into public.event_comments (event_id, user_id, body) values (%s, %s, %s) returning id, created_at", (event_id, user.id, text)).fetchone()
-    if ev["host_id"] != user.id:  # the host hears about it (not about their own comments)
+    # the host hears about it (not about their own comments), unless they switched "Comments" off in Settings
+    if ev["host_id"] != user.id and db.execute("select 1 from public.profiles where id = %s and notify_comments", (ev["host_id"],)).fetchone():
         who = (me["full_name"] or "").strip() or me["handle"]
         db.execute(
             """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
