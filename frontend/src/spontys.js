@@ -403,7 +403,7 @@ function renderSettings() {
     <a class="sp-link" href="/dashboard.html">Events dashboard</a>
     <div class="sp-row"><div><small>Birthday</small><input id="sp-bday" class="sp-in" type="date" value="${esc(p.birthday)}" max="${today()}" data-from="1920" aria-label="Birthday" /></div></div>
     <h2 class="sp-group cut">Notifications</h2>
-    ${sw("pushes", "Event alerts", "New events near you in Mumbai")}${sw("reminders", "Reminders", "The day before, and the morning of, events you're going to")}${sw("friends", "Friends activity", "When people you follow say they went to something")}
+    ${sw("pushes", "Event alerts", "New events near you in Mumbai")}${sw("reminders", "Reminders", "The day before, and the morning of, events you're going to")}${sw("friends", "Friends activity", "When friends (people you follow who follow you back) are going to an event you are going to")}
     <h2 class="sp-group cut">Privacy</h2>
     ${sw("publicProfile", "Public profile", "Off: others see only your name and photo")}
     <div class="sp-row"><div><b>Who sees events I went to</b><p class="sp-sub">The Attended tab on your profile. Saved and Going are always only yours.</p></div><select id="sp-att" class="sp-in" aria-label="Who sees events I went to"><option value="public">Anyone</option><option value="followers">People who follow me</option><option value="private">Only me</option></select></div>
