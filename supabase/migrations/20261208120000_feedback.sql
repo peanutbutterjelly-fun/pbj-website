@@ -5,7 +5,7 @@
 create table public.feedback (
   id         bigint generated always as identity primary key,
   user_id    uuid not null references public.profiles (id) on delete cascade,
-  body       text not null check (char_length(btrim(body)) between 1 and 2000),
+  body       text not null check (body ~ '[^[:space:]]' and char_length(body) <= 2000),
   created_at timestamptz not null default now()
 );
 create index feedback_user_idx on public.feedback (user_id, created_at desc);

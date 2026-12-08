@@ -187,9 +187,9 @@ def change_person(person_id: UUID, body: PersonChange, db: Db) -> dict:
 @router.get("/feedback")
 def list_feedback(db: Db, limit: Limit = 200) -> list[dict]:
     return db.execute(
-        """select f.id, f.body, f.created_at, p.full_name, p.handle, u.email
+        """select f.id, f.user_id, f.body, f.created_at, p.full_name, p.handle, u.email
            from public.feedback f join public.profiles p on p.id = f.user_id left join auth.users u on u.id = f.user_id
-           order by f.id desc limit %s""", (limit,)).fetchall()
+           order by f.created_at desc, f.id desc limit %s""", (limit,)).fetchall()
 
 
 # ---- pilot host calls ----

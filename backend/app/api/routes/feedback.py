@@ -23,6 +23,7 @@ def send_feedback(body: FeedbackIn, user: LoggedIn, db: Db) -> dict:
     text = body.body.strip()
     if not text:
         raise HTTPException(422, "Write something first")
+    db.execute("select 1 from public.profiles where id = %s for update", (user.id,))  # one at a time, so the limit holds
     sent = db.execute("select count(*) as n from public.feedback where user_id = %s and created_at > now() - interval '1 hour'",
                       (user.id,)).fetchone()["n"]
     if sent >= HOURLY:
