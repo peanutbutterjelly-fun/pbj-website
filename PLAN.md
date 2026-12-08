@@ -53,6 +53,12 @@ Six folder tabs: **Home, Events, About, List Your Event, Meet Our Hosts, Know Mo
 - The intro spinning in, line-by-line text effects and the folder-shuffle animation
 - Works well on phones and loads fast on mobile data
 
+## Must Do Before Launch: posts, photos and terms
+Decided by the owner on 8 Dec 2026. All three are needed for launch.
+- [ ] **Save posts online, with their photos.** Today a post stays in the browser where it was made, so nobody else sees it. Others should see it (following the private account setting), people can delete their own posts and photos, anyone can report one and the team can take it down. Limit photo size and number. Then add "a friend posted" to Friends activity, at most one a day per friend. Also notify the author when someone comments on their post: the Notifications settings already promise this.
+- [ ] **Photo settings on the Privacy screen** (after posts are online): "Feature my photos on PBJ's socials", with "all my photos" or "only photos with no faces of people". Suggested: off by default and credit the member by username.
+- [ ] **Say it in the terms:** how PBJ may use members' photos on its socials, and how to switch it off. The terms and privacy pages still have to be written (Settings > Legal says "coming soon").
+
 ## Where Email Signups Go
 - **Home:** at the bottom, plus a "Join the list" button in the hero that jumps to it (guest list)
 - **Events:** "Get notified about events like this" on each event card (guest list)
@@ -70,13 +76,12 @@ Six folder tabs: **Home, Events, About, List Your Event, Meet Our Hosts, Know Mo
 - [ ] 8. Sandwich mascot (now built from the owner's four photos: bread, jelly, peanut butter, bread; a real 3D sandwich wrapped in the photos (each photo cut into a solid slab and projected back on), so it stays 3D from every side; same scroll animation as the earlier 3D version: layout, drops, camera follow and 360-degree spin; click to wobble)
 - [ ] 9. Phone version rounds
 - [ ] Before launch: write an engineer guide (how to run the site, what each file does, what's unfinished), label the "version 1" point in GitHub, and have an engineer review it (optional short check-in earlier, once the main pages are built)
-- [ ] 10. Launch on PeanutButterJelly.fun (only when desktop and phone are both ready)
+- [ ] 10. Launch on PeanutButterJelly.fun (only when desktop and phone are both ready, and the "Must Do Before Launch" list above is done)
 
 ## Not Building Yet
 - Spin-off Events section (later, once we've handpicked and organised our own events)
 - Partner Hosts list with a profile page for each host (later, once we have partners on our roster; see "No Art Music Week artist page" in INSPIRATION.md)
 - Buying tickets or paying on the site
-- Guest accounts and logins (host sign-up for the dashboard is the only login for now)
 - Curator program (3rd wave)
 - Sections for hobby learners and parents (2nd and 3rd waves)
 - AI helper to catch events cancelled before their date
