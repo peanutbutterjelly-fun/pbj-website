@@ -86,7 +86,7 @@ class PostEdit(BaseModel):
             return None
         if not value.lower().startswith("https://") or len(value) <= 8 or any(c.isspace() or c in "\"'<>\\`" for c in value):
             raise ValueError("links must start with https://")
-        return value
+        return "https://" + value[8:]  # HTTPS://… is fine too, saved the usual way
 
     @model_validator(mode="after")
     def only_what_fits(self):
@@ -197,7 +197,7 @@ def _check_event(db: Connection, body: PostIn, user_id: UUID) -> None:
         return
     ev = db.execute(
         """select host_id, status, hidden_at, coalesce(data->>'type', '') as type from public.events
-           where id = %s and (host_id = %s or (status <> 'draft' and hidden_at is null))""",
+           where id = %s and (host_id = %s or (status in ('published', 'coming', 'soldout') and hidden_at is null))""",
         (body.event_id, user_id),
     ).fetchone()
     if ev is None:

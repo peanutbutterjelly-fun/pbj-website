@@ -153,7 +153,8 @@ def delete_comment(comment_id: int, user: LoggedIn, db: Db) -> Response:
     row = db.execute(
         """select c.user_id, coalesce(e.host_id, p.author_id) as host_id from public.event_comments c
            left join public.events e on e.id = c.event_id
-           left join public.posts p on c.post_key = 'post:' || p.id::text
+           left join public.posts p on p.id = case when c.post_key ~ '^post:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                                                   then substr(c.post_key, 6)::uuid end
            where c.id = %s""", (comment_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "Comment not found")

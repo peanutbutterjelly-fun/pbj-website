@@ -4,6 +4,7 @@
 """
 
 from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
 from psycopg import Connection
@@ -27,13 +28,19 @@ class ReportIn(BaseModel):
 
 @router.post("/reports", status_code=201)
 def send_report(body: ReportIn, user: LoggedIn, db: Db) -> dict:
+    target = body.target_id
+    if body.target_kind == "post":  # a post's id is a uuid: saved the one way staff screens look it up
+        try:
+            target = str(UUID(target))
+        except ValueError:
+            raise HTTPException(422, "That post doesn't exist") from None
     sent = db.execute("select count(*) as n from public.reports where reporter_id = %s and created_at > now() - interval '1 day'",
                       (user.id,)).fetchone()["n"]
     if sent >= DAILY_REPORTS:
         raise HTTPException(429, "You've sent a lot of reports today. Our team will look at them; try again tomorrow.")
     return db.execute(
         "insert into public.reports (reporter_id, target_kind, target_id, reason, note) values (%s, %s, %s, %s, %s) returning id, status, created_at",
-        (user.id, body.target_kind, body.target_id, body.reason.strip(), (body.note or "").strip() or None),
+        (user.id, body.target_kind, target, body.reason.strip(), (body.note or "").strip() or None),
     ).fetchone()
 
 
