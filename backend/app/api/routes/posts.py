@@ -126,12 +126,25 @@ def _shape(r: dict) -> dict:
     return out
 
 
-def _page(db: Connection, me: UUID, where: str, args: dict, before: datetime | None, limit: int) -> dict:
-    if before is not None:
-        where += " and p.created_at < %(before)s"
+def _cursor(before: str | None) -> tuple[datetime, UUID] | None:
+    """The "next" a page returned: "<created_at>|<id>", so posts made in the same instant are never skipped."""
+    if not before:
+        return None
+    try:
+        at, _, post_id = before.partition("|")
+        return datetime.fromisoformat(at), UUID(post_id)
+    except ValueError:
+        raise HTTPException(422, "That page link isn't right") from None
+
+
+def _page(db: Connection, me: UUID, where: str, args: dict, before: str | None, limit: int) -> dict:
+    cur = _cursor(before)
+    if cur is not None:
+        where += " and (p.created_at, p.id) < (%(at)s, %(pid)s)"
     rows = db.execute(f"select {COLUMNS} {FROM} where {VISIBLE} and {where} order by p.created_at desc, p.id desc limit %(n)s",
-                      {**args, "me": me, "before": before, "n": limit}).fetchall()
-    return {"posts": [_shape(r) for r in rows], "next": rows[-1]["created_at"] if len(rows) == limit else None}
+                      {**args, "me": me, "at": cur and cur[0], "pid": cur and cur[1], "n": limit}).fetchall()
+    last = rows[-1] if len(rows) == limit else None
+    return {"posts": [_shape(r) for r in rows], "next": f"{last['created_at'].isoformat()}|{last['id']}" if last else None}
 
 
 def _one(db: Connection, post_id: UUID, me: UUID) -> dict:
@@ -142,10 +155,11 @@ def _one(db: Connection, post_id: UUID, me: UUID) -> dict:
 
 
 Limit = Annotated[int, Query(ge=1, le=50)]
+Before = Annotated[str | None, Query(max_length=80)]
 
 
 @router.get("/posts")
-def feed(user: LoggedIn, db: Db, feed: Literal["foryou", "friends"] = "foryou", before: datetime | None = None, limit: Limit = PAGE) -> dict:
+def feed(user: LoggedIn, db: Db, feed: Literal["foryou", "friends"] = "foryou", before: Before = None, limit: Limit = PAGE) -> dict:
     """For you: every post you may see. Friends: posts by the people you follow."""
     where = "true" if feed == "foryou" else "p.author_id in (select followee_id from public.follows where follower_id = %(me)s)"
     return _page(db, user.id, where, {}, before, limit)
@@ -157,7 +171,7 @@ def read_post(post_id: UUID, user: LoggedIn, db: Db) -> dict:
 
 
 @router.get("/people/{handle}/posts")
-def their_posts(handle: Handle, user: LoggedIn, db: Db, before: datetime | None = None, limit: Limit = PAGE) -> dict:
+def their_posts(handle: Handle, user: LoggedIn, db: Db, before: Before = None, limit: Limit = PAGE) -> dict:
     them = db.execute("select id, public_profile from public.profiles where lower(handle) = %s", (handle.lower(),)).fetchone()
     if them is None:
         raise HTTPException(404, "Person not found")
