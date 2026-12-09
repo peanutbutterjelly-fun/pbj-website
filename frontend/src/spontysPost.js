@@ -1,32 +1,182 @@
 // "Create a post": the sheet behind "+ > add an event or gem" on the member app.
 // Step 1 finds the event (or lets you type your own), step 2 is the post itself: what it is (I went / I'm going / I'm hosting / Sponty plan),
-// a few quirky details, photos and a story. Posts are kept in this browser for now (localStorage); sharing them publicly needs the server step.
+// a few quirky details, photos and a story.
+// Signed in (with the server set up), posts live on the account and every signed-in member can see them (backend/app/api/routes/posts.py).
+// Photos go to the person's own folder in storage (images/<id>/posts/). "I'm hosting" and "Sponty plan" first make the REAL event or
+// plan, the same way the host dashboard saves one (eventsStore.saveEvents), so people can join it from the feed.
+// On a copy of the site without the server, posts are kept in this browser (localStorage) as before. The first time someone signs in
+// on a browser that kept some, they are moved up to the account (moveLocalPosts).
 // A post can also drop its event into the right list on the profile (Favorites, Recommend or Going), so the lists and the posts stay in step.
 import "./post.css";
 import { needVerified } from "./verify.js";
 import { EVENTS } from "./eventsData.js";
 import { PAST } from "./people.js";
 import { PREFIX, read, write, esc, safeImg, safeUrl } from "./spontysStore.js";
+import { apiReady, currentSession, apiCall, fetchMe } from "./auth.js";
+import { uploadImage, removeImages, imageMessage } from "./images.js";
+import { saveEvents } from "./eventsStore.js";
+import { asLineupEvent } from "./realEvents.js";
+import { DEFAULT_TERMS, CATEGORIES } from "./eventDefaults.js";
 
 const KEY = PREFIX + "posts";
 const MAX_PHOTOS = 3;
 const PHOTO_MAX = 1280; // the longest side of a saved photo, in pixels
 export const myPosts = () => read(KEY, []);
-const PLACES = PREFIX + "places";
+const PLACES = PREFIX + "places", ATT = PREFIX + "attended";
 // The profile list a post drops its event into: Favorites or Recommend for a rated "I went", otherwise Going ("" = none)
 const listFor = (type, rate) => (type === "went" ? (rate === "fav" ? "fav" : rate === "rec" ? "rec" : "going") : type === "going" ? "going" : "");
-/** Deletes a post, and takes its event back out of the list the post put it in. Entries the person added on their own stay.
+/** Takes a post's event back out of the list the post put it in. Entries the person added on their own stay. */
+const dropPlace = (post) => {
+  const list = listFor(post.type, post.rate), all = read(PLACES, []);
+  // Newer posts remember the list entry they made; older ones (and posts read from the account) are matched by the event's name and the list.
+  const mine = (x) => (post.placeId ? x.id === post.placeId : x.src === post.title && x.list === list);
+  if (list && all.some(mine)) write(PLACES, all.filter((x) => !mine(x)));
+};
+/** Deletes a post kept in this browser, and takes its event back out of its list.
  *  Returns false (and changes nothing) when the browser couldn't save. */
 export const removePost = (id) => {
   const post = myPosts().find((p) => p.id === id);
   if (!write(KEY, myPosts().filter((p) => p.id !== id))) return false;
-  if (!post) return true;
-  const list = listFor(post.type, post.rate), all = read(PLACES, []);
-  // Newer posts remember the list entry they made; older ones are matched by the event's name and the list the post picked.
-  const mine = (x) => (post.placeId ? x.id === post.placeId : x.src === post.title && x.list === list);
-  if (list && all.some(mine)) write(PLACES, all.filter((x) => !mine(x)));
+  if (post) dropPlace(post);
   return true;
 };
+
+/* ---------- Posts on the server ---------- */
+/** True when posts live on the server (it is set up on this copy of the site). Reading them needs a sign-in. */
+export const postsLive = () => apiReady();
+const session = () => currentSession().catch(() => null);
+/** A real event from the lineup by its name (a post's ref), or null for the made-up sample ones. */
+const realEvent = (title) => (title ? EVENTS.find((e) => e.real && e.eventId && e.title === title) || null : null);
+/** A post from the server in the shape the cards use (the same shape as a post kept in this browser, plus who wrote it). */
+export const fromServer = (p) => ({
+  id: String(p.id), server: true, type: p.kind, title: p.title || "", area: p.area || "", text: p.body || "",
+  photos: (p.photos || []).map(safeImg).filter(Boolean), link: p.link && safeUrl(p.link).startsWith("https://") ? safeUrl(p.link) : "",
+  rate: p.rating || "", vibes: p.vibes || [], buddy: !!p.buddy, at: Date.parse(p.created_at) || Date.now(), edited: p.edited_at ? Date.parse(p.edited_at) : 0,
+  mine: !!p.mine, by: p.by || {}, event: p.event || null, ref: p.event?.title || null, key: p.comment_key || "post:" + p.id,
+  hidden: !!p.hidden, hiddenReason: p.hidden_reason || "",
+});
+
+// What the screens last read, by feed: "foryou", "friends", "me" (your own) or "@handle" (someone's). Cleared when the account changes.
+const cache = new Map(), tried = new Map();
+export const forgetPosts = () => { cache.clear(); tried.clear(); };
+window.addEventListener("pbj-signout", forgetPosts);
+const loaded = (feed) => window.dispatchEvent(new CustomEvent("pbj-posts-loaded", { detail: feed }));
+/** The posts a screen should show now (null while they load). Reads them when they are missing or a minute old; the
+ *  "pbj-posts-loaded" event says when they arrived, so the screen can redraw. */
+export function postsFor(feed) {
+  const c = cache.get(feed) || null;
+  if ((!c || Date.now() - c.at > 60000) && Date.now() - (tried.get(feed) || 0) > 15000) {
+    tried.set(feed, Date.now());
+    loadPosts(feed).then((r) => { if (r || cache.has(feed)) loaded(feed); });
+  }
+  return c;
+}
+/** The next page of a feed (the "More posts" button). */
+export const morePosts = (feed) => loadPosts(feed, { more: true }).then(() => loaded(feed));
+/** Reads a feed (or one more page of it) from the server. Resolves with { posts, next, private }, or null when it can't be read. */
+export async function loadPosts(feed, { more = false } = {}) {
+  const s = postsLive() ? await session() : null;
+  if (!s) return null;
+  const old = cache.get(feed), before = more && old?.next ? `&before=${encodeURIComponent(old.next)}` : "";
+  try {
+    let handle = feed.startsWith("@") ? feed.slice(1) : "";
+    if (feed === "me") handle = (await fetchMe(s))?.handle || "";
+    if (feed === "me" && !handle) { cache.set(feed, { posts: [], next: null, at: Date.now() }); return cache.get(feed); } // no handle yet: no posts yet
+    const path = handle ? `/api/people/${encodeURIComponent(handle)}/posts?limit=30${before}` : `/api/posts?feed=${feed}&limit=30${before}`;
+    const r = await apiCall(s, path), posts = (r.posts || []).map(fromServer);
+    const entry = { posts: more && old ? [...old.posts, ...posts.filter((p) => !old.posts.some((o) => o.id === p.id))] : posts, next: r.next || null, private: !!r.private, at: Date.now() };
+    cache.set(feed, entry);
+    return entry;
+  } catch {
+    if (!old) cache.set(feed, { posts: [], next: null, failed: true, at: Date.now() });
+    return null;
+  }
+}
+const forget = (id) => cache.forEach((v) => { v.posts = v.posts.filter((p) => p.id !== id); });
+
+const asBlob = async (dataUrl) => (await fetch(dataUrl)).blob();
+/** Uploads the photos that are still only in this browser (data: pictures) to the person's posts folder. Returns every link, and the new ones. */
+async function uploadPhotos(s, photos) {
+  const urls = [], made = [];
+  try {
+    for (const u of photos) {
+      if (String(u).startsWith("data:")) { const url = await uploadImage(s, await asBlob(u), "posts"); urls.push(url); made.push(url); }
+      else if (safeImg(u)) urls.push(u);
+    }
+  } catch (e) { removeImages(s, made); throw e; } // nothing half-uploaded is left behind
+  return { urls, made };
+}
+const send = async (s, body, id) => fromServer(await apiCall(s, id ? `/api/posts/${encodeURIComponent(id)}` : "/api/posts", { method: id ? "PATCH" : "POST", body }));
+
+/** Deletes one of your posts on the server, with its photos. An event a hosting post made stays (its host cancels it in the dashboard). */
+export async function deleteServerPost(post) {
+  const s = await session(); if (!s) throw Object.assign(new Error("signed-out"), { status: 401 });
+  await apiCall(s, `/api/posts/${encodeURIComponent(post.id)}`, { method: "DELETE" });
+  forget(post.id); dropPlace(post); removeImages(s, post.photos || []);
+}
+
+let moving = null;
+/** The first sign-in on a browser that kept posts: moves its "I went" and "I'm going" posts up to the account, oldest first, and clears each
+ *  one here only once the account has it (a failure stops and tries again next time, so nothing is lost). "I'm hosting" and "Sponty plan"
+ *  posts kept here never had a real event behind them, so they stay on this device until the person posts them again. */
+export function moveLocalPosts() {
+  return (moving ??= oneTab(async () => {
+    let moved = 0;
+    try {
+      const s = postsLive() ? await session() : null; if (!s) return 0;
+      for (const p of myPosts().filter((x) => x.type === "went" || x.type === "going").reverse()) {
+        if (!myPosts().some((x) => x.id === p.id)) continue; // another tab already moved it
+        let made = [];
+        try {
+          const up = await uploadPhotos(s, (p.photos || []).slice(0, MAX_PHOTOS)); made = up.made;
+          const link = safeUrl(p.link || ""), body = { kind: p.type, title: String(p.title || "").slice(0, 80).trim() || "My post", body: String(p.text || "").slice(0, 280), area: p.area ? String(p.area).slice(0, 40) : null,
+            rating: p.type === "went" && p.rate ? p.rate : null, vibes: (p.vibes || []).slice(0, 3).map((v) => String(v).slice(0, 40)), buddy: !!p.buddy,
+            link: link.startsWith("https://") ? link : null, photos: up.urls, event_id: realEvent(p.ref)?.eventId || null };
+          try { await send(s, body); } catch (e) { if (e.status === 404 && body.event_id) await send(s, { ...body, event_id: null }); else throw e; } // the event is gone: keep the post without it
+          write(KEY, myPosts().filter((x) => x.id !== p.id)); moved++;
+        } catch (e) {
+          removeImages(s, made);
+          if (e.status === 422) continue; // the server can't take this one as it is: it stays here, the rest still move
+          break; // offline, signed out or too many at once: try again next time
+        }
+      }
+    } finally { moving = null; if (moved) { forgetPosts(); window.dispatchEvent(new Event("pbj-posts-moved")); } }
+    return moved;
+  }));
+}
+/** Runs the move in one tab at a time, so two open tabs can't both send the same post. Browsers without the locks feature claim the
+ *  job in storage for a minute instead (a tab that finds it claimed by another skips this round). */
+const CLAIM = PREFIX + "moving-posts";
+function oneTab(job) {
+  if (navigator.locks?.request) return navigator.locks.request("pbj-move-posts", job);
+  const me = Math.random().toString(36).slice(2), now = Date.now(), held = read(CLAIM, null);
+  if (held && held.by !== me && now - held.at < 60000) return Promise.resolve(0);
+  write(CLAIM, { by: me, at: now });
+  if (read(CLAIM, null)?.by !== me) return Promise.resolve(0);
+  return job().finally(() => { if (read(CLAIM, null)?.by === me) write(CLAIM, null); });
+}
+
+/* ---------- The event behind "I'm hosting" and "Sponty plan" ---------- */
+const madeFor = new Map(); // events made while their post hasn't gone through yet, by kind, name, day and time
+/** Makes the real event the same way the host dashboard saves one: a free event, or a Sponty plan (people ask and the planner accepts),
+ *  with one free ticket for the spots, on the day and time picked, in Mumbai. Published at once (the identity check comes first).
+ *  Paid tickets, a longer description and everything else are changed in the dashboard. */
+async function makeEvent(s, st, title, story, cover, who) {
+  const plan = st.type === "plan", place = st.area && st.area !== "Other" ? st.area : "";
+  const [h, m] = st.time.split(":");
+  const ev = {
+    id: "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), status: "published", type: plan ? "guestlist" : "open",
+    title, description: story ? `<p>${esc(story)}</p>` : "", terms: DEFAULT_TERMS, category: "Community Meetup", subs: [CATEGORIES["Community Meetup"][0]], city: "Mumbai",
+    venueStatus: place ? "Decided" : "To be announced", venue: place, images: cover ? [cover] : [], youtube: "",
+    dateFrom: st.when, dateTo: st.when, start: { h, m }, end: { h: "", m: "" }, showEnd: false,
+    tickets: [{ id: "t" + Date.now().toString(36), type: "guest", name: plan ? "Guest Ticket" : "Free entry", paid: false, qty: String(st.spots), order: "single", groupSize: "", price: "", gst: "No GST",
+      saleEnd: { mode: "start", date: "", h: "", m: "" }, tag: "", includes: "", enabled: true, status: "Live" }],
+    organizers: plan ? [] : [{ holder: who || "", email: s.user.email || "" }], submitted: true, submittedAt: Date.now(),
+  };
+  await saveEvents([ev]);
+  if (!EVENTS.some((e) => e.eventId === ev.id)) EVENTS.push(asLineupEvent(ev)); // it shows in the feed straight away
+  return ev;
+}
 
 /** The four kinds of post: label, small picture, and the line that says what it is. */
 export const TYPES = {
@@ -144,20 +294,25 @@ function cropEditor(src, toast, cut) {
 }
 
 /**
- * opts: { toast, places, writePlaces, newId, kinds, onSaved, cut, avatar, enhanceSelects }  (cut = the site's cut-letter heading maker)
+ * opts: { toast, places, writePlaces, newId, kinds, onSaved, cut, avatar, enhanceSelects, edit, signIn, who }
+ * (cut = the site's cut-letter heading maker, signIn = opens the sign-in sheet, who = the person's name for a hosted event)
  * Returns a function that closes the sheet.
  */
 export function openPost(opts) {
-  const { toast, places, writePlaces, newId, kinds = {}, onSaved, cut, avatar, enhanceSelects: enhance, edit } = opts;
+  const { toast, places, writePlaces, newId, kinds = {}, onSaved, cut, avatar, enhanceSelects: enhance, edit, signIn, who } = opts;
+  // A new post goes to the server when it is set up; an edit goes wherever the post already lives
+  const live = edit ? !!edit.server : postsLive();
+  // what an edit may switch to: a hosting post or Sponty plan has its event behind it, so it stays what it is
+  const kindsShown = edit?.server ? (edit.type === "host" || edit.type === "plan" ? [edit.type] : ["went", "going"]) : Object.keys(TYPES);
   const prev = document.activeElement;
   const t0 = today();
   const picks = [
     ...EVENTS.filter((e) => e.date >= t0).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, past: false })),
     ...PAST.map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, past: true })),
   ];
-  const st = { type: "went", ref: null, title: "", area: AREAS[0], rate: "", vibes: [], buddy: false, when: "", spots: 8, text: "", link: "", photos: [], big: [] };
+  const st = { type: "went", ref: null, title: "", area: AREAS[0], rate: "", vibes: [], buddy: false, when: "", time: "", spots: 8, text: "", link: "", photos: [], big: [], made: null };
   // Editing one of your own posts: start from what it already says.
-  if (edit) Object.assign(st, { type: edit.type, ref: edit.ref || null, title: edit.title, area: edit.area || AREAS[0], rate: edit.rate || "", vibes: (edit.vibes || []).slice(), buddy: !!edit.buddy, when: edit.when || "", spots: edit.spots || 8, text: edit.text || "", link: edit.link || "", photos: (edit.photos || []).slice() });
+  if (edit) Object.assign(st, { type: edit.type, ref: edit.ref || null, title: edit.title, area: edit.area || AREAS[0], rate: edit.rate || "", vibes: (edit.vibes || []).slice(), buddy: !!edit.buddy, when: edit.when || "", time: edit.time || "", spots: edit.spots || 8, text: edit.text || "", link: edit.link || "", photos: (edit.photos || []).slice() });
 
   const back = document.createElement("div");
   back.className = "po-back";
@@ -222,10 +377,14 @@ export function openPost(opts) {
     if (st.type === "went") return `<div class="po-sec"><p class="po-lab">How was it?</p><div class="po-rates">${Object.entries(RATES).map(([k, [em, l]]) => `<button type="button" class="po-rate ${st.rate === k ? "on" : ""}" data-rate="${k}" aria-pressed="${st.rate === k}"><span>${em}</span>${l}</button>`).join("")}</div></div>
       <div class="po-sec"><p class="po-lab">The vibe <small>(pick up to 3)</small></p><div class="po-chips">${VIBES.map((v) => `<button type="button" class="po-chip ${st.vibes.includes(v) ? "on" : ""}" data-vibe="${esc(v)}" aria-pressed="${st.vibes.includes(v)}">${esc(v)}</button>`).join("")}</div></div>`;
     if (st.type === "going") return `<div class="po-sec"><div class="po-chips"><button type="button" class="po-chip ${st.buddy ? "on" : ""}" data-buddy aria-pressed="${st.buddy}">👯 Looking for a buddy to come with me</button></div></div>`;
+    // an edit changes the post only: the day, time, place and spots belong to the event, which the host changes in the dashboard
+    if (edit?.server) return `<p class="po-hint">To change the day, time, place or spots, edit your ${st.type === "plan" ? "plan" : "event"} in the <a href="/dashboard.html">host dashboard</a>.</p>`;
     return `<div class="po-sec po-two"><div><span class="po-lab">When</span><button type="button" class="po-datebtn" id="po-datebtn" aria-expanded="false" aria-controls="po-cal"><span id="po-datelabel" class="${st.when ? "" : "ph"}">${st.when ? esc(longDate(st.when)) : "Select date…"}</span><span aria-hidden="true">▾</span></button></div>
-        <div><span class="po-lab">Spots open</span><span class="po-step"><button type="button" data-spots="-1" aria-label="Fewer spots">−</button><b id="po-spots">${st.spots}</b><button type="button" data-spots="1" aria-label="More spots">+</button></span></div></div>
+        <div><label class="po-lab" for="po-time">Starts at</label><input id="po-time" type="time" class="po-in po-time" value="${esc(st.time)}" /></div></div>
       <div class="po-cal" id="po-cal" hidden></div>
-      <div class="po-sec"><label class="po-lab" for="po-area">Where</label><select id="po-area" class="po-in sp-in">${AREAS.map((a) => `<option ${a === st.area ? "selected" : ""}>${a}</option>`).join("")}</select></div>`;
+      <div class="po-sec po-two"><div><label class="po-lab" for="po-area">Where</label><select id="po-area" class="po-in sp-in">${AREAS.map((a) => `<option ${a === st.area ? "selected" : ""}>${a}</option>`).join("")}</select></div>
+        <div><span class="po-lab">Spots open</span><span class="po-step"><button type="button" data-spots="-1" aria-label="Fewer spots">−</button><b id="po-spots">${st.spots}</b><button type="button" data-spots="1" aria-label="More spots">+</button></span></div></div>
+      ${live ? `<p class="po-hint">${st.type === "plan" ? "Posting makes a real Sponty plan: people ask to join and you accept them." : "Posting makes a real free event with these spots. For paid tickets, use the host dashboard."}</p>` : ""}`;
   };
   // "add photos": little tilted polaroids in a row. The last one is a dashed "+" polaroid that opens the picker (up to 3 photos).
   const TILT = [-4, 3, -2];
@@ -237,7 +396,7 @@ export function openPost(opts) {
     back.classList.remove("po-find");
     sheet.innerHTML = `<header class="po-head">${edit ? "" : `<button type="button" class="po-back-btn" aria-label="Back to events">‹</button>`}<div class="po-marq" id="po-t" role="heading" aria-level="2" aria-label="${esc(st.ref ? st.title : "Your post")}"><div class="po-track"><h2 class="po-title cut">${esc(st.ref ? st.title : "Your post")}</h2><h2 class="po-title cut" aria-hidden="true">${esc(st.ref ? st.title : "Your post")}</h2></div></div><button type="button" class="po-x" aria-label="Close">${CLOSE}</button></header>
       ${st.ref ? "" : `<div class="po-sec"><label class="po-lab" for="po-name">What's it called?</label><input id="po-name" class="po-in" maxlength="80" placeholder="Event, plan or hidden gem" value="${esc(st.title)}" autocomplete="off" /></div>`}
-      <div class="po-types" role="tablist">${Object.entries(TYPES).map(([k, t]) => `<button type="button" role="tab" class="po-type ${st.type === k ? "on" : ""}" data-type="${k}" aria-selected="${st.type === k}"><span>${t.em}</span>${t.label}</button>`).join("")}</div>
+      <div class="po-types" role="tablist">${Object.entries(TYPES).filter(([k]) => kindsShown.includes(k)).map(([k, t]) => `<button type="button" role="tab" class="po-type ${st.type === k ? "on" : ""}" data-type="${k}" aria-selected="${st.type === k}"><span>${t.em}</span>${t.label}</button>`).join("")}</div>
       <div class="po-var">${varBlock()}</div>
       <div class="po-sec"><p class="po-lab">Add photos <small>(up to ${MAX_PHOTOS})</small></p><div class="po-strip" id="po-ph">${photoRow()}</div></div>
       <div class="po-sec po-say"><span class="po-me" aria-hidden="true">${avatar ? avatar() : ""}</span>
@@ -274,7 +433,7 @@ export function openPost(opts) {
     const drawPhotos = () => { ph.innerHTML = photoRow(); bindPhotos(); };
     // While a photo is still being made smaller, "Post it" waits, so the post is never saved without it
     let busy = 0;
-    const setBusy = (d) => { busy += d; save.disabled = busy > 0; save.textContent = busy > 0 ? "Adding photo…" : saveLabel; };
+    const setBusy = (d, label = "Adding photo…") => { busy += d; save.disabled = busy > 0; save.textContent = busy > 0 ? label : saveLabel; };
     const bindPhotos = () => {
       ph.querySelectorAll("input").forEach((inp) => inp.addEventListener("change", async (e) => {
         setBusy(1);
@@ -293,17 +452,28 @@ export function openPost(opts) {
       }));
     };
     bindPhotos(); wireVar();
-    save.addEventListener("click", async () => {
-      if (busy) return;
+    let saving = false;
+    save.addEventListener("click", () => {
+      if (busy || saving) return;
+      saving = true;
+      attempt().finally(() => { saving = false; });
+    });
+    async function attempt() {
       const title = (st.ref ? st.title : ($("#po-name")?.value ?? st.title)).trim();
       const story = text.value.trim(), link = st.link.trim();
       if (!title) { say("Give it a name first."); $("#po-name")?.focus(); return; }
-      if (link && safeUrl(link) === "#") { say("That link doesn't look right. Start it with https://"); return; }
+      if (link && !safeUrl(link).startsWith("https://")) { say("That link doesn't look right. Start it with https://"); return; }
       if (!story && !st.photos.length && !st.rate && !st.vibes.length) { say("Add a line, a photo or a vibe first."); text.focus(); return; }
       const host = st.type === "host" || st.type === "plan";
       // Only hosting an event or planning a Sponty needs the identity check. Sharing how an event went, or that you are going, does not.
       const wasHost = edit && (edit.type === "host" || edit.type === "plan"); // already a hosting post, so it was checked when it was made
+      if (live && host && !edit) { // the real event needs a day and a start time, and a line about what's happening
+        if (!st.when || !/^\d{2}:\d{2}$/.test(st.time)) { say("Pick the day and the start time."); return; }
+        if (new Date(`${st.when}T${st.time}`) <= new Date()) { say("That start time has already passed. Pick a later time."); return; }
+        if (!story) { say("Say what's happening first."); text.focus(); return; }
+      }
       if (host && !wasHost && !(await needVerified(st.type === "host" ? "host" : "plan"))) { say("Verify your identity to post this kind of event."); return; }
+      if (live) return saveLive(title, story, link, host);
       const post = { id: newId(), type: st.type, title, ref: st.ref, area: st.area, text: story, photos: st.photos.slice(), link: link ? safeUrl(link) : "",
         rate: st.type === "went" ? st.rate : "", vibes: st.type === "went" ? st.vibes.slice() : [], buddy: st.type === "going" && st.buddy,
         when: host ? st.when : "", spots: host ? st.spots : 0, at: Date.now() };
@@ -315,7 +485,54 @@ export function openPost(opts) {
       const gone = edit ? edit.title : title; // an edit may have changed the name, so clear the old list entry too
       if (list || edit) writePlaces([...(place ? [place] : []), ...places().filter((x) => x.src !== title && x.src !== gone)]);
       close(); toast(edit ? "Saved ✓" : "Posted ✓"); onSaved?.(post);
-    });
+    }
+
+    /** Posting to the account: photos up first, then (for "I'm hosting" and "Sponty plan") the real event, then the post itself. */
+    async function saveLive(title, story, link, host) {
+      const s = await currentSession().catch(() => null);
+      if (!s) { say("Sign in to share your post."); signIn?.(); return; }
+      setBusy(1, edit ? "Saving…" : "Posting…");
+      let made = [], cover = "";
+      // an event already made for this same post (the post failed, and the sheet was closed and opened again) is used again
+      const again = [st.type, title, st.when, st.time].join("|");
+      if (host && !edit && !st.made && madeFor.has(again)) st.made = madeFor.get(again);
+      try {
+        if (host && !edit && !st.made) { // the event's cover is its own copy, so changing the event's photos never touches the post's
+          if (String(st.photos[0] || "").startsWith("data:")) cover = await uploadImage(s, await asBlob(st.photos[0]), "events");
+          try { st.made = await makeEvent(s, st, title, story, cover, who?.()); } catch (e) { removeImages(s, [cover]); throw Object.assign(e, { event: true }); }
+          madeFor.set(again, st.made);
+        }
+        const up = await uploadPhotos(s, st.photos); made = up.made;
+        const ev = st.made ? null : realEvent(st.ref);
+        const body = { kind: st.type, title, body: story, area: st.area || null, rating: st.type === "went" ? st.rate || null : null, vibes: st.type === "went" ? st.vibes.slice() : [],
+          buddy: st.type === "going" && st.buddy, link: link ? safeUrl(link) : null, photos: up.urls };
+        if (!edit) body.event_id = st.made ? st.made.id : ev?.eventId || null;
+        const post = await send(s, body, edit?.id);
+        if (edit) removeImages(s, (edit.photos || []).filter((u) => !up.urls.includes(u))); // photos taken off the post
+        // The same event also lands in the right list on the profile (and "I went" on a real event that has started marks it attended)
+        const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: st.area, list, src: title } : null;
+        const gone = edit ? edit.title : title;
+        if (list || edit) writePlaces([...(place ? [place] : []), ...places().filter((x) => x.src !== title && x.src !== gone)]);
+        if (!edit && st.type === "went" && ev && ev.date && ev.date <= today()) {
+          const att = read(ATT, []);
+          if (!att.some((a) => a.ref === ev.id)) write(ATT, [{ ref: ev.id, mood: { fav: "love", rec: "like", ok: "meh" }[st.rate] || "love", note: "", at: Date.now() }, ...att]);
+        }
+        madeFor.delete(again);
+        forgetPosts(); close(); toast(edit ? "Saved ✓" : st.made ? `Posted ✓ Your ${st.type === "plan" ? "plan" : "event"} is live` : "Posted ✓"); onSaved?.(post);
+      } catch (e) {
+        removeImages(s, made);
+        setBusy(-1);
+        const what = st.type === "plan" ? "plan" : "event";
+        say(e.event ? `Couldn't create your ${what}. Check your connection and try again.`
+          : st.made ? `Your ${what} is live, but the post didn't go through${e.status === 429 ? " (that's a lot of posts in an hour)" : ""}. ` +
+            `Tap "Post it" ${e.status === 429 ? "a little later" : "again"} to post about it; it won't make a second ${what}.`
+          : e.status === 429 ? "That's a lot of posts in an hour. Try again a little later."
+          : e.status === 401 ? "You've been signed out. Sign in again to post."
+          : typeof e.detail === "string" ? e.detail
+          : (!e.status && imageMessage(e)) || "Couldn't post. Check your connection and try again.");
+        return;
+      }
+    }
   }
 
   function wireVar() {
@@ -361,6 +578,7 @@ export function openPost(opts) {
       });
     }
     sheet.querySelector("#po-area")?.addEventListener("change", (e) => { st.area = e.target.value; });
+    sheet.querySelector("#po-time")?.addEventListener("input", (e) => { st.time = e.target.value; });
     if (enhance && sheet.querySelector("#po-area")) enhance(sheet.querySelector("#po-area").parentElement);
     sheet.querySelectorAll("[data-spots]").forEach((b) => b.addEventListener("click", () => { st.spots = Math.min(99, Math.max(1, st.spots + +b.dataset.spots)); sheet.querySelector("#po-spots").textContent = st.spots; }));
   }
@@ -372,19 +590,30 @@ export function openPost(opts) {
   return close;
 }
 
+/** A short line under a post: taken down by staff (only its author sees that), or kept only on this device. */
+export const postNote = (p) => (p.hidden ? `<p class="mp-note">Taken down by PBJ${p.hiddenReason ? `: ${esc(p.hiddenReason)}` : ""}. Only you can see it.</p>`
+  : !p.server && postsLive() ? `<p class="mp-note">Only on this device. ${p.type === "host" || p.type === "plan" ? "Post it again to make the real event." : "It moves to your account when you sign in."}</p>` : "");
+
 /** One of your posts as a card (used on the profile "Posts" tab). */
 export function postCard(p, kinds = {}) {
-  const t = TYPES[p.type] || TYPES.went, rate = RATES[p.rate];
-  const meta = [p.area, p.when ? shortDate(p.when) : "", p.spots ? p.spots + " spots" : ""].filter(Boolean).join(" · ");
+  const t = TYPES[p.type] || TYPES.went, rate = RATES[p.rate], day = p.when || p.event?.day || "";
+  const meta = [p.area, day ? shortDate(day) : "", p.spots ? p.spots + " spots" : ""].filter(Boolean).join(" · ");
+  const link = p.link && safeUrl(p.link) !== "#" ? safeUrl(p.link) : "";
   return `<article class="mp-card" data-pid="${esc(p.id)}">
-    <header><span class="mp-type">${t.em} ${esc(t.label)}</span><span class="mp-acts"><button type="button" class="mp-edit" data-pedit="${esc(p.id)}">Edit</button><button type="button" class="mp-del" data-pdel="${esc(p.id)}" aria-label="Delete this post">×</button></span></header>
-    <h3>${esc(p.title)}</h3>${meta ? `<p class="mp-meta">${esc(meta)}</p>` : ""}
+    <header><span class="mp-type">${t.em} ${esc(t.label)}</span>${p.mine === false ? "" : `<span class="mp-acts"><button type="button" class="mp-edit" data-pedit="${esc(p.id)}">Edit</button><button type="button" class="mp-del" data-pdel="${esc(p.id)}" aria-label="Delete this post">×</button></span>`}</header>
+    ${postNote(p)}<h3>${esc(p.title)}</h3>${meta ? `<p class="mp-meta">${esc(meta)}</p>` : ""}
+    ${p.event?.id ? `<a class="mp-link" href="${esc(eventHref(p.event))}">${p.type === "plan" ? "Open the plan" : "Open the event"} →</a>` : ""}
     ${p.photos?.length ? `<div class="mp-photos n${p.photos.length}">${p.photos.map((u) => safeImg(u) ? `<img src="${esc(safeImg(u))}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />` : "").join("")}</div>` : ""}
     ${p.text ? `<p class="mp-text">${esc(p.text)}</p>` : ""}
     ${rate || p.vibes?.length || p.buddy ? `<div class="po-chips mp-tags">${rate ? `<span class="po-chip on">${rate[0]} ${esc(rate[1])}</span>` : ""}${(p.vibes || []).map((v) => `<span class="po-chip">${esc(v)}</span>`).join("")}${p.buddy ? `<span class="po-chip on">👯 Looking for a buddy</span>` : ""}</div>` : ""}
-    ${p.link ? `<a class="mp-link" href="${esc(p.link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}
+    ${link ? `<a class="mp-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}
   </article>`;
 }
+/** Where a post's event opens: its screen in the app when the lineup has it, else its own public page. */
+export const eventHref = (ev) => {
+  const e = EVENTS.find((x) => x.eventId === ev.id);
+  return e ? `#/e/${e.id}` : `/e/${encodeURIComponent(ev.id)}`;
+};
 
 /** Photo viewer: tap any photo on a post to see it big and clear; arrows, swipe or the keyboard move between a post's photos.
  *  label: what screen readers hear for the viewer and the photo (say, "Asha's profile photo"). */
