@@ -2,7 +2,8 @@
   - GET    /api/events/{id}/comments   the comments on an event, newest first (anyone who may see the event)
   - POST   /api/events/{id}/comments   write one (signed in); the event's host gets a note in the bell
   - DELETE /api/comments/{id}          the writer, or the event's host, takes one down
-  - GET/POST /api/posts/{key}/comments   the same for a post (key: "post:t3" for a shared sample post, "mine:<your id>:<post id>" for your own)
+  - GET/POST /api/posts/{key}/comments   the same for a post (key: "post:<post id>" for a real post, "post:t3" for a shared sample
+                                          post, "mine:<your id>:<post id>" for one kept on your device)
   - GET    /api/comment-counts?ids=…   how many comments each of up to 50 events or posts has (for the little bubble)
 
 The table is in supabase/migrations/…_event_comments.sql and only this server touches it, so every route checks who is asking:
@@ -22,10 +23,12 @@ from app.db import get_db
 router = APIRouter(tags=["comments"])
 Db = Annotated[Connection, Depends(get_db)]
 EventId = Annotated[str, Path(pattern=r"^[a-z0-9-]{3,40}$")]
-PostKey = Annotated[str, Path(pattern=r"^(post:[A-Za-z0-9_-]{1,30}|mine:[0-9a-f-]{36}:[A-Za-z0-9_-]{1,30})$")]
+KEY = r"^(post:[A-Za-z0-9_-]{1,30}|post:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|mine:[0-9a-f-]{36}:[A-Za-z0-9_-]{1,30})$"
+PostKey = Annotated[str, Path(pattern=KEY)]
 HOURLY = 20  # per person, so one account can't flood an event
 SHOWN = 100
-POST_KEY = re.compile(r"^(post:[A-Za-z0-9_-]{1,30}|mine:[0-9a-f-]{36}:[A-Za-z0-9_-]{1,30})$")
+POST_KEY = re.compile(KEY)
+REAL_POST = re.compile(r"^post:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$")  # a post on the server (posts.py)
 EVENT_ID = re.compile(r"^[a-z0-9-]{3,40}$")
 
 
@@ -45,13 +48,27 @@ def _event(db: Connection, event_id: str, viewer) -> dict:
     return row
 
 
-def _post(key: str, viewer, writing: bool = False) -> None:
-    """A post's comments: shared sample posts are open to everyone; someone's own post only to them."""
+def _post(db: Connection, key: str, viewer, writing: bool = False):
+    """A post's comments. A real post: whoever may see the post (signed in; not taken down by staff, and the author's profile
+    is public, unless it's your own); nobody writes on one staff took down. Shared sample posts are open to everyone; a post
+    kept on someone's device only to them. Returns the real post's author (who may also remove comments on it), else None."""
+    real = REAL_POST.match(key)
+    if real:
+        row = db.execute(
+            """select p.author_id, p.hidden_at is not null as hidden, a.public_profile from public.posts p
+               join public.profiles a on a.id = p.author_id where p.id = %s""", (real.group(1),)).fetchone()
+        mine = row is not None and viewer is not None and row["author_id"] == viewer.id
+        if row is None or not mine and (viewer is None or row["hidden"] or not row["public_profile"]):
+            raise HTTPException(404, "Post not found")
+        if writing and row["hidden"]:
+            raise HTTPException(409, "This post was taken down")
+        return row["author_id"]
     if key.startswith("mine:"):
         if viewer is None or key.split(":")[1] != str(viewer.id):
             raise HTTPException(404, "Post not found")
     elif writing and viewer is None:
         raise HTTPException(401, "Sign in to comment")
+    return None
 
 
 def _shape(r: dict, viewer_id, host_id) -> dict:
@@ -117,28 +134,31 @@ def _write(db: Connection, user, where_col: str, subject, text: str) -> tuple[di
 
 @router.get("/posts/{key}/comments")
 def list_post_comments(key: PostKey, viewer: OptionalUser, db: Db) -> dict:
-    _post(key, viewer)
-    return _list(db, "c.post_key = %s", key, viewer, None)
+    author = _post(db, key, viewer)
+    return _list(db, "c.post_key = %s", key, viewer, author)
 
 
 @router.post("/posts/{key}/comments", status_code=201)
 def add_post_comment(key: PostKey, body: CommentIn, user: LoggedIn, db: Db) -> dict:
-    _post(key, user, writing=True)
+    author = _post(db, key, user, writing=True)
     text = body.body.strip()
     if not text:
         raise HTTPException(422, "Write something first")
     row, me = _write(db, user, "post_key", key, text)
-    return _shape({**row, "body": text, "user_id": user.id, **me}, user.id, None)
+    return _shape({**row, "body": text, "user_id": user.id, **me}, user.id, author)
 
 
 @router.delete("/comments/{comment_id}", status_code=204)
 def delete_comment(comment_id: int, user: LoggedIn, db: Db) -> Response:
     row = db.execute(
-        """select c.user_id, e.host_id from public.event_comments c left join public.events e on e.id = c.event_id where c.id = %s""", (comment_id,)).fetchone()
+        """select c.user_id, coalesce(e.host_id, p.author_id) as host_id from public.event_comments c
+           left join public.events e on e.id = c.event_id
+           left join public.posts p on c.post_key = 'post:' || p.id::text
+           where c.id = %s""", (comment_id,)).fetchone()
     if row is None:
         raise HTTPException(404, "Comment not found")
     if user.id not in (row["user_id"], row["host_id"]):
-        raise HTTPException(403, "You can only remove your own comments, or comments on your own event")
+        raise HTTPException(403, "You can only remove your own comments, or comments on your own event or post")
     db.execute("delete from public.event_comments where id = %s", (comment_id,))
     return Response(status_code=204)
 
@@ -147,7 +167,13 @@ def delete_comment(comment_id: int, user: LoggedIn, db: Db) -> Response:
 def counts(viewer: OptionalUser, db: Db, ids: Annotated[str, Query(max_length=4500)]) -> dict:  # room for 50 keys of up to ~85 characters
     every = list(dict.fromkeys(ids.split(",")))[:50]
     out: dict = {}
-    keys = [k for k in every if POST_KEY.match(k) and (not k.startswith("mine:") or (viewer and k.split(":")[1] == str(viewer.id)))]
+    keys = [k for k in every if POST_KEY.match(k) and not REAL_POST.match(k) and (not k.startswith("mine:") or (viewer and k.split(":")[1] == str(viewer.id)))]
+    real = [m.group(1) for m in map(REAL_POST.match, every) if m]
+    if real and viewer:  # real posts count only when the reader may see them (the same rule as reading their comments)
+        keys += [r["k"] for r in db.execute(
+            """select 'post:' || p.id::text as k from public.posts p join public.profiles a on a.id = p.author_id
+               where p.id = any(%s::uuid[]) and (p.author_id = %s or (p.hidden_at is null and a.public_profile))""",
+            (real, viewer.id)).fetchall()]
     if keys:
         out.update({r["post_key"]: r["n"] for r in db.execute(
             "select post_key, count(*) as n from public.event_comments where post_key = any(%s) group by post_key", (keys,)).fetchall()})
