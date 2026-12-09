@@ -228,6 +228,32 @@ const screens = {
     view.querySelectorAll("[data-chat]").forEach((b) => b.addEventListener("click", () => { location.hash = `#/chat?event=${encodeURIComponent(b.dataset.chat)}`; }));
   },
 
+  async posts() {
+    const show = params().get("show") || "all";
+    const rows = await api(`/admin/posts?${query()}`);
+    const KIND = { went: "I went", going: "I'm going", host: "I'm hosting", plan: "Sponty plan" };
+    view.innerHTML = head("Posts", "What members share on For you. Take down anything that shouldn't be on PBJ (its author still sees it, with your reason).") +
+      `<div class="bo-tools">${searchBox("Search words, handle or email")}${chips("show", [["all", "All"], ["reported", "Reported"], ["hidden", "Taken down"]], show)}</div>` +
+      (rows.length ? table(["Post", "By", "When", "Status", ""], rows.map((p) => {
+        const cover = img((p.photos || [])[0]);
+        const pills = [p.hidden_at ? `<span class="bo-pill hidden" title="${esc(p.hidden_reason)}">Taken down</span>` : `<span class="bo-pill live">Live</span>`,
+          p.reports ? `<span class="bo-pill open">${esc(plural(p.reports, "report"))}</span>` : ""].join("");
+        return `<tr>
+          ${td("Post", `<div class="bo-who">${cover ? `<img class="bo-thumb" src="${esc(cover)}" alt="" loading="lazy" />` : `<span class="bo-thumb"></span>`}<div><span class="bo-title">${esc(p.title)}</span><span class="bo-sub">${esc([KIND[p.kind] || p.kind, p.body].filter(Boolean).join(" · "))}</span>${p.hidden_reason ? `<span class="bo-sub">Taken down: ${esc(p.hidden_reason)}</span>` : ""}</div></div>`)}
+          ${td("By", `<span class="bo-title">${esc(p.full_name || "—")}</span><span class="bo-sub">@${esc(p.handle || "")} · ${esc(p.author_email || "")}</span>`)}
+          ${td("When", `${esc(when(p.created_at))}${p.edited_at ? `<span class="bo-sub">Edited</span>` : ""}`)}
+          ${td("Status", pills)}
+          ${td("", p.hidden_at ? `<button class="bo-btn small" data-unhide="${esc(p.id)}">Show again</button>` : `<button class="bo-btn small" data-hide="${esc(p.id)}">Take down</button>`, "actions")}
+        </tr>`;
+      })) : empty("No posts here."));
+    wireTools("posts");
+    view.querySelectorAll("[data-unhide]").forEach((b) => b.addEventListener("click", () => act(() => api(`/admin/posts/${b.dataset.unhide}/unhide`, { method: "POST" }), "It's back on the site")));
+    view.querySelectorAll("[data-hide]").forEach((b) => b.addEventListener("click", async () => {
+      const reason = await ask({ title: "Take this post down?", text: "It leaves every feed and profile straight away, and its comments close. Its author still sees it, with your reason.", field: "Why (its author sees this)", confirm: "Take it down", danger: true });
+      if (reason) act(() => api(`/admin/posts/${b.dataset.hide}/hide`, { method: "POST", body: { reason } }), "Taken down");
+    }));
+  },
+
   async chat() {
     const id = params().get("event") || "";
     const [ev, msgs] = await Promise.all([api(`/admin/events/${encodeURIComponent(id)}`), api(`/admin/events/${encodeURIComponent(id)}/messages`)]);
@@ -312,7 +338,7 @@ const screens = {
     view.innerHTML = head("Reports", "What members flagged. Look at it, act on the event or person, then mark it done.") +
       `<div class="bo-tools">${chips("show", [["open", "Open"], ["resolved", "Resolved"], ["dismissed", "Dismissed"], ["all", "All"]], show)}</div>` +
       (rows.length ? table(["About", "Why", "From", "Sent", ""], rows.map((r) => `<tr>
-        ${td("About", `<span class="bo-pill">${esc(r.target_kind)}</span><span class="bo-title">${esc(r.target_label || r.target_id)}</span>${r.target_kind === "event" ? `<a class="bo-sub" href="#/events?q=${encodeURIComponent(r.target_id)}">Open in Events</a>` : ""}`)}
+        ${td("About", `<span class="bo-pill">${esc(r.target_kind)}</span><span class="bo-title">${esc(r.target_label || r.target_id)}</span>${r.target_kind === "event" ? `<a class="bo-sub" href="#/events?q=${encodeURIComponent(r.target_id)}">Open in Events</a>` : r.target_kind === "post" ? `<a class="bo-sub" href="#/posts?show=reported">Open in Posts</a>` : ""}`)}
         ${td("Why", `<span class="bo-title">${esc(r.reason)}</span>${r.note ? `<span class="bo-note bo-sub">${esc(r.note)}</span>` : ""}`)}
         ${td("From", `${esc(r.reporter_name || "Deleted account")}${r.reporter_handle ? `<span class="bo-sub">@${esc(r.reporter_handle)}</span>` : ""}`)}
         ${td("Sent", `${esc(when(r.created_at))}${r.status !== "open" ? `<span class="bo-sub">${esc(r.status)} ${esc(when(r.resolved_at))}</span>` : ""}`)}
