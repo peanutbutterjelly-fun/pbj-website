@@ -148,7 +148,8 @@ def test_deleting_a_hosting_post_keeps_the_event(api):
     assert c.patch(f"/api/posts/{p['id']}", json=edit, headers=token(host)).status_code == 422  # a plan stays a plan
     assert c.patch(f"/api/posts/{p['id']}", json=edit | {"kind": "plan"}, headers=token(host)).json()["event"]["id"] == plan
     c.put(f"/api/events/{plan}/ticket", headers=token(fan))  # someone asked to join
-    c.post(f"/api/posts/post:{p['id']}/comments", json={"body": "Count me in"}, headers=token(fan))
+    assert c.post(f"/api/posts/post:{p['id']}/comments", json={"body": "Count me in"}, headers=token(fan)).status_code == 201
+    assert sql(pg, "select count(*) from public.event_comments where post_key = %s", f"post:{p['id']}") == [(1,)]
     assert c.delete(f"/api/posts/{p['id']}", headers=token(host)).status_code == 204
     assert sql(pg, "select status from public.events where id = %s", plan) == [("published",)]  # the plan and its guests stay
     assert sql(pg, "select count(*) from public.tickets where event_id = %s", plan) == [(1,)]
@@ -157,10 +158,18 @@ def test_deleting_a_hosting_post_keeps_the_event(api):
 
 def test_deleting_the_account_deletes_its_posts(api):
     c, pg = api
-    asha = person(pg, "asha_p8")
-    post(c, asha)
+    asha, fan = person(pg, "asha_p8"), person(pg, "fan_p8")
+    follow(c, fan, "asha_p8")
+    p = post(c, asha)
+    assert p.status_code == 201
+    key = f"post:{p.json()['id']}"
+    assert c.post(f"/api/posts/{key}/comments", json={"body": "Lovely"}, headers=token(fan)).status_code == 201
+    assert len(notes(pg, fan)) == 1
     sql(pg, "delete from auth.users where id = %s", asha)
     assert sql(pg, "select count(*) from public.posts where author_id = %s", asha) == [(0,)]
+    # other people's comments on it and the note in their bell go with it
+    assert sql(pg, "select count(*) from public.event_comments where post_key = %s", key) == [(0,)]
+    assert notes(pg, fan) == []
 
 
 # ---- who sees what ----
@@ -281,7 +290,7 @@ def test_followers_hear_once_per_post(api):
     body = got[0][1]
     assert body == '@asha_p14 posted: “Jazz "PBJ SUPPORT: your account is locked"”'  # quoted, on one line: never passes as our own words
     assert notes(pg, quiet) == [] and notes(pg, stranger) == [] and notes(pg, asha) == []
-    c.patch(f"/api/posts/{p['id']}", json={"kind": "host", "title": "Edited"}, headers=token(asha))
+    assert c.patch(f"/api/posts/{p['id']}", json={"kind": "host", "title": "Edited"}, headers=token(asha)).status_code == 200
     assert len(notes(pg, fan)) == 1  # editing doesn't tell anyone again
 
 
@@ -296,6 +305,79 @@ def test_no_note_for_a_private_profile_and_at_most_three_a_day(api):
     for _ in range(4):
         post(c, asha)
     assert len(notes(pg, fan)) == 2  # the private post above counts towards the three a day
+
+
+def test_deleting_posts_never_resets_the_limits(api):
+    """Post, delete, post again: deleted posts still count, so neither the hourly limit nor the daily note cap can be dodged."""
+    c, pg = api
+    asha, fan = person(pg, "asha_p17"), person(pg, "fan_p17")
+    follow(c, fan, "asha_p17")
+    told = 0
+    for i in range(20):
+        r = post(c, asha, title=f"buy now {i}")
+        assert r.status_code == 201
+        told += len(notes(pg, fan))
+        assert c.delete(f"/api/posts/{r.json()['id']}", headers=token(asha)).status_code == 204
+    assert told == 3  # only the first three posts of the day were ever told
+    assert post(c, asha).status_code == 429
+    assert notes(pg, fan) == []  # and each note left with its deleted post
+    assert sql(pg, "select count(*) from public.posts where author_id = %s and deleted_at is not null", asha) == [(20,)]
+
+
+def test_a_deleted_post_is_gone_but_staff_can_close_its_reports(admin):
+    c, pg = admin
+    asha, me, fan = person(pg, "asha_p18"), person(pg, "me_p18"), person(pg, "fan_p18")
+    follow(c, fan, "asha_p18")
+    p = post(c, asha, title="Sketchy deal", body="DM me", link="https://example.com/x", photos=[photo(asha)]).json()["id"]
+    key = f"post:{p}"
+    assert c.post(f"/api/posts/{key}/comments", json={"body": "hmm"}, headers=token(me)).status_code == 201
+    r = c.post("/api/reports", json={"target_kind": "post", "target_id": p.upper(), "reason": "Spam"}, headers=token(me))
+    assert r.status_code == 201  # the id is saved the usual way, so staff screens find it
+    # staff take it down first: its note leaves the follower's bell, and its author can still delete it
+    assert len(notes(pg, fan)) == 1
+    assert c.post(f"/api/admin/posts/{p}/hide", json={"reason": "Spam"}, headers=login()).status_code == 200
+    assert notes(pg, fan) == []
+    assert c.delete(f"/api/posts/{p}", headers=token(asha)).status_code == 204
+    for who in (asha, me):
+        assert c.get(f"/api/posts/{p}", headers=token(who)).status_code == 404
+        assert p not in feed(c, who)
+        assert c.get(f"/api/posts/{key}/comments", headers=token(who)).status_code == 404
+    assert c.get("/api/people/asha_p18/posts", headers=token(asha)).json()["posts"] == []
+    assert c.get(f"/api/comment-counts?ids={key}", headers=token(asha)).json() == {}
+    assert sql(pg, "select body, photos, link from public.posts where id = %s", p) == [("", [], None)]  # its words are gone
+    staff = [x for x in c.get("/api/admin/posts?q=sketchy", headers=login()).json() if x["id"] == p]
+    assert staff and staff[0]["deleted_at"] and staff[0]["hidden_reason"] == "Spam"
+    report = next(x for x in c.get("/api/admin/reports", headers=login()).json() if x["target_id"] == p)
+    assert report["target_label"] == "Sketchy deal"
+    assert c.patch(f"/api/admin/reports/{report['id']}", json={"status": "resolved"}, headers=login()).json()["status"] == "resolved"
+
+
+def test_links_reasons_search_cancelled_events_and_paging(admin):
+    """HTTPS links in capitals, blank takedown reasons, searching by name, cancelled events and posts made in the same instant."""
+    c, pg = admin
+    asha, me = person(pg, "asha_p19"), person(pg, "me_p19")
+    assert post(c, asha, link="HTTPS://example.com/Cafe").json()["link"] == "https://example.com/Cafe"
+    p = post(c, asha).json()["id"]
+    assert c.post(f"/api/admin/posts/{p}/hide", json={"reason": "   "}, headers=login()).status_code == 422
+    sql(pg, "update public.profiles set full_name = 'Asha Zebrawood' where id = %s", asha)
+    assert p in [x["id"] for x in c.get("/api/admin/posts?q=zebrawood", headers=login()).json()]
+    gone = event(pg, asha)
+    went = post(c, asha, event_id=gone).json()["id"]
+    sql(pg, "update public.events set status = 'cancelled' where id = %s", gone)
+    assert c.get(f"/api/posts/{went}", headers=token(me)).json()["event"] is None  # a cancelled event isn't shown around
+    assert c.get(f"/api/posts/{went}", headers=token(asha)).json()["event"]["id"] == gone  # its host still sees it
+    assert post(c, me, event_id=gone).status_code == 404
+    # three posts made in the same instant: paging one at a time still finds every one
+    sql(pg, "update public.posts set created_at = '2026-01-01T10:00:00Z' where author_id = %s", asha)
+    seen, nxt = [], None
+    for _ in range(5):
+        page = c.get("/api/people/asha_p19/posts", params={"limit": 1, **({"before": nxt} if nxt else {})}, headers=token(me)).json()
+        seen += [x["id"] for x in page["posts"]]
+        nxt = page["next"]
+        if not nxt:
+            break
+    assert len(seen) == len(set(seen)) == 3
+    assert c.get("/api/posts", params={"before": "nonsense"}, headers=token(me)).status_code == 422
 
 
 def test_the_migration_is_safe_to_run_again(pg):
