@@ -3,9 +3,9 @@
 // Nothing is sent anywhere yet: saves, likes and follows are kept in this browser (localStorage).
 import { openComments } from "./comments.js";
 import { needVerified } from "./verify.js";
-import { openPost, myPosts, TYPES, shortDate } from "./spontysPost.js";
+import { openPost, myPosts, TYPES, shortDate, postsLive, postsFor, morePosts, postNote, eventHref } from "./spontysPost.js";
 import { EVENTS } from "./eventsData.js";
-import { apiCall } from "./auth.js";
+import { apiCall, currentSession } from "./auth.js";
 import { upcoming, priceNum, lookUp, searchPicks, words, stepOutside, STEPS } from "./assistant.js";
 import { PEOPLE, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf } from "./people.js";
 import { initEvents } from "./spontysEvents.js";
@@ -122,29 +122,76 @@ export function initScreens(k) {
   app.addEventListener("click", (e) => {
     const post = e.target.closest(".th-post");
     if (!post || e.defaultPrevented || e.target.closest("a, button, input, textarea, summary, [role=button], .th-plan") || String(getSelection())) return;
-    if (post.dataset.go) location.hash = post.dataset.go; else post.querySelector(".fd-cmt")?.click();
+    const go = post.dataset.go || "";
+    if (go.startsWith("#")) location.hash = go; else if (go.startsWith("/e/")) location.href = go; else post.querySelector(".fd-cmt")?.click();
   });
-  /** Your own posts (made with "+" > add an event or gem), laid out like everyone else's. Kept in this browser for now, so only you see them. */
+  /** A post made with "+" > add an event or gem, laid out like the sample thread: one kept in this browser (yours), or a real one from
+   *  the server (anyone's, with who wrote it). */
   const agoOf = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? "just now" : m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; };
   const RATE = { fav: "⭐ Favorite", rec: "👍 Recommend", ok: "🙂 Just okay" };
+  const authorPic = (by) => (safeImg(by.avatar_url) ? `<img class="th-pic" src="${esc(safeImg(by.avatar_url))}" alt="" loading="lazy" />` : bread({ name: by.full_name || by.handle || "?" }));
   const ownPost = (po) => {
-    const me = k.profile(), t = TYPES[po.type] || TYPES.went, name = me.name || "You";
-    const handle = "@" + ((me.handle || me.name || "you").toLowerCase().replace(/[^a-z0-9_.]/g, "") || "you");
-    const ev = upcoming().find((e) => e.title === po.ref), past = !ev && po.ref ? PAST.find((e) => e.title === po.ref) : null;
-    const meta = [po.area, po.when ? shortDate(po.when) : "", po.spots ? po.spots + " spots" : ""].filter(Boolean).join(" · ");
+    const me = k.profile(), t = TYPES[po.type] || TYPES.went, real = !!po.server, by = po.by || {};
+    const mine = real ? po.mine : true, name = real ? by.full_name || by.handle || "Someone" : me.name || "You";
+    const handle = real ? "@" + by.handle : "@" + ((me.handle || me.name || "you").toLowerCase().replace(/[^a-z0-9_.]/g, "") || "you");
+    const home = mine ? "#/profile" : `#/u/${encodeURIComponent(by.handle || "")}`;
+    // the event it points at: a real event from the server (its screen when the lineup has it), or a lineup or sample event by name
+    const real_ev = real && po.event ? EVENTS.find((e) => e.eventId === po.event.id) : null;
+    const ev = real ? (real_ev && !isPast(real_ev) ? real_ev : null) : upcoming().find((e) => e.title === po.ref);
+    const past = real ? (real_ev && isPast(real_ev) ? real_ev : null) : !ev && po.ref ? PAST.find((e) => e.title === po.ref) : null;
+    const meta = [po.area, po.when ? shortDate(po.when) : po.event?.day ? shortDate(po.event.day) : "", po.spots ? po.spots + " spots" : ""].filter(Boolean).join(" · ");
     const card = ev ? evCard(ev) : past ? pastRow(past)
+      : real && po.event ? `<a class="fd-ev" href="${esc(eventHref(po.event))}"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.event.title || po.title)}</b><em>${esc(po.type === "plan" ? "Sponty plan" : "Event")}</em><small>${esc(meta)}</small></span><span></span></a>`
       : `<div class="fd-ev"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.title)}</b><em>${esc(t.label)}</em><small>${esc(meta)}</small></span><span></span></div>`;
     const tags = [RATE[po.rate], ...(po.vibes || []), po.buddy ? "👯 Looking for a buddy" : ""].filter(Boolean);
-    const go = ev || past;
-    return `<article class="fd-post th-post th-own"${go ? ` data-go="#/e/${esc(evId(go))}"` : ""}><a class="fd-av th-av" href="#/profile" aria-label="Your profile">${bread(me)}</a><div class="fd-body">
-      <header class="th-head"><span class="th-who"><a class="th-name" href="#/profile">${esc(name)}</a><small>${esc(handle)} · ${esc(agoOf(po.at))}</small></span><span class="th-you">Only you for now</span></header>${bdg(me.badge)}
-      <p class="th-type">${t.em} ${esc(t.label)}</p>${po.text ? `<p class="fd-text">${esc(po.text)}</p>` : ""}
+    const go = ev || past ? `#/e/${evId(ev || past)}` : real && po.event ? eventHref(po.event) : "";
+    const link = po.link && safeUrl(po.link) !== "#" ? safeUrl(po.link) : "";
+    const side = !real && !postsLive() ? `<span class="th-you">Only you for now</span>` : !mine && by.handle ? fBtn("@" + by.handle) : "";
+    return `<article class="fd-post th-post th-own"${go ? ` data-go="${esc(go)}"` : ""}><a class="fd-av th-av" href="${esc(home)}" aria-label="${esc(mine ? "Your profile" : name + "'s profile")}">${real ? authorPic(by) : bread(me)}</a><div class="fd-body">
+      <header class="th-head"><span class="th-who"><a class="th-name" href="${esc(home)}">${esc(name)}</a><small>${esc(handle)} · ${esc(agoOf(po.at))}</small></span>${side}</header>${bdg(real ? by.badge : me.badge)}
+      ${postNote(po)}<p class="th-type">${t.em} ${esc(t.label)}</p>${po.text ? `<p class="fd-text">${esc(po.text)}</p>` : ""}
       ${po.photos?.length ? `<div class="mp-photos n${po.photos.length}">${po.photos.map((u) => (safeImg(u) ? `<img src="${esc(safeImg(u))}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />` : "")).join("")}</div>` : ""}
       ${tags.length ? `<div class="po-chips mp-tags">${tags.map((x) => `<span class="po-chip">${esc(x)}</span>`).join("")}</div>` : ""}
-      ${card}${po.link ? `<a class="mp-link" href="${esc(po.link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}
-      <div class="fd-acts">${ownBtn(po.id)}</div></div></article>`;
+      ${card}${link ? `<a class="mp-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}
+      <div class="fd-acts">${real ? postBtn(po.key, mine ? "Your post" : name + "'s post") : ownBtn(po.id)}${real && !mine ? `<button type="button" class="fd-rep" data-report-post="${esc(po.id)}">Report</button>` : ""}</div></div></article>`;
   };
   const mineFeed = () => myPosts().map(ownPost).join("");
+  /** Real posts for a feed: what the server sent (null while it loads), shown with your posts still kept on this device on top. */
+  const realPosts = (feed) => postsFor(feed);
+  const signInCard = (what) => `<section class="sp-card fd-signin"><h2>${esc(what)}</h2><p class="sp-sub">Sign in to see what people around Mumbai are posting, and share your own hidden gems.</p><button type="button" class="btn small" data-signin-posts>Sign in</button></section>`;
+  const moreBtn = (feed, c) => (c?.next ? `<button type="button" class="btn small ghost fd-more" data-more-posts="${esc(feed)}">More posts</button>` : "");
+  /** For you's thread with the server: everyone's posts, newest first (your posts still kept only on this device go on top). */
+  const feedBlock = ({ c, list }, signed, chip) => {
+    if (!signed) return `<div class="fd-feed a">${signInCard("See what Mumbai is posting")}</div>`;
+    const local = chip ? "" : mineFeed();
+    if (!c) return `<div class="fd-feed a">${local}<p class="sp-sub fd-empty">Loading posts…</p></div>`;
+    const items = list.map(ownPost);
+    if (!items.length && !local) return `<div class="fd-feed a"><p class="sp-sub fd-empty">${c.failed ? "Couldn't load posts. Check your connection and try again." : chip ? "Nothing matches that yet. Try another tag." : "No posts yet. Tap + to share an event, a plan or a hidden gem."}</p></div>`;
+    return `<div class="fd-feed a">${local}${items.slice(0, 3).join("")}</div><div class="fd-feed b">${items.slice(3).join("")}${moreBtn("foryou", c)}</div>`;
+  };
+  /** Report a real post to the PBJ team (the back office's Reports list). */
+  const REPORT_WHY = ["Spam or scam", "Hurtful or hateful", "Fake or misleading", "Something else"];
+  function reportPost(id) {
+    const back = document.createElement("div"); back.className = "wd-back";
+    back.innerHTML = `<form class="wd-card" role="dialog" aria-modal="true" aria-label="Report this post"><h2>Report this post</h2><p class="sp-sub">Tell PBJ what's wrong. The person won't be told who reported.</p>
+      <fieldset class="ch-reasons"><legend class="hs-sr">Reason</legend>${REPORT_WHY.map((r, i) => `<label class="ch-reason"><input type="radio" name="r" value="${esc(r)}" ${i === 0 ? "checked" : ""} /> ${esc(r)}</label>`).join("")}</fieldset>
+      <textarea name="n" maxlength="300" placeholder="Anything else we should know? (optional)" aria-label="More details"></textarea>
+      <div class="wd-btns"><button type="button" class="btn small ghost" data-cancel>Cancel</button><button type="submit" class="btn small">Send report</button></div></form>`;
+    document.body.append(back);
+    const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 200); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    back.addEventListener("click", (e) => { if (e.target === back || e.target.closest("[data-cancel]")) close(); });
+    back.querySelector("form").addEventListener("submit", async (e) => {
+      e.preventDefault(); const f = e.target; close();
+      try {
+        const s = await currentSession(); if (!s) throw new Error("signed-out");
+        await apiCall(s, "/api/reports", { method: "POST", body: { target_kind: "post", target_id: id, reason: f.r.value, note: f.n.value.trim().slice(0, 1000) || null } });
+        toast("Report sent");
+      } catch (err) { toast(err?.status === 429 ? "You've sent a lot of reports today. Our team will look at them; try again tomorrow." : "We couldn't send that report. Please try again in a bit."); }
+    });
+    requestAnimationFrame(() => { back.classList.add("show"); back.querySelector("button[type=submit]").focus({ preventScroll: true }); });
+  }
 
   /** People you don't follow yet, a mix of every badge so hosts, planners and regulars all get a look in. */
   const suggest = (n) => { const left = BADGE_ORDER.map((b) => PEOPLE.filter((pe) => pe.badge === b && !isF(pe.handle))), out = []; for (let i = 0; out.length < n && left.some((l) => l[i]); i++) left.forEach((l) => { if (l[i] && out.length < n) out.push(l[i]); }); return out; };
@@ -222,6 +269,9 @@ export function initScreens(k) {
         if (!key && cm.dataset.cmown) { const uid = account.session()?.user.id; if (!uid) { toast("Sign in to comment on your posts"); account.openSheet(); return; } key = `mine:${uid}:${cm.dataset.cmown}`; }
         openComments(key, cm.dataset.title || "this event", account, cm.getAttribute("href"), k.cut); return;
       } // the comments open in a window, right here
+      const rp = ev.target.closest("[data-report-post]"); if (rp) { reportPost(rp.dataset.reportPost); return; }
+      if (ev.target.closest("[data-signin-posts]")) { account.openSheet(); return; }
+      const mp = ev.target.closest("[data-more-posts]"); if (mp) { mp.disabled = true; mp.textContent = "Loading…"; morePosts(mp.dataset.morePosts); return; }
       const so = ev.target.closest("[data-soon]"); if (so) { toast(so.dataset.soon); return; }
       if (ev.target.closest("[data-people]")) { openPeople(); return; }
       if (ev.target.closest("[data-invite]")) invite();
@@ -377,12 +427,22 @@ export function initScreens(k) {
     const head = `<header class="fd-top"><button type="button" class="fd-city" data-cities aria-haspopup="dialog">Mum${ic("chev", "1em")}</button>
       <div class="fd-tabs" role="tablist"><button type="button" role="tab" class="${tab === "foryou" ? "on" : ""}" data-tab="foryou" aria-selected="${tab === "foryou"}">for you</button><button type="button" role="tab" class="${tab === "friends" ? "on" : ""}" data-tab="friends" aria-selected="${tab === "friends"}">friends</button></div>
       ${ch.bell()}</header>`;
-    const posts = POSTS.filter((po) => !chip || (chip === "trending" ? po.kind === "announce" || po.kind === "plan" : chip === "exclusive" ? person(po)?.badge === "exclusive" : chip === "sponty" ? person(po)?.badge === "sponty" : true));
+    // With the server set up, the thread is real posts (signed in) or a sign-in card (signed out); the made-up sample thread only shows
+    // on copies of the site without the server, next to the posts kept in this browser.
+    const live = postsLive(), signed = !!account.session();
+    const posts = live ? [] : POSTS.filter((po) => !chip || (chip === "trending" ? po.kind === "announce" || po.kind === "plan" : chip === "exclusive" ? person(po)?.badge === "exclusive" : chip === "sponty" ? person(po)?.badge === "sponty" : true));
+    const fits = (po) => !chip || chip === "new" || (chip === "trending" ? po.type === "host" || po.type === "plan" : chip === "exclusive" ? po.by?.badge === "exclusive" : chip === "sponty" ? po.type === "plan" || po.by?.badge === "sponty" : true);
+    const feedOf = (feed) => { const c = live && signed ? realPosts(feed) : null; return { c, list: (c?.posts || []).filter(fits) }; };
+    const loadingLine = `<p class="sp-sub fd-empty">Loading posts…</p>`;
     if (tab === "friends") {
       // PBJ is every new joiner's first friend, until they follow people of their own
-      const mine = posts.filter((po) => fol.includes(po.by));
+      const mine = posts.filter((po) => fol.includes(po.by)), real = feedOf("friends");
+      const body = live
+        ? (!signed ? signInCard("Your friends' posts land here") : !real.c ? loadingLine
+          : real.list.map(ownPost).join("") + moreBtn("friends", real.c) || `<p class="sp-sub fd-empty">${real.c.failed ? "Couldn't load posts. Check your connection and try again." : "Nothing new from the people you follow yet. Follow a few people and their posts will land here."}</p>`)
+        : thread(mine) || `<p class="sp-sub fd-empty">${fol.length ? "Nothing new from the people you follow yet." : "Nothing here yet. Follow a few people and their posts will land here."}</p>`;
       app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PBJ is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button></section>
-        <div class="fd-feed b">${thread(mine) || `<p class="sp-sub fd-empty">${fol.length ? "Nothing new from the people you follow yet." : "Nothing here yet. Follow a few people and their posts will land here."}</p>`}</div></div>
+        <div class="fd-feed b">${body}</div></div>
         <aside class="fd-side"><div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2></div>${peopleStrip(suggest(6))}</aside></div>`;
     } else app.innerHTML = head + `
       <div class="fd-chips">${CHIPS.map(([n, c]) => `<button type="button" class="fd-chip ${chip === n ? "on" : ""}" data-chip="${n}" aria-pressed="${chip === n}"><i style="background:${c}"></i>${n}</button>`).join("")}</div>
@@ -391,8 +451,8 @@ export function initScreens(k) {
       ${chip ? "" : ch.updatesCard()}
       ${!chip && ups.some((e) => e.real) ? `<h2 class="fd-h cut fd-listed">Just listed</h2><div class="fd-listed-list">${ups.filter((e) => e.real).slice(0, 4).map(listedRow).join("")}</div>` : ""}
       <h2 class="fd-h cut fd-new">${chip ? esc(chip) + " for you" : "New for you"}</h2>
-      <div class="fd-feed a">${chip ? "" : mineFeed()}${thread(posts.slice(0, 3)) || `<p class="sp-sub">Nothing matches that yet. Try another tag.</p>`}</div>
-      <div class="fd-feed b">${thread(posts.slice(3))}</div>
+      ${live ? feedBlock(feedOf("foryou"), signed, chip) : `<div class="fd-feed a">${chip ? "" : mineFeed()}${thread(posts.slice(0, 3)) || `<p class="sp-sub">Nothing matches that yet. Try another tag.</p>`}</div>
+      <div class="fd-feed b">${thread(posts.slice(3))}</div>`}
       </div><aside class="fd-side">
       <section class="sp-card fd-invite"><div class="fd-bread">${bread({ name: "PB" })}</div><h2>Have friends with good taste?</h2><button type="button" class="btn" data-invite>${ic("send", "1.2em")} Invite them</button></section>
       ${hl.length ? `<div class="fd-hrow"><h2 class="fd-h cut">What you missed</h2>${hl.length > 1 ? `<span class="fd-count">${hl.length}</span>` : ""}</div><div class="fd-stack" data-n="${Math.min(hl.length, 3)}">
@@ -633,6 +693,7 @@ export function initScreens(k) {
   const ptab = {};
   function renderPerson(slug) {
     const h = "@" + slug, pe = personBy(h);
+    if (!pe && postsLive() && /^[A-Za-z0-9_.]{3,30}$/.test(slug)) return renderMember(slug);
     if (!pe) { document.title = "Not found — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that person</h2><p class="sp-sub">They may have changed their handle.</p><a class="btn" href="#/">Back to the thread</a></section>`; return; }
     document.title = `${pe.name} — PeanutButterJelly.fun`;
     const hosted = hostedOf(pe), att = attendedOf(pe), up = hosted.filter((e) => !isPast(e)), past = hosted.filter(isPast);
@@ -658,8 +719,41 @@ export function initScreens(k) {
     });
   }
 
+  /** A real member's profile (opens from their name on a post or a comment): who they are, and their posts.
+   *  A private profile shows only the name and photo, as on the website, and no posts. */
+  const members = new Map(); // handle -> their public profile, as last read
+  function renderMember(slug) {
+    const key = slug.toLowerCase(), me = members.get(key), here = () => location.hash.startsWith("#/u/") && decodeURIComponent(location.hash.slice(4).split("?")[0]).toLowerCase() === key;
+    document.title = `${me?.full_name || "@" + slug} — PeanutButterJelly.fun`;
+    const s = account.session();
+    if (me === undefined) {
+      app.innerHTML = `<a class="back" href="#/">← Back</a><p class="sp-sub">Loading…</p>`;
+      const API = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+      fetch(`${API}/api/people/${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : r.status === 404 ? null : Promise.reject(r))).then((p) => { members.set(key, p); if (here()) renderMember(slug); })
+        .catch(() => { if (here()) app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>Couldn't load this profile</h2><p class="sp-sub">Check your connection and try again.</p></section>`; });
+      return;
+    }
+    if (me === null) { app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that person</h2><p class="sp-sub">They may have changed their handle.</p><a class="btn" href="#/">Back to the thread</a></section>`; return; }
+    const h = "@" + me.handle, c = s && !me.private ? postsFor("@" + me.handle) : null, name = me.full_name || me.handle;
+    const pic = safeImg(me.avatar_url) ? `<img class="th-pic" src="${esc(safeImg(me.avatar_url))}" alt="" />` : bread({ name });
+    const list = !s ? signInCard(`See ${name}'s posts`)
+      : me.private || c?.private ? `<div class="empty"><h2>This profile is private</h2><p>${esc(name)} shares their posts with nobody for now.</p></div>`
+      : !c ? `<p class="sp-sub">Loading posts…</p>`
+      : c.posts.length ? `<div class="pe-posts">${c.posts.map(ownPost).join("")}${moreBtn("@" + me.handle, c)}</div>`
+      : `<div class="empty"><h2>No posts yet</h2><p>${esc(name)} hasn't posted anything yet.</p></div>`;
+    app.innerHTML = `<a class="back" href="#/">← Back to the thread</a><div class="pe-cols"><div class="pe-left">
+      <section class="sp-card sp-head pe-head"><div class="pe-av">${pic}</div><div class="pe-info">
+        <div class="sp-name"><h1 class="cut">${esc(name)}</h1></div>
+        <div class="sp-idrow"><p class="sp-handle">${esc(h)}</p>${me.private ? "" : bdg(me.badge)}</div>
+        ${me.about ? `<p class="sp-bio">${esc(me.about)}</p>` : ""}${me.city ? `<p class="sp-meta">${esc(me.city)}</p>` : ""}
+        ${s?.user && me.handle ? `<div class="pe-btns">${fBtn(h, "big")}</div>` : ""}</div></section></div><div class="pe-right">
+      <div class="pe-seg" role="tablist"><button type="button" role="tab" class="on" aria-selected="true">Posts ${c && !c.private ? `<b>${c.posts.length}</b>` : ""}</button></div>
+      <div class="pe-list">${list}</div></div></div>`;
+  }
+
   // The "create a post" sheet, new or editing one of yours (edit = the saved post).
-  const postSheet = (edit, onSaved) => openPost({ toast, places, writePlaces, newId, kinds: KINDS, cut: k.cut, avatar: () => bread(k.profile()), enhanceSelects, edit, onSaved: onSaved || (() => k.showPosts?.()) });
+  const postSheet = (edit, onSaved) => openPost({ toast, places, writePlaces, newId, kinds: KINDS, cut: k.cut, avatar: () => bread(k.profile()), enhanceSelects, edit, onSaved: onSaved || (() => k.showPosts?.()),
+    signIn: () => account.openSheet(), who: () => k.profile().name });
 
   /* ---------- "+" menu ---------- */
   function openPlus(done) {
