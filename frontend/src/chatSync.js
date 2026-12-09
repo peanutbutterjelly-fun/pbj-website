@@ -32,14 +32,16 @@ export function toLocalChat(c, ticket = {}) {
   };
 }
 
-/** GET /api/me/notifications -> what the bell and Messages draw. A planner's notes open the dashboard, a guest's open the event. */
+/** GET /api/me/notifications -> what the bell and Messages draw. A planner's notes open the dashboard, a guest's open the event, and
+ *  "@x posted" opens that post on its author's profile. */
 export function toLocalNotifications(n) {
   const list = n?.notifications || [];
   return {
     unread: Number(n?.unread) || 0, // everything unread, including older ones not loaded yet
     items: list.map((x) => ({
       id: x.id, kind: x.kind, title: x.body, body: x.event_title || "", read_at: x.read_at, created_at: x.created_at,
-      link: x.kind === "requested" || x.kind === "joined" ? (x.event_id ? `/dashboard.html#/event/${x.event_id}/requests` : "/dashboard.html") : x.event_id && x.kind !== "cancelled" ? `#/e/db-${x.event_id}` : "#/notifications", // a cancelled event has no page to open
+      link: x.post_id && x.post_handle ? `#/u/${encodeURIComponent(x.post_handle)}?post=${encodeURIComponent(x.post_id)}`
+        : x.kind === "requested" || x.kind === "joined" ? (x.event_id ? `/dashboard.html#/event/${x.event_id}/requests` : "/dashboard.html") : x.event_id && x.kind !== "cancelled" ? `#/e/db-${x.event_id}` : "#/notifications", // a cancelled event has no page to open
     })),
   };
 }

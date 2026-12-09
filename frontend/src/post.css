@@ -238,7 +238,9 @@ textarea.po-in { min-height: 7em; line-height: 1.35; }
 .po-time { height: 46px; padding: 0 14px; }
 .mp-note { margin: 4px 0; padding: 6px 10px; border: 1px dashed #b9b29a; border-radius: 12px; font-size: 0.9em; opacity: 0.8; }
 .th-av .th-pic { display: block; width: 3.6em; height: 3.6em; border-radius: 50%; object-fit: cover; }
-.pe-av .th-pic { display: block; width: 8em; height: 8em; border-radius: 50%; object-fit: cover; }
+.pe-av .th-pic { display: block; width: 11em; height: 11em; border-radius: 50%; object-fit: cover; }
+@media (max-width: 767px) { .pe-av .th-pic { width: 8em; height: 8em; } }
+.th-hi { outline: 2px solid var(--jam, #C2184F); outline-offset: 8px; border-radius: 16px; }
 .fd-acts .fd-rep { font: inherit; font-size: 0.85em; text-decoration: underline; }
 .fd-signin { display: grid; justify-items: start; gap: 8px; margin: 1em 0; }
 .fd-signin h2 { margin: 0; }

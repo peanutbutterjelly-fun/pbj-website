@@ -147,7 +147,7 @@ export function initScreens(k) {
     const go = ev || past ? `#/e/${evId(ev || past)}` : real && po.event ? eventHref(po.event) : "";
     const link = po.link && safeUrl(po.link) !== "#" ? safeUrl(po.link) : "";
     const side = !real && !postsLive() ? `<span class="th-you">Only you for now</span>` : !mine && by.handle ? fBtn("@" + by.handle) : "";
-    return `<article class="fd-post th-post th-own"${go ? ` data-go="${esc(go)}"` : ""}><a class="fd-av th-av" href="${esc(home)}" aria-label="${esc(mine ? "Your profile" : name + "'s profile")}">${real ? authorPic(by) : bread(me)}</a><div class="fd-body">
+    return `<article class="fd-post th-post th-own"${real ? ` id="post-${esc(po.id)}"` : ""}${go ? ` data-go="${esc(go)}"` : ""}><a class="fd-av th-av" href="${esc(home)}" aria-label="${esc(mine ? "Your profile" : name + "'s profile")}">${real ? authorPic(by) : bread(me)}</a><div class="fd-body">
       <header class="th-head"><span class="th-who"><a class="th-name" href="${esc(home)}">${esc(name)}</a><small>${esc(handle)} · ${esc(agoOf(po.at))}</small></span>${side}</header>${bdg(real ? by.badge : me.badge)}
       ${postNote(po)}<p class="th-type">${t.em} ${esc(t.label)}</p>${po.text ? `<p class="fd-text">${esc(po.text)}</p>` : ""}
       ${po.photos?.length ? `<div class="mp-photos n${po.photos.length}">${po.photos.map((u) => (safeImg(u) ? `<img src="${esc(safeImg(u))}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />` : "")).join("")}</div>` : ""}
@@ -722,6 +722,7 @@ export function initScreens(k) {
   /** A real member's profile (opens from their name on a post or a comment): who they are, and their posts.
    *  A private profile shows only the name and photo, as on the website, and no posts. */
   const members = new Map(); // handle -> their public profile, as last read
+  let shownPost = ""; // the post a note opened, brought into view once
   function renderMember(slug) {
     const key = slug.toLowerCase(), me = members.get(key), here = () => location.hash.startsWith("#/u/") && decodeURIComponent(location.hash.slice(4).split("?")[0]).toLowerCase() === key;
     document.title = `${me?.full_name || "@" + slug} — PeanutButterJelly.fun`;
@@ -749,6 +750,10 @@ export function initScreens(k) {
         ${s?.user && me.handle ? `<div class="pe-btns">${fBtn(h, "big")}</div>` : ""}</div></section></div><div class="pe-right">
       <div class="pe-seg" role="tablist"><button type="button" role="tab" class="on" aria-selected="true">Posts ${c && !c.private ? `<b>${c.posts.length}</b>` : ""}</button></div>
       <div class="pe-list">${list}</div></div></div>`;
+    // opened from an "@x posted" note: bring that post into view, once it has loaded
+    const want = new URLSearchParams(location.hash.split("?")[1] || "").get("post"), el = want && document.getElementById("post-" + want);
+    if (el) el.classList.add("th-hi");
+    if (el && shownPost !== want) { shownPost = want; requestAnimationFrame(() => el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })); }
   }
 
   // The "create a post" sheet, new or editing one of yours (edit = the saved post).
