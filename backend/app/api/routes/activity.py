@@ -319,10 +319,11 @@ class RecapIn(BaseModel):
         return value.strip()
 
 
-def _own_event_photo(url: str, user_id: UUID) -> bool:
-    """A recap photo must be one the host uploaded to their own events folder: <supabase>/storage/v1/object/public/images/<id>/events/<file>."""
+def own_photo(url: str, user_id: UUID, folder: str = "events") -> bool:
+    """A photo must be one the person uploaded to their own folder: <supabase>/storage/v1/object/public/images/<id>/<folder>/<file>
+    (recaps use "events", posts use "posts")."""
     base = get_settings().supabase_url.rstrip("/")
-    prefix = f"{base}/storage/v1/object/public/images/{user_id}/events/"
+    prefix = f"{base}/storage/v1/object/public/images/{user_id}/{folder}/"
     name = url[len(prefix):]
     return bool(base) and url.startswith(prefix) and PHOTO_NAME.fullmatch(name) is not None and ".." not in name
 
@@ -346,7 +347,7 @@ def write_recap(event_id: EventId, body: RecapIn, user: LoggedIn, db: Db) -> dic
         raise HTTPException(403, "Only the event's host writes its recap")
     if not ev["started"]:
         raise HTTPException(409, "You can write the recap once the event has started")
-    if any(not _own_event_photo(p, user.id) for p in body.photos):
+    if any(not own_photo(p, user.id) for p in body.photos):
         raise HTTPException(422, "Recap photos must be uploaded through the site")
     return db.execute(
         """insert into public.event_recaps (event_id, body, photos) values (%s, %s, %s)
