@@ -206,7 +206,8 @@ def friend_posted(db: Connection, post_id: UUID) -> int:
     """Tell the people who follow someone that they posted (the Friends switch in Settings), once per post.
 
     Never for a private profile (their posts are theirs alone) or a post staff took down, and at most POSTS_TOLD_DAILY posts
-    per person a day, so posting a lot can't flood anyone's bell. The post's name is the author's own words: quoted, on one
+    per person a day, so posting a lot can't flood anyone's bell (deleted posts still count: posts.py keeps their empty rows,
+    and takes one post at a time per person so the count can't be raced). The post's name is the author's own words: quoted, on one
     line and cut to 80 characters (public.host_words); the author is named by their handle, which is letters and digits only.
     """
     return db.execute(

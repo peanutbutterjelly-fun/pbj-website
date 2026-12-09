@@ -50,13 +50,13 @@ def _event(db: Connection, event_id: str, viewer) -> dict:
 
 def _post(db: Connection, key: str, viewer, writing: bool = False):
     """A post's comments. A real post: whoever may see the post (signed in; not taken down by staff, and the author's profile
-    is public, unless it's your own); nobody writes on one staff took down. Shared sample posts are open to everyone; a post
-    kept on someone's device only to them. Returns the real post's author (who may also remove comments on it), else None."""
+    is public, unless it's your own); nobody writes on one staff took down, and a deleted one is gone for everyone. Shared
+    sample posts are open to everyone; a post kept on someone's device only to them. Returns the real post's author (who may also remove comments on it), else None."""
     real = REAL_POST.match(key)
     if real:
         row = db.execute(
             """select p.author_id, p.hidden_at is not null as hidden, a.public_profile from public.posts p
-               join public.profiles a on a.id = p.author_id where p.id = %s""", (real.group(1),)).fetchone()
+               join public.profiles a on a.id = p.author_id where p.id = %s and p.deleted_at is null""", (real.group(1),)).fetchone()
         mine = row is not None and viewer is not None and row["author_id"] == viewer.id
         if row is None or not mine and (viewer is None or row["hidden"] or not row["public_profile"]):
             raise HTTPException(404, "Post not found")
@@ -172,7 +172,7 @@ def counts(viewer: OptionalUser, db: Db, ids: Annotated[str, Query(max_length=45
     if real and viewer:  # real posts count only when the reader may see them (the same rule as reading their comments)
         keys += [r["k"] for r in db.execute(
             """select 'post:' || p.id::text as k from public.posts p join public.profiles a on a.id = p.author_id
-               where p.id = any(%s::uuid[]) and (p.author_id = %s or (p.hidden_at is null and a.public_profile))""",
+               where p.id = any(%s::uuid[]) and p.deleted_at is null and (p.author_id = %s or (p.hidden_at is null and a.public_profile))""",
             (real, viewer.id)).fetchall()]
     if keys:
         out.update({r["post_key"]: r["n"] for r in db.execute(

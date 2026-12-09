@@ -4,7 +4,9 @@
 --                   event_id points at a real event when the post is about one; "I'm hosting" and "Sponty plan" posts always
 --                   point at the event the post sheet made. Deleting the event keeps the post (the link is just cleared).
 --                   hidden_at / hidden_reason: staff took the post down (the same idea as events). Only its author and staff see it.
---                   Deleting an account deletes its posts.
+--                   deleted_at: the author deleted it. The row stays (its words, photos and link blanked) so the hourly post limit
+--                   and the daily "someone you follow posted" cap still count it, and staff can still close reports about it.
+--                   Deleting an account deletes its posts for good, with their comments and bell notes (posts_forget trigger).
 --   reports         members can now report a post too.
 -- Comments on a post use the existing event_comments table with post_key 'post:<post id>'.
 -- Safe to run again.
@@ -24,11 +26,12 @@ create table if not exists public.posts (
   event_id       text references public.events (id) on delete set null,
   hidden_at      timestamptz,
   hidden_reason  text check (hidden_reason is null or char_length(hidden_reason) <= 300),
+  deleted_at     timestamptz,
   created_at     timestamptz not null default now(),
   updated_at     timestamptz not null default now(),
   edited_at      timestamptz
 );
-create index if not exists posts_feed_idx on public.posts (created_at desc, id desc) where hidden_at is null;
+create index if not exists posts_feed_idx on public.posts (created_at desc, id desc) where hidden_at is null and deleted_at is null;
 create index if not exists posts_author_idx on public.posts (author_id, created_at desc);
 create index if not exists posts_event_idx on public.posts (event_id) where event_id is not null;
 

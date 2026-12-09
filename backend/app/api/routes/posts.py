@@ -1,9 +1,9 @@
 """Posts (issue #126): what members share with "+ > add an event or gem" on the member app.
   - POST   /api/posts                    write one (signed in, 20 an hour, the same limit as comments)
-  - GET    /api/posts?feed=foryou|friends   the feeds, newest first (?before=<created_at> for the next page)
+  - GET    /api/posts?feed=foryou|friends   the feeds, newest first (?before=<the last page's "next"> for the next page)
   - GET    /api/posts/{id}               one post
   - PATCH  /api/posts/{id}               change your own post
-  - DELETE /api/posts/{id}               delete your own post (and its comments)
+  - DELETE /api/posts/{id}               delete your own post (and its comments and bell notes)
   - GET    /api/people/{handle}/posts    one person's posts (their profile's "Posts" tab)
 
 The table is in supabase/migrations/…_posts.sql and only this server touches it, so every route checks who is asking:
@@ -13,6 +13,8 @@ The table is in supabase/migrations/…_posts.sql and only this server touches i
   - only the author changes or deletes a post. "I'm hosting" and "Sponty plan" posts point at the real event or plan the
     post sheet made (the host's own, listed event); deleting the post never deletes that event, guests may hold spots in it.
   - photos must be the author's own uploads in images/<id>/posts/, links must be https.
+  - a deleted post leaves an empty row behind (deleted_at; words, photos and link blanked) that nobody reads, so the hourly
+    post limit and the daily notification cap still count it, and staff can still close reports about it.
 Comments on a post are the existing comments on the key "post:<id>" (comments.py).
 """
 
@@ -108,9 +110,10 @@ COLUMNS = """p.id, p.kind, p.title, p.body, p.area, p.rating, p.vibes, p.buddy, 
              e.id as ev_id, e.data->>'title' as ev_title, e.starts_on as ev_day, e.status as ev_status, e.data->>'type' as ev_type"""
 # the event shows only when the reader may see it: listed and not hidden by staff, or their own
 FROM = """from public.posts p join public.profiles a on a.id = p.author_id
-          left join public.events e on e.id = p.event_id and (e.host_id = %(me)s or (e.status <> 'draft' and e.hidden_at is null))"""
-# who may see a post: its author always; anyone else signed in when it isn't taken down and the author's profile is public
-VISIBLE = "a.handle is not null and (p.author_id = %(me)s or (p.hidden_at is null and a.public_profile))"
+          left join public.events e on e.id = p.event_id and (e.host_id = %(me)s or (e.status in ('published', 'coming', 'soldout') and e.hidden_at is null))"""
+# who may see a post: nobody once it's deleted; its author always; anyone else signed in when it isn't taken down and the
+# author's profile is public
+VISIBLE = "p.deleted_at is null and a.handle is not null and (p.author_id = %(me)s or (p.hidden_at is null and a.public_profile))"
 
 
 def _shape(r: dict) -> dict:
@@ -200,6 +203,8 @@ def write_post(body: PostIn, user: LoggedIn, db: Db) -> dict:
     me = db.execute("select handle from public.profiles where id = %s", (user.id,)).fetchone()
     if me is None or not me["handle"]:
         raise HTTPException(409, "Finish setting up your profile first")
+    # one post at a time per person, so the limits below can't be raced past (deleted posts still count towards them)
+    db.execute("select pg_advisory_xact_lock(hashtext('posts:' || %s))", (str(user.id),))
     recent = db.execute("select count(*) as n from public.posts where author_id = %s and created_at > now() - interval '1 hour'", (user.id,)).fetchone()["n"]
     if recent >= HOURLY:
         raise HTTPException(429, "That's a lot of posts in an hour. Try again a little later.")
@@ -239,8 +244,12 @@ def edit_post(post_id: UUID, body: PostEdit, user: LoggedIn, db: Db) -> dict:
 
 @router.delete("/posts/{post_id}", status_code=204)
 def delete_post(post_id: UUID, user: LoggedIn, db: Db) -> Response:
-    """Deletes the post and its comments. An event the post pointed at stays: the host cancels it in the dashboard, which tells its guests."""
+    """Deletes the post (also one staff took down), its comments and the "@x posted" notes in followers' bells. The row stays
+    behind, emptied, so the posting limits still count it and staff can close reports about it. An event the post pointed at
+    stays: the host cancels it in the dashboard, which tells its guests."""
     _own(db, post_id, user.id)
-    db.execute("delete from public.event_comments where post_key = %s", (f"post:{post_id}",))
-    db.execute("delete from public.posts where id = %s", (post_id,))
+    key = f"post:{post_id}"
+    db.execute("delete from public.event_comments where post_key = %s", (key,))
+    db.execute("delete from public.notifications where dedupe_key = %s", (key,))
+    db.execute("update public.posts set deleted_at = now(), body = '', photos = '{}', link = null, vibes = '{}' where id = %s", (post_id,))
     return Response(status_code=204)

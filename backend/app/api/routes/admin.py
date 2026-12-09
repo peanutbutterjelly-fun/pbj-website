@@ -64,8 +64,8 @@ def overview(db: Db) -> dict:
              (select count(*) from public.events where reviewed_at is null and status <> 'draft') as to_review,
              (select count(*) from public.events where hidden_at is not null) as hidden_events,
              (select count(*) from public.reports where status = 'open') as open_reports,
-             (select count(*) from public.posts) as posts,
-             (select count(*) from public.posts where hidden_at is not null) as hidden_posts,
+             (select count(*) from public.posts where deleted_at is null) as posts,
+             (select count(*) from public.posts where hidden_at is not null and deleted_at is null) as hidden_posts,
              (select count(*) from public.leads) as leads,
              (select count(*) from public.leads where created_at > now() - interval '7 days') as leads_this_week,
              (select count(*) from public.tickets where status = 'going') as tickets"""
@@ -145,15 +145,16 @@ PostId = Annotated[UUID, Path()]
 
 @router.get("/posts")
 def list_posts(db: Db, q: Search = None, show: Literal["all", "hidden", "reported"] = "all", limit: Limit = 100) -> list[dict]:
-    """Every post, newest first, with who wrote it and how many open reports it has. Staff see taken-down posts too."""
+    """Every post, newest first, with who wrote it and how many open reports it has. Staff see taken-down posts too, and posts
+    their author deleted (emptied, marked deleted_at) so reports about them can still be closed."""
     where = {"all": "true", "hidden": "hidden_at is not null", "reported": "reports > 0"}[show]
     pattern = like(q)
     if pattern:
-        where += " and (title ilike %(q)s or body ilike %(q)s or handle ilike %(q)s or author_email ilike %(q)s)"
+        where += " and (title ilike %(q)s or body ilike %(q)s or handle ilike %(q)s or full_name ilike %(q)s or author_email ilike %(q)s)"
     return db.execute(
         f"""select * from (
               select p.id, p.kind, p.title, p.body, p.photos, p.link, p.event_id, p.created_at, p.edited_at, p.hidden_at, p.hidden_reason,
-                     a.handle, a.full_name, u.email as author_email,
+                     p.deleted_at, a.handle, a.full_name, u.email as author_email,
                      (select count(*) from public.reports r where r.target_kind = 'post' and r.target_id = p.id::text and r.status = 'open') as reports
               from public.posts p join public.profiles a on a.id = p.author_id left join auth.users u on u.id = p.author_id) x
             where {where} order by created_at desc limit %(limit)s""",
