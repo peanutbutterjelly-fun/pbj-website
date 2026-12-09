@@ -451,8 +451,13 @@ export function openPost(opts) {
       }));
     };
     bindPhotos(); wireVar();
-    save.addEventListener("click", async () => {
-      if (busy) return;
+    let saving = false;
+    save.addEventListener("click", () => {
+      if (busy || saving) return;
+      saving = true;
+      attempt().finally(() => { saving = false; });
+    });
+    async function attempt() {
       const title = (st.ref ? st.title : ($("#po-name")?.value ?? st.title)).trim();
       const story = text.value.trim(), link = st.link.trim();
       if (!title) { say("Give it a name first."); $("#po-name")?.focus(); return; }
@@ -478,7 +483,7 @@ export function openPost(opts) {
       const gone = edit ? edit.title : title; // an edit may have changed the name, so clear the old list entry too
       if (list || edit) writePlaces([...(place ? [place] : []), ...places().filter((x) => x.src !== title && x.src !== gone)]);
       close(); toast(edit ? "Saved ✓" : "Posted ✓"); onSaved?.(post);
-    });
+    }
 
     /** Posting to the account: photos up first, then (for "I'm hosting" and "Sponty plan") the real event, then the post itself. */
     async function saveLive(title, story, link, host) {
@@ -486,10 +491,14 @@ export function openPost(opts) {
       if (!s) { say("Sign in to share your post."); signIn?.(); return; }
       setBusy(1, edit ? "Saving…" : "Posting…");
       let made = [], cover = "";
+      // an event already made for this same post (the post failed, and the sheet was closed and opened again) is used again
+      const again = [st.type, title, st.when, st.time].join("|");
+      if (host && !edit && !st.made && madeFor.has(again)) st.made = madeFor.get(again);
       try {
         if (host && !edit && !st.made) { // the event's cover is its own copy, so changing the event's photos never touches the post's
           if (String(st.photos[0] || "").startsWith("data:")) cover = await uploadImage(s, await asBlob(st.photos[0]), "events");
           try { st.made = await makeEvent(s, st, title, story, cover, who?.()); } catch (e) { removeImages(s, [cover]); throw Object.assign(e, { event: true }); }
+          madeFor.set(again, st.made);
         }
         const up = await uploadPhotos(s, st.photos); made = up.made;
         const ev = st.made ? null : realEvent(st.ref);
@@ -506,14 +515,17 @@ export function openPost(opts) {
           const att = read(ATT, []);
           if (!att.some((a) => a.ref === ev.id)) write(ATT, [{ ref: ev.id, mood: { fav: "love", rec: "like", ok: "meh" }[st.rate] || "love", note: "", at: Date.now() }, ...att]);
         }
+        madeFor.delete(again);
         forgetPosts(); close(); toast(edit ? "Saved ✓" : st.made ? `Posted ✓ Your ${st.type === "plan" ? "plan" : "event"} is live` : "Posted ✓"); onSaved?.(post);
       } catch (e) {
         removeImages(s, made);
         setBusy(-1);
-        say(e.status === 429 ? "That's a lot of posts in an hour. Try again a little later."
+        const what = st.type === "plan" ? "plan" : "event";
+        say(e.event ? `Couldn't create your ${what}. Check your connection and try again.`
+          : st.made ? `Your ${what} is live, but the post didn't go through${e.status === 429 ? " (that's a lot of posts in an hour)" : ""}. ` +
+            `Tap "Post it" ${e.status === 429 ? "a little later" : "again"} to post about it; it won't make a second ${what}.`
+          : e.status === 429 ? "That's a lot of posts in an hour. Try again a little later."
           : e.status === 401 ? "You've been signed out. Sign in again to post."
-          : e.event ? `Couldn't create your ${st.type === "plan" ? "plan" : "event"}. Check your connection and try again.`
-          : st.made ? `Your ${st.type === "plan" ? "plan" : "event"} is live, but the post didn't go through. Tap "Post it" to try again.`
           : typeof e.detail === "string" ? e.detail
           : (!e.status && imageMessage(e)) || "Couldn't post. Check your connection and try again.");
         return;
