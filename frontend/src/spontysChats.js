@@ -5,7 +5,7 @@ import { personBy } from "./people.js";
 import { markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden } from "./chatSync.js";
 import { savedUserId } from "./auth.js";
 import { PREFIX, read, write } from "./spontysStore.js";
-import { myPosts } from "./spontysPost.js";
+import { myPosts, postsFor } from "./spontysPost.js";
 import { notifications, seenAt, canRun, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d"; };
@@ -103,7 +103,8 @@ export function initChats(k) {
       entry.href = "/dashboard.html"; entry.querySelector("b").textContent = "Run a chat"; entry.querySelector("span").textContent = "Open the host dashboard to send updates and answer doubts";
       const n = chatList().reduce((t, c) => t + pendingDoubts(c).filter((d) => d.from !== "me").length, 0); if (n) entry.insertAdjacentHTML("beforeend", `<i class="bl-dot">${n}</i>`);
     };
-    if (myPosts().some((p) => p.type === "host" || p.type === "plan") || chatList().some((c) => canRun(c, k.profile().handle))) asHost();
+    const posted = [...myPosts(), ...(k.account.isSignedIn() ? postsFor("me")?.posts || [] : [])]; // on this device, and on the account
+    if (posted.some((p) => p.type === "host" || p.type === "plan") || chatList().some((c) => canRun(c, k.profile().handle))) asHost();
     else if (k.account.configured()) k.account.hosting().then((d) => { if (d?.host_kind && entry.isConnected) asHost(); }).catch(() => {});
     // Hosting details live on the account: signed-out people are asked to sign in first instead of landing on a page without them
     entry.addEventListener("click", (e) => {
