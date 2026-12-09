@@ -231,6 +231,19 @@ textarea.po-in { min-height: 7em; line-height: 1.35; }
 .th-you { flex: none; align-self: flex-start; padding: 5px 10px; border: 1px dashed #b9b29a; border-radius: 999px; font-size: 0.9em; opacity: 0.7; }
 .mp-link { display: inline-block; margin-top: 6px; color: inherit; text-decoration: underline; }
 
+/* Real posts: a line on a post (taken down by staff, or still only on this device), the hint under the hosting fields,
+   a member's photo, Report, the sign-in card and "More posts" */
+.po-hint { margin: 10px 0 0; font-size: 0.9em; opacity: 0.75; }
+.po-hint a { color: inherit; }
+.po-time { height: 46px; padding: 0 14px; }
+.mp-note { margin: 4px 0; padding: 6px 10px; border: 1px dashed #b9b29a; border-radius: 12px; font-size: 0.9em; opacity: 0.8; }
+.th-av .th-pic { display: block; width: 3.6em; height: 3.6em; border-radius: 50%; object-fit: cover; }
+.pe-av .th-pic { display: block; width: 8em; height: 8em; border-radius: 50%; object-fit: cover; }
+.fd-acts .fd-rep { font: inherit; font-size: 0.85em; text-decoration: underline; }
+.fd-signin { display: grid; justify-items: start; gap: 8px; margin: 1em 0; }
+.fd-signin h2 { margin: 0; }
+.fd-more { display: block; margin: 1.2em auto; }
+
 /* Edit and delete on a post card */
 .mp-acts { display: flex; align-items: center; gap: 6px; }
 .mp-edit { height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--card); color: inherit; font: inherit; text-transform: uppercase; cursor: pointer; transition: background 0.15s, transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1); }
