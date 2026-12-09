@@ -16,6 +16,7 @@ import { apiReady, currentSession, apiCall, fetchMe } from "./auth.js";
 import { uploadImage, removeImages, imageMessage } from "./images.js";
 import { saveEvents } from "./eventsStore.js";
 import { asLineupEvent } from "./realEvents.js";
+import { DEFAULT_TERMS, CATEGORIES } from "./eventDefaults.js";
 
 const KEY = PREFIX + "posts";
 const MAX_PHOTOS = 3;
@@ -165,7 +166,7 @@ async function makeEvent(s, st, title, story, cover, who) {
   const [h, m] = st.time.split(":");
   const ev = {
     id: "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), status: "published", type: plan ? "guestlist" : "open",
-    title, description: story ? `<p>${esc(story)}</p>` : "", terms: "", category: "Community Meetup", subs: [], city: "Mumbai",
+    title, description: story ? `<p>${esc(story)}</p>` : "", terms: DEFAULT_TERMS, category: "Community Meetup", subs: [CATEGORIES["Community Meetup"][0]], city: "Mumbai",
     venueStatus: place ? "Decided" : "To be announced", venue: place, images: cover ? [cover] : [], youtube: "",
     dateFrom: st.when, dateTo: st.when, start: { h, m }, end: { h: "", m: "" }, showEnd: false,
     tickets: [{ id: "t" + Date.now().toString(36), type: "guest", name: plan ? "Guest Ticket" : "Free entry", paid: false, qty: String(st.spots), order: "single", groupSize: "", price: "", gst: "No GST",
@@ -468,6 +469,7 @@ export function openPost(opts) {
       const wasHost = edit && (edit.type === "host" || edit.type === "plan"); // already a hosting post, so it was checked when it was made
       if (live && host && !edit) { // the real event needs a day and a start time, and a line about what's happening
         if (!st.when || !/^\d{2}:\d{2}$/.test(st.time)) { say("Pick the day and the start time."); return; }
+        if (new Date(`${st.when}T${st.time}`) <= new Date()) { say("That start time has already passed. Pick a later time."); return; }
         if (!story) { say("Say what's happening first."); text.focus(); return; }
       }
       if (host && !wasHost && !(await needVerified(st.type === "host" ? "host" : "plan"))) { say("Verify your identity to post this kind of event."); return; }
