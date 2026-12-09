@@ -1,6 +1,6 @@
 // Spontys dashboard (first slice): profile, six list tiles, edit profile and settings, in the style of Corner's profile (see INSPIRATION.md).
 // Nothing is sent anywhere yet: everything is kept in this browser (localStorage) until accounts and a database exist.
-import { apiCall, fetchMe } from "./auth.js";
+import { apiCall, fetchMe, onAuthChange, authReady } from "./auth.js";
 import { enhanceDates } from "./datepick.js";
 import { HOST_KINDS, KIND_ICON } from "./hostKinds.js";
 import { today } from "./assistant.js";
@@ -10,7 +10,7 @@ import { BADGES, BADGE_ORDER, badgeOf, personBy } from "./people.js";
 import { createCutLetter } from "./cutword.js";
 import { watchCounts } from "./comments.js";
 import { unreadCount } from "./chats.js";
-import { myPosts, removePost, postCard, openPhotos } from "./spontysPost.js";
+import { myPosts, removePost, postCard, openPhotos, postsLive, postsFor, deleteServerPost, moveLocalPosts, forgetPosts } from "./spontysPost.js";
 import { needVerified, isVerified, checkOff, ICON as SHIELD } from "./verify.js";
 import { initAccount } from "./spontysAccount.js";
 import { loadRealEvents } from "./realEvents.js";
@@ -180,7 +180,13 @@ function lightbox(src, name) {
 
 /* ---------- Profile ---------- */
 let tile = "all", pview = "saved";
-const ownPosts = () => { const l = myPosts(); return `<div class="mp-list">${l.length ? l.map((x) => postCard(x)).join("") : `<div class="empty"><h2>No posts yet</h2><p>Tap + and choose "add an event or gem" to share an event you went to, are going to or are hosting.</p></div>`}</div>`; };
+/** Your posts: the ones on your account (signed in, with the server set up) and any still kept only on this device. null while they load. */
+const allMyPosts = () => {
+  if (!postsLive() || !account.isSignedIn()) return myPosts();
+  const c = postsFor("me");
+  return c ? [...myPosts(), ...c.posts] : null;
+};
+const ownPosts = (l) => `<div class="mp-list">${l === null ? `<p class="sp-sub">Loading posts…</p>` : l.length ? l.map((x) => postCard(x)).join("") : `<div class="empty"><h2>No posts yet</h2><p>Tap + and choose "add an event or gem" to share an event you went to, are going to or are hosting.</p></div>`}</div>`;
 function renderProfile() {
   document.title = "My Profile — PeanutButterJelly.fun";
   const p = profile(), list = places();
@@ -188,6 +194,7 @@ function renderProfile() {
   const shown = tile === "all" ? list : list.filter((x) => x.list === tile);
   const handle = (p.handle || p.name || "you").toLowerCase().replace(/[^a-z0-9_.]/g, "");
   const complete = p.name && p.bio && safeImg(p.photo);
+  const mine = allMyPosts();
   app.innerHTML = `${account.nudge()}
     <section class="sp-card sp-head">
       ${safeImg(p.photo) ? `<button type="button" class="sp-zoom" id="sp-zoom" aria-label="View photo larger">${bread(p)}</button>` : `<a class="sp-zoom" href="#/edit" aria-label="Add a photo">${bread(p)}</a>`}
@@ -201,8 +208,8 @@ function renderProfile() {
       </div>
     </section>
     ${isVerified() || checkOff ? "" : `<section class="sp-card sp-verify"><span class="sp-verify-i">${SHIELD}</span><div class="sp-verify-tx"><b class="sp-verify-t">Verify your identity</b><p>Needed to host events, plan a Sponty or join one. Skip it while you browse.</p></div><button type="button" class="btn small" id="sp-verify">Verify now</button></section>`}
-    <div class="pe-seg" role="tablist">${[["saved", "Saved", list.length], ["attended", "Attended", screens.ev.counts().attended], ["hosted", "Hosted", screens.ev.counts().hosted], ["posts", "Posts", myPosts().length]].map(([k, l, n]) => `<button type="button" role="tab" class="${pview === k ? "on" : ""}" data-pv="${k}" aria-selected="${pview === k}">${l} <b>${n}</b></button>`).join("")}</div>
-    ${pview === "saved" ? "" : pview === "posts" ? ownPosts() : screens.ev.ownTab(pview)}
+    <div class="pe-seg" role="tablist">${[["saved", "Saved", list.length], ["attended", "Attended", screens.ev.counts().attended], ["hosted", "Hosted", screens.ev.counts().hosted], ["posts", "Posts", mine ? mine.length : "…"]].map(([k, l, n]) => `<button type="button" role="tab" class="${pview === k ? "on" : ""}" data-pv="${k}" aria-selected="${pview === k}">${l} <b>${n}</b></button>`).join("")}</div>
+    ${pview === "saved" ? "" : pview === "posts" ? ownPosts(mine) : screens.ev.ownTab(pview)}
     <div class="sp-tiles" role="tablist" ${pview === "saved" ? "" : "hidden"}>${TILES.map(([k, label, ico]) => `<button type="button" class="sp-tile ${tile === k ? "on" : ""}" data-tile="${k}" role="tab" aria-selected="${tile === k}">${svg(I[ico])}<b>${count(k)}</b><span>${label}</span></button>`).join("")}</div>
     <div class="sp-bar"><h2 class="cut">${esc(TILES.find((t) => t[0] === tile)[1])}</h2></div>
     <div class="sp-posts">${shown.length ? shown.map((x) => `<article class="sp-post" data-id="${esc(x.id)}"><div class="pic">${esc(x.title.slice(0, 1).toUpperCase())}</div>
@@ -224,14 +231,20 @@ function renderProfile() {
     }).catch(() => {});
   }
   if (pview !== "saved") app.querySelectorAll(".sp-bar, .sp-posts").forEach((n) => { n.hidden = true; });
-  if (pview === "posts") app.querySelectorAll("[data-pedit]").forEach((b) => b.addEventListener("click", () => { const po = myPosts().find((x) => x.id === b.dataset.pedit); if (po) screens.editPost(po, renderProfile); }));
+  if (pview === "posts") app.querySelectorAll("[data-pedit]").forEach((b) => b.addEventListener("click", () => { const po = (mine || []).find((x) => x.id === b.dataset.pedit); if (po) screens.editPost(po, renderProfile); }));
   // Deleting a post takes two taps: the first turns the button into "Delete?", the second really deletes it. It relaxes back after a few seconds.
+  // A hosting post or Sponty plan only takes the post away: the event stays live (people may have joined), and the toast says where to cancel it.
   if (pview === "posts") app.querySelectorAll("[data-pdel]").forEach((b) => {
     let timer = 0;
-    b.addEventListener("click", () => {
+    b.addEventListener("click", async () => {
       if (!b.classList.contains("armed")) { b.classList.add("armed"); b.textContent = "Delete?"; b.setAttribute("aria-label", "Tap again to delete this post"); timer = setTimeout(() => { b.classList.remove("armed"); b.textContent = "×"; b.setAttribute("aria-label", "Delete this post"); }, 4000); return; }
       clearTimeout(timer);
-      if (removePost(b.dataset.pdel)) { renderProfile(); toast("Post deleted"); } else toast("Couldn't delete the post. Try again.");
+      const po = (mine || []).find((x) => x.id === b.dataset.pdel);
+      if (po?.server) {
+        b.disabled = true;
+        try { await deleteServerPost(po); } catch { b.disabled = false; toast("Couldn't delete the post. Try again."); return; }
+        renderProfile(); toast(po.event && (po.type === "host" || po.type === "plan") ? `Post deleted. Your ${po.type === "plan" ? "plan" : "event"} is still live: cancel it in the host dashboard if needed.` : "Post deleted");
+      } else if (removePost(b.dataset.pdel)) { renderProfile(); toast("Post deleted"); } else toast("Couldn't delete the post. Try again.");
     });
   });
   else if (pview !== "saved") screens.ev.bindOwn(app, renderProfile);
@@ -733,7 +746,23 @@ window.addEventListener("hashchange", route);
 setHdr();
 route();
 // Hosts' published events arrive from the database a moment later: redraw the screens that list them (not Ask FUN, where someone may be typing)
-loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/profile.*|)$/.test(location.hash)) route(); }).finally(startActivitySync); // follows, picks and "I went" sync once the real events are known
+loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/profile.*|)$/.test(location.hash)) route(); }).finally(() => { startActivitySync(); startPosts(); }); // follows, picks and "I went" sync once the real events are known
+// Real posts arrive from the server a moment after a screen asks for them (and posts kept in this browser move up to the account on the
+// first sign-in): redraw the screens that show posts, keeping the scroll place
+const postScreens = /^(#\/?(feed)?|#\/u\/.*|#\/profile.*|)$/;
+const redrawPosts = () => { if (postScreens.test(location.hash)) { const y = window.scrollY; route(); window.scrollTo({ top: y }); } };
+window.addEventListener("pbj-posts-loaded", redrawPosts);
+window.addEventListener("pbj-posts-moved", redrawPosts);
+function startPosts() {
+  if (!postsLive() || !authReady()) return;
+  let who;
+  onAuthChange((event, s) => {
+    const now = s?.user?.id || "";
+    if (who !== undefined && now !== who) { forgetPosts(); redrawPosts(); } // someone else signed in (or out): their posts, not the last person's
+    who = now;
+    if (s) moveLocalPosts();
+  }).catch(() => {});
+}
 // PBJ's picks from the back office arrive a moment later too: redraw the For you page (or an open list) once they are here
 loadFeatured().then((ok) => { if (ok && /^(#\/?(feed)?|#\/list\/.*|)$/.test(location.hash)) route(); });
 // Follows, picks and "I went" from the account arrive a moment later too (the first pull): redraw the screens that show them, keeping the
