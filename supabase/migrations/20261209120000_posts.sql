@@ -38,6 +38,19 @@ create index if not exists posts_event_idx on public.posts (event_id) where even
 drop trigger if exists posts_set_updated_at on public.posts;
 create trigger posts_set_updated_at before update on public.posts for each row execute function public.set_updated_at();
 
+create index if not exists notifications_post_idx on public.notifications (dedupe_key) where dedupe_key like 'post:%';
+
+-- A post's comments and bell notes have no link to it (they are keyed 'post:<id>'), so they go with it when it is removed for good
+create or replace function public.posts_forget() returns trigger language plpgsql set search_path = '' as $$
+begin
+  delete from public.event_comments where post_key = 'post:' || old.id::text;
+  delete from public.notifications where dedupe_key = 'post:' || old.id::text;
+  return old;
+end $$;
+revoke all on function public.posts_forget() from public, anon, authenticated;
+drop trigger if exists posts_forget on public.posts;
+create trigger posts_forget after delete on public.posts for each row execute function public.posts_forget();
+
 alter table public.posts enable row level security; -- no policy: nobody but the server (database owner) gets in
 revoke all on public.posts from anon, authenticated;
 

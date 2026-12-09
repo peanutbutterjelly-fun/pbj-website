@@ -19,7 +19,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path, Query
 from psycopg import Connection
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from app.admin_auth import Staff, staff
 from app.db import get_db
@@ -110,6 +110,14 @@ def read_event(event_id: EventId, db: Db) -> dict:
 class HideIn(BaseModel):
     reason: str = Field(min_length=1, max_length=300)
 
+    @field_validator("reason")
+    @classmethod
+    def says_why(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("say why")
+        return value
+
 
 @router.post("/events/{event_id}/review")
 def review_event(event_id: EventId, db: Db) -> dict:
@@ -164,9 +172,12 @@ def list_posts(db: Db, q: Search = None, show: Literal["all", "hidden", "reporte
 
 @router.post("/posts/{post_id}/hide")
 def hide_post(post_id: PostId, body: HideIn, db: Db) -> dict:
-    """Take a post down: it leaves every feed and profile, and its comments close. Its author still sees it, with the reason."""
-    return one(db.execute("update public.posts set hidden_at = now(), hidden_reason = %s where id = %s returning id, hidden_at, hidden_reason",
-                          (body.reason.strip(), post_id)).fetchone(), "Post")
+    """Take a post down: it leaves every feed and profile, its comments close, and the "@x posted" notes leave followers' bells
+    (showing it again doesn't send them again). Its author still sees it, with the reason."""
+    row = one(db.execute("update public.posts set hidden_at = now(), hidden_reason = %s where id = %s returning id, hidden_at, hidden_reason",
+                         (body.reason, post_id)).fetchone(), "Post")
+    db.execute("delete from public.notifications where dedupe_key = %s", (f"post:{post_id}",))
+    return row
 
 
 @router.post("/posts/{post_id}/unhide")
