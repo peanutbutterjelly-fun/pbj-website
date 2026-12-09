@@ -1,5 +1,5 @@
 """What members and visitors send to, or read from, the back office: reporting something, and PBJ's live picks.
-  - POST /api/reports   a signed-in member flags an event, a person, a chat or a message (staff see it in the back office)
+  - POST /api/reports   a signed-in member flags an event, a person, a chat, a message or a post (staff see it in the back office)
   - GET  /api/featured  the "What you missed" highlights and "Lists for you" that staff chose (anyone can read them)
 """
 
@@ -19,7 +19,7 @@ DAILY_REPORTS = 20  # per person, so one account can't flood the team
 
 
 class ReportIn(BaseModel):
-    target_kind: Literal["event", "person", "chat", "message"]
+    target_kind: Literal["event", "person", "chat", "message", "post"]
     target_id: str = Field(min_length=1, max_length=80, pattern=r"^[A-Za-z0-9_.-]+$")
     reason: str = Field(min_length=1, max_length=80)
     note: str | None = Field(default=None, max_length=1000)

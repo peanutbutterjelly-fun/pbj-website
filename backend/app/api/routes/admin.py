@@ -11,6 +11,7 @@ Every route here needs the back office login (admin_auth.py); anyone else gets 4
   - featured: the "What you missed" highlights and "Lists for you" on Spontys
   - broadcasts: announcements to everyone (saved now, sent once real notifications exist)
   - messages: read an event's group chat and remove a message
+  - posts: what members posted, take one down (with a reason) or bring it back
 """
 
 from typing import Annotated, Literal
@@ -63,6 +64,8 @@ def overview(db: Db) -> dict:
              (select count(*) from public.events where reviewed_at is null and status <> 'draft') as to_review,
              (select count(*) from public.events where hidden_at is not null) as hidden_events,
              (select count(*) from public.reports where status = 'open') as open_reports,
+             (select count(*) from public.posts) as posts,
+             (select count(*) from public.posts where hidden_at is not null) as hidden_posts,
              (select count(*) from public.leads) as leads,
              (select count(*) from public.leads where created_at > now() - interval '7 days') as leads_this_week,
              (select count(*) from public.tickets where status = 'going') as tickets"""
@@ -133,6 +136,42 @@ def delete_event(event_id: EventId, db: Db, confirm: Annotated[str, Query()] = "
     if confirm != "DELETE":
         raise HTTPException(400, "Send confirm=DELETE to delete an event for good")
     one(db.execute("delete from public.events where id = %s returning id", (event_id,)).fetchone(), "Event")
+
+
+# ---- posts ----
+
+PostId = Annotated[UUID, Path()]
+
+
+@router.get("/posts")
+def list_posts(db: Db, q: Search = None, show: Literal["all", "hidden", "reported"] = "all", limit: Limit = 100) -> list[dict]:
+    """Every post, newest first, with who wrote it and how many open reports it has. Staff see taken-down posts too."""
+    where = {"all": "true", "hidden": "hidden_at is not null", "reported": "reports > 0"}[show]
+    pattern = like(q)
+    if pattern:
+        where += " and (title ilike %(q)s or body ilike %(q)s or handle ilike %(q)s or author_email ilike %(q)s)"
+    return db.execute(
+        f"""select * from (
+              select p.id, p.kind, p.title, p.body, p.photos, p.link, p.event_id, p.created_at, p.edited_at, p.hidden_at, p.hidden_reason,
+                     a.handle, a.full_name, u.email as author_email,
+                     (select count(*) from public.reports r where r.target_kind = 'post' and r.target_id = p.id::text and r.status = 'open') as reports
+              from public.posts p join public.profiles a on a.id = p.author_id left join auth.users u on u.id = p.author_id) x
+            where {where} order by created_at desc limit %(limit)s""",
+        {"q": pattern, "limit": limit},
+    ).fetchall()
+
+
+@router.post("/posts/{post_id}/hide")
+def hide_post(post_id: PostId, body: HideIn, db: Db) -> dict:
+    """Take a post down: it leaves every feed and profile, and its comments close. Its author still sees it, with the reason."""
+    return one(db.execute("update public.posts set hidden_at = now(), hidden_reason = %s where id = %s returning id, hidden_at, hidden_reason",
+                          (body.reason.strip(), post_id)).fetchone(), "Post")
+
+
+@router.post("/posts/{post_id}/unhide")
+def unhide_post(post_id: PostId, db: Db) -> dict:
+    return one(db.execute("update public.posts set hidden_at = null, hidden_reason = null where id = %s returning id, hidden_at",
+                          (post_id,)).fetchone(), "Post")
 
 
 # ---- people ----
@@ -251,6 +290,7 @@ def list_reports(db: Db, show: Literal["open", "resolved", "dismissed", "all"] =
                      when 'chat' then (select c.title from public.chats c where c.id::text = r.target_id)
                      when 'message' then (select left(coalesce(w.body, m.body), 120) from public.messages m
                                           left join public.withdrawn_messages w on w.message_id = m.id where m.id::text = r.target_id)
+                     when 'post' then (select left(p.title || coalesce(': ' || nullif(p.body, ''), ''), 120) from public.posts p where p.id::text = r.target_id)
                    end as target_label
             from public.reports r left join public.profiles p on p.id = r.reporter_id
             where {where} order by r.created_at desc limit %(limit)s""",

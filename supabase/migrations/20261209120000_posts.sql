@@ -5,6 +5,7 @@
 --                   point at the event the post sheet made. Deleting the event keeps the post (the link is just cleared).
 --                   hidden_at / hidden_reason: staff took the post down (the same idea as events). Only its author and staff see it.
 --                   Deleting an account deletes its posts.
+--   reports         members can now report a post too.
 -- Comments on a post use the existing event_comments table with post_key 'post:<post id>'.
 -- Safe to run again.
 
@@ -36,3 +37,7 @@ create trigger posts_set_updated_at before update on public.posts for each row e
 
 alter table public.posts enable row level security; -- no policy: nobody but the server (database owner) gets in
 revoke all on public.posts from anon, authenticated;
+
+alter table public.reports drop constraint if exists reports_target_kind_check;
+alter table public.reports add constraint reports_target_kind_check
+  check (target_kind in ('event', 'person', 'chat', 'message', 'post'));
