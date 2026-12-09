@@ -292,6 +292,8 @@ def test_followers_hear_once_per_post(api):
     assert notes(pg, quiet) == [] and notes(pg, stranger) == [] and notes(pg, asha) == []
     assert c.patch(f"/api/posts/{p['id']}", json={"kind": "host", "title": "Edited"}, headers=token(asha)).status_code == 200
     assert len(notes(pg, fan)) == 1  # editing doesn't tell anyone again
+    bell = c.get("/api/me/notifications", headers=token(fan)).json()["notifications"]
+    assert [(n["post_id"], n["post_handle"]) for n in bell if n["post_id"]] == [(p["id"], "asha_p14")]  # the note can open the post
 
 
 def test_no_note_for_a_private_profile_and_at_most_three_a_day(api):
