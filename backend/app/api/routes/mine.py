@@ -54,10 +54,16 @@ class ReadIn(BaseModel):
 def my_notifications(user: LoggedIn, db: Db, limit: Annotated[int, Query(ge=1, le=100)] = 50,
                      before: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None) -> dict:
     """What happened to my asks and my plans, newest first, and how many I haven't read. Only ever my own.
-    Send `before` (the id of the oldest one you have) for the next older page."""
+    Send `before` (the id of the oldest one you have) for the next older page. An "@x posted" note also says which post
+    (post_id, post_handle), so it can open it; only while the post is still there for me to read (posts.py's rule)."""
     rows = db.execute(
-        """select n.id, n.kind, n.body, n.event_id, e.data->>'title' as event_title, n.read_at, n.created_at
+        """select n.id, n.kind, n.body, n.event_id, e.data->>'title' as event_title, n.read_at, n.created_at,
+                  p.id as post_id, a.handle as post_handle
            from public.notifications n left join public.events e on e.id = n.event_id
+           left join public.posts p on p.id = case when n.dedupe_key ~ '^post:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+                                                  then substr(n.dedupe_key, 6)::uuid end
+                and p.deleted_at is null and p.hidden_at is null
+           left join public.profiles a on a.id = p.author_id and a.public_profile
            where n.user_id = %s and (%s::bigint is null or n.id < %s) order by n.id desc limit %s""",
         (user.id, before, before, limit),
     ).fetchall()

@@ -9,6 +9,7 @@ Each note has a dedupe key, so running a job twice never sends twice. No emails 
                       book. Under the Reminders switch.
   - reminders         send_reminders(): the day before, and the morning of, an event someone is going to.
   - friends activity  friend_planning(): someone shows they're going to an event a friend (mutual follow) is going to too.
+                      friend_posted(): someone you follow shared a post (called once, when the post is written).
 
 run_jobs() runs the first three; app/main.py calls it every few minutes while the server is up.
 """
@@ -195,6 +196,33 @@ def friend_planning(db: Connection, user_id: UUID, event_id: str) -> int:
              and exists (select 1 from public.tickets t where t.event_id = e.id and t.user_id = f.follower_id and t.status = 'going')
            on conflict do nothing""",
         (event_id, user_id),
+    ).rowcount
+
+
+POSTS_TOLD_DAILY = 3  # a member's followers hear about at most this many of their posts in any 24 hours
+
+
+def friend_posted(db: Connection, post_id: UUID) -> int:
+    """Tell the people who follow someone that they posted (the Friends switch in Settings), once per post.
+
+    Never for a private profile (their posts are theirs alone) or a post staff took down, and at most POSTS_TOLD_DAILY posts
+    per person a day, so posting a lot can't flood anyone's bell (deleted posts still count: posts.py keeps their empty rows,
+    and takes one post at a time per person so the count can't be raced). The post's name is the author's own words: quoted, on one
+    line and cut to 80 characters (public.host_words); the author is named by their handle, which is letters and digits only.
+    """
+    return db.execute(
+        """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
+           select f.follower_id, ev.id, 'friend_activity', left('@' || me.handle || ' posted: ' || public.host_words(p.title), 300), 'post:' || p.id
+           from public.posts p
+           join public.profiles me on me.id = p.author_id
+           join public.follows f on f.followee_id = p.author_id
+           join public.profiles fan on fan.id = f.follower_id
+           left join public.events ev on ev.id = p.event_id and ev.status in ('published', 'coming', 'soldout') and ev.hidden_at is null
+           where p.id = %s and p.hidden_at is null and me.public_profile and me.handle is not null and fan.notify_friends
+             and (select count(*) from public.posts o where o.author_id = p.author_id and o.id <> p.id
+                  and o.created_at > now() - interval '24 hours') < %s
+           on conflict do nothing""",
+        (post_id, POSTS_TOLD_DAILY),
     ).rowcount
 
 
