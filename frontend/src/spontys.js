@@ -1,6 +1,6 @@
 // Spontys dashboard (first slice): profile, six list tiles, edit profile and settings, in the style of Corner's profile (see INSPIRATION.md).
 // Nothing is sent anywhere yet: everything is kept in this browser (localStorage) until accounts and a database exist.
-import { apiCall, fetchMe, onAuthChange, authReady } from "./auth.js";
+import { apiCall, fetchMe, onAuthChange, authReady, hasSavedSession, cameFromLink } from "./auth.js";
 import { enhanceDates } from "./datepick.js";
 import { HOST_KINDS, KIND_ICON } from "./hostKinds.js";
 import { today } from "./assistant.js";
@@ -186,7 +186,7 @@ const allMyPosts = () => {
   const c = postsFor("me");
   return c ? [...myPosts(), ...c.posts] : null;
 };
-const ownPosts = (l) => `<div class="mp-list">${l === null ? `<p class="sp-sub">Loading posts…</p>` : l.length ? l.map((x) => postCard(x)).join("") : `<div class="empty"><h2>No posts yet</h2><p>Tap + and choose "add an event or gem" to share an event you went to, are going to or are hosting.</p></div>`}</div>`;
+const ownPosts = (l) => `<div class="mp-list">${l === null ? `<p class="sp-sub">Loading posts…</p>` : l.length ? l.map((x) => postCard(x)).join("") + (postsFor("me")?.next && account.isSignedIn() ? `<button type="button" class="btn small ghost fd-more" data-more-posts="me">More posts</button>` : "") : `<div class="empty"><h2>No posts yet</h2><p>Tap + and choose "add an event or gem" to share an event you went to, are going to or are hosting.</p></div>`}</div>`;
 function renderProfile() {
   document.title = "My Profile — PeanutButterJelly.fun";
   const p = profile(), list = places();
@@ -754,7 +754,8 @@ const redrawPosts = () => { if (postScreens.test(location.hash)) { const y = win
 window.addEventListener("pbj-posts-loaded", redrawPosts);
 window.addEventListener("pbj-posts-moved", redrawPosts);
 function startPosts() {
-  if (!postsLive() || !authReady()) return;
+  // only for someone signed in (or arriving from a sign-in link): everyone else never loads the sign-in library for this
+  if (!postsLive() || !authReady() || !(hasSavedSession() || cameFromLink())) return;
   let who;
   onAuthChange((event, s) => {
     const now = s?.user?.id || "";
