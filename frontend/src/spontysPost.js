@@ -119,11 +119,12 @@ let moving = null;
  *  one here only once the account has it (a failure stops and tries again next time, so nothing is lost). "I'm hosting" and "Sponty plan"
  *  posts kept here never had a real event behind them, so they stay on this device until the person posts them again. */
 export function moveLocalPosts() {
-  return (moving ??= (async () => {
+  return (moving ??= oneTab(async () => {
     let moved = 0;
     try {
       const s = postsLive() ? await session() : null; if (!s) return 0;
       for (const p of myPosts().filter((x) => x.type === "went" || x.type === "going").reverse()) {
+        if (!myPosts().some((x) => x.id === p.id)) continue; // another tab already moved it
         let made = [];
         try {
           const up = await uploadPhotos(s, (p.photos || []).slice(0, MAX_PHOTOS)); made = up.made;
@@ -140,10 +141,22 @@ export function moveLocalPosts() {
       }
     } finally { moving = null; if (moved) { forgetPosts(); window.dispatchEvent(new Event("pbj-posts-moved")); } }
     return moved;
-  })());
+  }));
+}
+/** Runs the move in one tab at a time, so two open tabs can't both send the same post. Browsers without the locks feature claim the
+ *  job in storage for a minute instead (a tab that finds it claimed by another skips this round). */
+const CLAIM = PREFIX + "moving-posts";
+function oneTab(job) {
+  if (navigator.locks?.request) return navigator.locks.request("pbj-move-posts", job);
+  const me = Math.random().toString(36).slice(2), now = Date.now(), held = read(CLAIM, null);
+  if (held && held.by !== me && now - held.at < 60000) return Promise.resolve(0);
+  write(CLAIM, { by: me, at: now });
+  if (read(CLAIM, null)?.by !== me) return Promise.resolve(0);
+  return job().finally(() => { if (read(CLAIM, null)?.by === me) write(CLAIM, null); });
 }
 
 /* ---------- The event behind "I'm hosting" and "Sponty plan" ---------- */
+const madeFor = new Map(); // events made while their post hasn't gone through yet, by kind, name, day and time
 /** Makes the real event the same way the host dashboard saves one: a free event, or a Sponty plan (people ask and the planner accepts),
  *  with one free ticket for the spots, on the day and time picked, in Mumbai. Published at once (the identity check comes first).
  *  Paid tickets, a longer description and everything else are changed in the dashboard. */
