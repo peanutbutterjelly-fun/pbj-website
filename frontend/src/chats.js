@@ -310,10 +310,15 @@ export const attendees = (c) => !c ? [] : [
 export function checkIn(chatId, key, on = true) {
   const s = store(), c = s[chatId], a = attendees(c).find((x) => x.key === key); if (!a) return null;
   if (a.ticketId) { // a real ticket: ticked here at once, and sent to the server (the door list is then read back)
-    const m = c.members.find((x) => x.handle === key); if (m) m.checkedIn = on ? Date.now() : 0; save(s);
-    hooks.onCheckIn?.(c, a, on); return { ...a, checkedIn: on ? Date.now() : 0 };
+    const m = c.members.find((x) => x.handle === key), before = m?.checkedIn || 0; if (m) m.checkedIn = on ? Date.now() : 0; save(s);
+    hooks.onCheckIn?.(c, a, on, before); return { ...a, checkedIn: on ? Date.now() : 0 };
   }
   c.checkins ||= {}; if (on) c.checkins[key] = Date.now(); else delete c.checkins[key]; save(s); return { ...a, checkedIn: on ? c.checkins[key] : 0 };
+}
+/** Put a real ticket's door tick back as it was, when the server didn't take the change. */
+export function restoreCheckIn(chatId, key, at) {
+  const s = store(), m = s[chatId]?.members.find((x) => x.handle === key); if (!m) return;
+  m.checkedIn = at || 0; save(s);
 }
 /** Door check-in by typing or scanning the code on the ticket. Returns { status: "ok" | "again" | "unknown", person }. */
 export function checkInByCode(chatId, code) {
@@ -326,7 +331,7 @@ export function checkInByCode(chatId, code) {
 /** Automatic message in the chat (time, place or cancellation changed). `suggest` is a ready-made update the host can send in one tap. */
 export function postSystem(chatId, text, suggest = "") {
   if (!chatById(chatId)) return null;
-  const m = add(chatId, { from: "system", role: "system", text });
+  const m = text ? add(chatId, { from: "system", role: "system", text }) : null; // no text: only the ready-made update (the server writes the notice itself)
   if (suggest) { const s = store(); s[chatId].suggest = suggest; save(s); }
   return m;
 }
