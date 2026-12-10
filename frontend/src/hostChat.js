@@ -43,7 +43,8 @@ export function syncEventChat(prev, next, dayLine) {
   }
   if (!msgs.length) return;
   const id = ensureHostChat(next.id, { title, area: next.city || "", when, endsOn: next.dateTo || next.dateFrom || "", hostName: (next.organizers || [])[0]?.holder || "" });
-  msgs.forEach(([t, s]) => postSystem(id, t, s));
+  // Signed in, the server writes the notice into the real chat itself, so only the ready-made update is kept here (a copy here would be wiped by the next read)
+  msgs.forEach(([t, s]) => postSystem(id, apiReady() ? "" : t, s));
 }
 
 export function renderHostChat(k, ev, startTab) {
