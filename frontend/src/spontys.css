@@ -252,8 +252,10 @@ a.sp-zoom { cursor: pointer; }
 .ic { display: inline-grid; place-items: center; flex: none; }
 .ic svg { width: 100%; height: 100%; }
 
-/* Bottom bar */
-.sp-dock { position: fixed; left: 50%; bottom: 1.2em; transform: translateX(-50%); z-index: 50; width: min(34em, calc(100% - 1.6em)); display: flex; gap: 0.8em; align-items: center; font-size: 0.75em; }
+/* Bottom bar. Sized in fixed pixels (--dock), not the page unit that grows with the window, so it stays the same size
+   at every window width (full screen or not) instead of jumping where the page switches between computer, tablet and phone sizes. */
+:root { --dock: 12px; }
+.sp-dock { position: fixed; left: 50%; bottom: 1.2em; transform: translateX(-50%); z-index: 50; width: min(34em, calc(100% - 1.6em)); display: flex; gap: 0.8em; align-items: center; font-size: var(--dock); }
 .sp-pill { flex: 1; display: flex; justify-content: space-around; align-items: center; height: 5.4em; padding: 0 0.6em; background: var(--page); border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); border-radius: 999px; box-shadow: 0 10px 30px rgba(70, 55, 33, 0.16); }
 .sp-pill > a, .sp-pill > button { width: 3.6em; height: 3.6em; display: grid; place-items: center; border: 0; background: none; border-radius: 50%; color: var(--ink); opacity: 0.4; cursor: pointer; padding: 0; transition: opacity .15s, transform .25s cubic-bezier(.34,1.56,.64,1); }
 .sp-pill > a:hover, .sp-pill > button:hover { opacity: 0.8; transform: translateY(-2px); }
@@ -271,7 +273,7 @@ a.sp-zoom { cursor: pointer; }
 .sp-dock a:focus-visible, .sp-dock button:focus-visible { outline: 3px solid var(--strawberry); outline-offset: 2px; }
 
 /* + menu */
-.pl-back { position: fixed; inset: 0; z-index: 40; background: rgba(248, 248, 240, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .2s; display: flex; align-items: flex-end; justify-content: center; padding: 0 0.8em 9.6em; font-size: 0.75em; }
+.pl-back { position: fixed; inset: 0; z-index: 40; background: rgba(248, 248, 240, 0.55); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .2s; display: flex; align-items: flex-end; justify-content: center; padding: 0 0.8em calc(var(--dock) * 9.6); font-size: 0.75em; }
 .pl-back.show { opacity: 1; }
 .pl-sheet { width: min(34em, 100%); background: var(--page); border: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); border-radius: 28px; box-shadow: 0 14px 40px rgba(70, 55, 33, 0.2); padding: 0.8em; display: grid; gap: 0.5em; transform-origin: bottom center; animation: ddIn .35s cubic-bezier(.34,1.56,.64,1); }
 .pl-sheet button { display: flex; align-items: center; gap: 1.2em; min-height: 4.2em; padding: 0 1.4em; border: 0; border-radius: 999px; background: var(--card); color: var(--ink); cursor: pointer; text-align: left; transition: background .15s, transform .25s cubic-bezier(.34,1.56,.64,1); animation: plRow .35s calc(var(--n) * 40ms) both cubic-bezier(.34,1.56,.64,1); }
@@ -396,7 +398,7 @@ a.sp-zoom { cursor: pointer; }
 .fd-top { position: sticky; top: 0; z-index: 30; margin: 0 calc(var(--padx) * -1) 0.6em; padding: 0.9em var(--padx) 0.7em; background: color-mix(in srgb, var(--page) 86%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .fd-top.msg { position: static; background: none; backdrop-filter: none; margin-bottom: 1.6em; }
 /* soft fade where content slides under the bottom bar */
-body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: 9em; z-index: 45; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--page) 72%); }
+body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--dock) * 12); z-index: 45; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--page) 72%); }
 .sp-pill, .sp-plus { background: color-mix(in srgb, var(--page) 80%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .sp-plus:hover, .sp-plus.open { background: var(--bread); }
 .pl-back { z-index: 55; } .sp-dock { z-index: 60; }
@@ -562,8 +564,8 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 /* ===== Phone: readable text (nothing under the site's 12px), thumb-size buttons (44px), room for the home bar ===== */
 @media (max-width: 767px) {
   .sp-dock { bottom: calc(1.2em + env(safe-area-inset-bottom, 0px)); }
-  body::after { height: calc(9em + env(safe-area-inset-bottom, 0px)); }
-  .pl-back { padding-bottom: calc(9.6em + env(safe-area-inset-bottom, 0px)); }
+  body::after { height: calc(var(--dock) * 12 + env(safe-area-inset-bottom, 0px)); }
+  .pl-back { padding-bottom: calc(var(--dock) * 9.6 + env(safe-area-inset-bottom, 0px)); }
   .sp.col, .sp { padding-bottom: calc(10em + env(safe-area-inset-bottom, 0px)); }
 
   .fd-ev-t small, .fd-list small, .fd-cap small, .sp-sub, .sp-soon .chip, .sp-row small, .fd-pick, .msg-bub, .ct-list small, .fd-host small { font-size: 1em; }
@@ -748,7 +750,7 @@ body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height
 .fs-find { justify-self: center; margin-top: 0.4em; }
 .fs-find:disabled { opacity: 0.5; cursor: default; }
 
-.fs-dock { position: fixed; left: 50%; bottom: 8em; transform: translateX(-50%); z-index: 49; width: min(36em, calc(100% - 1.6em)); display: grid; gap: 0.8em; font-size: 0.95em; }
+.fs-dock { position: fixed; left: 50%; bottom: calc(var(--dock) * 10 + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 49; width: min(36em, calc(100% - 1.6em)); display: grid; gap: 0.8em; font-size: 0.95em; }
 .fs-dock::before { content: ""; position: absolute; left: -1em; right: -1em; top: -3.2em; bottom: -9em; background: linear-gradient(to bottom, transparent, var(--page) 34%); z-index: -1; pointer-events: none; }
 .fs-chips { display: flex; gap: 0.6em; flex-wrap: nowrap; justify-content: center; }
 .fs-chip { border: 1px solid var(--line); border-radius: 999px; background: var(--card); padding: 0.9em 1.5em; cursor: pointer; text-transform: uppercase; box-shadow: 0 4px 14px rgba(70, 55, 33, 0.1); transition: background 0.15s; }
