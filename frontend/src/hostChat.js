@@ -18,7 +18,7 @@ const initialsOf = (n) => { const w = String(n).split(/\s+/).filter((x) => /[a-z
 // One person per card, the same everywhere: avatar, name, small details, and an action on the right
 const personRow = (esc, a, label, extra = "") => `<li class="hc-req one"><span class="hc-av" aria-hidden="true">${esc(initialsOf(a.name))}</span><div class="hc-who"><b>${esc(a.name)}</b><span>${esc(a.via)}</span>${a.via !== "Guest login" && a.contact && a.contact !== a.name ? `<span>${esc(a.contact)}</span>` : ""}<small class="hc-codes">${a.checkedIn ? `<em class="hc-in hc-in-who">✓ Checked in</em>` : ""}<code>${esc(a.code)}</code></small></div><span class="hc-acts">${a.checkedIn ? `<em class="hc-in hc-in-act">✓ Checked in</em>` : ""}<button type="button" class="btn small ${a.checkedIn ? "ghost" : ""}" data-ci="${esc(a.key)}" data-on="${a.checkedIn ? 0 : 1}">${label}</button></span></li>`;
 // Spots to fill: free tickets that are switched on and "Live", the same count the server uses (free_spots in events.py)
-const capacityOf = (ev) => (ev.tickets || []).filter((t) => t && !t.paid && t.enabled !== false && (t.status || "Live") === "Live").reduce((n, t) => n + Math.max(0, parseInt(String(t.qty ?? "").trim(), 10) || 0), 0);
+const capacityOf = (ev) => (ev.tickets || []).filter((t) => t && !t.paid && t.enabled !== false && (t.status || "Live") === "Live").reduce((n, t) => n + (/^\d+$/.test(String(t.qty ?? "").trim()) ? +String(t.qty).trim() : 0), 0);
 const templates = (ev) => [
   ["Doors open early", `Doors open 15 minutes early. Come in as soon as you arrive.`],
   ["Running late", `We're starting a little later than planned. We'll post the new time here as soon as we know.`],

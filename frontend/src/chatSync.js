@@ -227,11 +227,10 @@ export async function loadGuests(eventId) {
   if (!s) return null;
   try {
     const g = await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/guests`);
-    const c = g.chat_id ? await apiCall(s, `/api/chats/${g.chat_id}`).catch(() => null) : null;
     if (stale()) return null;
     mergeServerRequests(eventId, g.guests, g.auto_approve);
     mergeServerGuests("h:" + eventId, g.guests);
-    if (c) mergeServerHistory("h:" + eventId, c.messages);
+    if (g.chat_id) await apiCall(s, `/api/chats/${g.chat_id}`).then((c) => { if (!stale()) mergeServerHistory("h:" + eventId, c.messages); }).catch(() => {});
     return { spotsLeft: g.spots_left, capacity: g.capacity, auto: g.auto_approve };
   } catch { return null; }
 }
