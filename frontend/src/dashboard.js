@@ -128,6 +128,7 @@ function toast(msg) {
   requestAnimationFrame(() => t.classList.add("show"));
   setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 400); }, 2200);
 }
+window.addEventListener("pbj-checkin-failed", (e) => toast(e.detail));
 
 
 // In-page replacement for confirm() and prompt() (browsers and the preview pane can block those pop-ups)

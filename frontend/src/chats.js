@@ -331,7 +331,7 @@ export function checkInByCode(chatId, code) {
 /** Automatic message in the chat (time, place or cancellation changed). `suggest` is a ready-made update the host can send in one tap. */
 export function postSystem(chatId, text, suggest = "") {
   if (!chatById(chatId)) return null;
-  const m = add(chatId, { from: "system", role: "system", text });
+  const m = text ? add(chatId, { from: "system", role: "system", text }) : null; // no text: only the ready-made update (the server writes the notice itself)
   if (suggest) { const s = store(); s[chatId].suggest = suggest; save(s); }
   return m;
 }
