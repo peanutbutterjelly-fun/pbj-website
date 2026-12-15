@@ -364,3 +364,83 @@ def delete_recap(event_id: EventId, user: LoggedIn, db: Db) -> Response:
         raise HTTPException(403, "Only the event's host can delete its recap")
     db.execute("delete from public.event_recaps where event_id = %s", (event_id,))
     return Response(status_code=204)
+
+
+# "People to follow" on For you: real members, ranked. Trending counts for everyone (last 30 days): new followers, people
+# joining, saving or reacting to the events they host, and their own comments. A signed-in member also gets people close
+# to their own taste: hosts of events they liked, saved, joined, went to or commented on; people who liked or joined the
+# same events; and people followed by the people they follow. Only public profiles with a handle, never yourself or
+# someone you already follow, never staff-hidden or draft events.
+SUGGEST_REASON = {"taste": "Hosts events you like", "friends": "Followed by people you follow", "same": "Likes the same events",
+                  "trending": "Trending in Mumbai", "active": "Active this week"}
+
+
+@router.get("/suggested-people")
+def suggested_people(user: OptionalUser, db: Db, limit: int = 6) -> dict:
+    me = user.id if user else None
+    rows = db.execute(
+        f"""
+        with live as (select id, host_id from public.events where status <> 'draft' and hidden_at is null),
+        mine as (  -- events this member cared about, by any route
+          select event_id from public.reactions where user_id = %(me)s
+          union select event_id from public.attendances where user_id = %(me)s
+          union select event_id from public.tickets where user_id = %(me)s
+          union select i.event_id from public.saved_items i join public.saved_lists l on l.id = i.list_id where l.user_id = %(me)s
+          union select event_id from public.event_comments where user_id = %(me)s and event_id is not null),
+        score as (
+          select f.followee_id as id, 3 as trend, 0 as taste, 0 as friends, 0 as same, 0 as act
+            from public.follows f where f.created_at > now() - interval '30 days'
+          union all select e.host_id, 2, 0, 0, 0, 0 from public.tickets t join live e on e.id = t.event_id where t.created_at > now() - interval '30 days'
+          union all select e.host_id, 1, 0, 0, 0, 0 from public.reactions r join live e on e.id = r.event_id where r.created_at > now() - interval '30 days'
+          union all select user_id, 0, 0, 0, 0, 1 from public.event_comments where created_at > now() - interval '7 days'
+          union all select host_id, 0, 0, 0, 0, 2 from public.events where status <> 'draft' and hidden_at is null and created_at > now() - interval '7 days'
+          union all select e.host_id, 0, 10, 0, 0, 0 from mine m join live e on e.id = m.event_id
+          union all select f2.followee_id, 0, 0, 4, 0, 0 from public.follows f1 join public.follows f2 on f2.follower_id = f1.followee_id where f1.follower_id = %(me)s
+          union all select r.user_id, 0, 0, 0, 2, 0 from public.reactions r join mine m on m.event_id = r.event_id
+          union all select t.user_id, 0, 0, 0, 2, 0 from public.tickets t join mine m on m.event_id = t.event_id),
+        total as (select id, sum(trend) trend, sum(taste) taste, sum(friends) friends, sum(same) same, sum(act) act from score group by id)
+        select p.handle, p.full_name, p.avatar_url, p.badge, p.city, p.about, p.created_at as joined, s.trend, s.taste, s.friends, s.same, s.act
+        from total s join public.profiles p on p.id = s.id
+        where p.handle is not null and p.public_profile and p.id is distinct from %(me)s
+          and not exists (select 1 from public.follows x where x.follower_id = %(me)s and x.followee_id = p.id)
+        order by (s.taste + s.friends + s.same) desc, (s.trend + s.act) desc, p.created_at desc  -- your own taste first, then trending
+        limit %(n)s""",
+        {"me": me, "n": max(1, min(limit, 20))},
+    ).fetchall()
+    out = []
+    for r in rows:
+        parts = {"taste": r.pop("taste"), "friends": r.pop("friends"), "same": r.pop("same"), "trending": r.pop("trend"), "active": r.pop("act")}
+        mine = {k: parts[k] for k in ("taste", "friends", "same")}
+        r["reason"] = SUGGEST_REASON[max(mine, key=mine.get) if any(mine.values()) else max(parts, key=parts.get)]
+        out.append(r)
+    return {"people": out}
+
+
+@router.get("/me/friends-feed")
+def friends_feed(user: LoggedIn, db: Db) -> dict:
+    """The Friends tab: what the people you follow did lately (last 60 days, newest first). Only things they show anyone
+    who follows them: events and plans they host or published (not drafts or staff-hidden), events they went to when their
+    "events I went to" setting allows followers, and their comments on events."""
+    rows = db.execute(
+        """
+        with fol as (select p.id, p.handle, p.full_name, p.badge, p.public_profile, p.attended_visibility
+                     from public.follows f join public.profiles p on p.id = f.followee_id
+                     where f.follower_id = %(me)s and p.handle is not null),
+        live as (select id, host_id, data->>'title' as title, data->>'type' as type, data->>'venue' as venue, starts_on, created_at,
+                        coalesce(ends_on, starts_on) >= (now() at time zone 'Asia/Kolkata')::date as coming
+                 from public.events where status <> 'draft' and hidden_at is null)
+        select * from (
+          select 'hosting' as kind, e.created_at as at, f.handle, f.full_name, f.badge, e.id as event_id, e.title, e.type, e.starts_on, e.venue, null as text
+            from live e join fol f on f.id = e.host_id where e.coming
+          union all
+          select 'went', a.created_at, f.handle, f.full_name, f.badge, e.id, e.title, e.type, e.starts_on, e.venue, a.note
+            from public.attendances a join fol f on f.id = a.user_id join live e on e.id = a.event_id
+            where f.public_profile and f.attended_visibility in ('public', 'followers')
+          union all
+          select 'comment', c.created_at, f.handle, f.full_name, f.badge, e.id, e.title, e.type, e.starts_on, e.venue, c.body
+            from public.event_comments c join fol f on f.id = c.user_id join live e on e.id = c.event_id
+        ) x where at > now() - interval '60 days'
+        order by at desc limit 60""",
+        {"me": user.id},
+    ).fetchall()
+    return {"items": [{**r, "text": (r["text"] or "")[:200]} for r in rows]}
