@@ -66,31 +66,40 @@ Decided by the owner on 8 Dec 2026. All three are needed for launch.
 - **Our Secret:** a "reach out" contact button instead of a signup
 
 ## Building Steps
+(Ticks updated 11 Dec 2026 to match what is actually built.)
 - [x] 1. Starting project (Vite, GSAP, Lenis, Three.js)
-- [ ] 2. The six folder tabs (done as layered paper folders: curved shoulders, grain, soft shadows, open folder merges into the page; hover on computers, tap to peek / tap to open on phones)
-- [ ] 3. Home page sections in order (placeholders in place)
-- [ ] 4. The other five tabs
-- [ ] 5. Effects: "ooze the fun" loading screen (first version done), intro spin-in, line-by-line text, uneven-gap text, cursor-following button
-- [ ] 6. Events page: curated cards, filters, easy way to add events, old events hide automatically
-- [ ] 7. Email signups (guests list; hosts and partners list)
-- [ ] 8. Sandwich mascot (now built from the owner's four photos: bread, jelly, peanut butter, bread; a real 3D sandwich wrapped in the photos (each photo cut into a solid slab and projected back on), so it stays 3D from every side; same scroll animation as the earlier 3D version: layout, drops, camera follow and 360-degree spin; click to wobble)
-- [ ] 9. Phone version rounds
+- [x] 2. The six folder tabs (done as layered paper folders: curved shoulders, grain, soft shadows, open folder merges into the page; hover on computers, tap to peek / tap to open on phones)
+- [x] 3. Home page sections in order
+- [ ] 4. The other five tabs: all built and working. Still to fill: real hosts in Meet Our Hosts (covers are blank) and final words for Know More (placeholder copy, no fees yet)
+- [x] 5. Effects: "ooze the fun" loading screen, intro spin-in, line-by-line text, uneven-gap text, cursor-following button
+- [ ] 6. Events page: cards, filters, hosts add events from their dashboard, old events hide by themselves. Still to do: real events (cards say "Coming soon" next to made-up samples)
+- [x] 7. Email signups (guests list; hosts and partners list)
+- [x] 8. Sandwich mascot (now built from the owner's four photos: bread, jelly, peanut butter, bread; a real 3D sandwich wrapped in the photos (each photo cut into a solid slab and projected back on), so it stays 3D from every side; same scroll animation as the earlier 3D version: layout, drops, camera follow and 360-degree spin; click to wobble). Built; approved by the owner on 15 Dec 2026
+- [ ] 9. Phone version rounds (mostly done; small fixes ongoing)
+
+Also built since the plan was written: accounts and sign-in, profiles (private or public), follow, comments on events and posts, tickets with QR codes, group chats, notifications, the host dashboard and the team's back office. These save to the database.
+
+Still stand-ins (look real but aren't yet):
+- [ ] ID check for Sponty plans: finishing the check marks people verified straight away. Pick a real ID-check service.
+- [ ] Emails and texts to guests who bought without an account: saved, not actually sent.
+- [ ] Fees and payouts in the host dashboard: placeholder lines until the owner decides PBJ's terms.
 - [ ] Before launch: write an engineer guide (how to run the site, what each file does, what's unfinished), label the "version 1" point in GitHub, and have an engineer review it (optional short check-in earlier, once the main pages are built)
 - [ ] 10. Launch on PeanutButterJelly.fun (only when desktop and phone are both ready, and the "Must Do Before Launch" list above is done)
 
 ## Not Building Yet
 - Spin-off Events section (later, once we've handpicked and organised our own events)
 - Partner Hosts list with a profile page for each host (later, once we have partners on our roster; see "No Art Music Week artist page" in INSPIRATION.md)
-- Buying tickets or paying on the site
+- Taking real payments for tickets (the payment screens are being built ahead; no money is taken yet)
 - Curator program (3rd wave)
 - Sections for hobby learners and parents (2nd and 3rd waves)
 - AI helper to catch events cancelled before their date
+- Personal "Lists for you" (2nd wave, unless the owner brings it into launch): suggest events and people from each person's loves, likes, saves, events joined, follows and the kinds of events and posts they open. Simple scoring first, no AI; new people keep PBJ's own lists until they have some activity. For now "Lists for you" stays as PBJ's staff-picked lists. "Don't miss these" stays PBJ's own picks for everyone.
 - Pop-ups on phones (push notifications): dropped from the website by the owner (#128, closed). Later, only with a PBJ mobile app. The website keeps the bell and Notifications page.
 
-## Spontys dashboard (built: first version)
-Page `spontys.html` (`src/spontys.js`, `src/spontysScreens.js`, `src/spontys.css`), modelled on the Corner app (see INSPIRATION.md). Bottom bar: **For you** (feed with filter tags, invite card, what you missed, lists, top hosts), **Map** (coming soon), **Messages** (empty state), **Search** ("Ask FUN": emoji suggestion cards, then a hand-drawn Mumbai map with numbered pins, a chat sheet that shows its steps with a progress bar, big result cards, thumbs up/down, "more events we considered", "find more" and follow-up chips; all over the Events lineup), **Profile** (list tiles, Edit Profile with photo crop, Settings) and a round **+** menu (create a post works; lists and imports are "coming soon"). Events shown are the sample lineup in `src/eventsData.js`. Everything is kept in the browser until accounts and a database exist. **People and the thread:** `src/people.js` holds 15 made-up accounts (one badge each: PBJ Exclusive Host, Professional Host, Newbie Host, Sponty Planner, Here For The Vibes), their hosted and attended events and a thread of posts (event announcements, spontaneous plans with an "I'm in" button, recaps). The For you feed is that thread; every name opens a profile at `#/u/handle` with Follow, Hosted and Attended; people pick their own badge in Edit profile. Not linked from the website yet.
+## PBJ account (was "Spontys dashboard"; built: first version)
+Page `account.html`, at the address `/account` (old `/spontys.html` links forward there) (`src/spontys.js`, `src/spontysScreens.js`, `src/spontys.css`), modelled on the Corner app (see INSPIRATION.md). Bottom bar: **For you** (feed with filter tags, invite card, what you missed, lists, top hosts), **Messages** (empty state), **Search** ("Ask FUN": emoji suggestion cards, then a hand-drawn Mumbai map with numbered pins, a chat sheet that shows its steps with a progress bar, big result cards, thumbs up/down, "more events we considered", "find more" and follow-up chips; all over the Events lineup), **Profile** (list tiles, Edit Profile with photo crop, Settings) and a round **+** menu (create a post works; lists and imports are "coming soon"). Events shown are the sample lineup in `src/eventsData.js`. Everything is kept in the browser until accounts and a database exist. **People and the thread:** `src/people.js` holds 15 made-up accounts (one badge each: PBJ Exclusive Host, Professional Host, Newbie Host, Sponty Planner, Here For The Vibes), their hosted and attended events and a thread of posts (event announcements, spontaneous plans with an "I'm in" button, recaps). The For you feed is that thread; every name opens a profile at `#/u/handle` with Follow, Hosted and Attended; people pick their own badge in Edit profile. Not linked from the website yet.
 
-## Spontys Messages: host updates and group chats (built: first version)
+## PBJ account Messages: host updates and group chats (built: first version)
 Only hosts send official updates, for events you hold a ticket for. Buying a ticket opens that event's group chat (`frontend/src/chats.js` holds the rules, `frontend/src/spontysChats.js` the screens). An update lands in the chat the moment it is posted. A logged-in member also sees it as an "Updates for you" card on For you, a badge on the bell and a dot on the Messages icon; a guest buyer gets it at the email or number saved in the browser when they bought (the "outbox", for a backend job to send). On the For you thread, "I'm in" on a sponty plan is a request: once the planner accepts, you are added to the plan's group chat with the others going. Stand-ins until the backend exists: everything is kept in the browser, the planner's Accept is automatic after a few seconds (`DEMO_AUTO_ACCEPT`), and no email or text is actually sent. Next: a "Send update" button for hosts in the host dashboard, the planner's Accept list, and the guest contact form on the public ticket page.
 Update: group chats are read-only for everyone except the host (or sponty planner). The host or planner can send one optional quick question at a time (2 to 4 tap-to-answer options and, if they allow it, a short note); everyone sees the counts after answering, names and notes stay with the asker. Members can also send one short private "last-minute doubt" (160 characters, 3 per chat) that only the host or planner sees; they answer the group with an update marked "answering questions from the group". Letting members write in plan chats was tried and removed for now.
 Host and planner screen (built, demo view): `#/manage` lists the chats you run; `#/manage/<chat>` (`frontend/src/chatConsole.js`) lets a host or sponty planner send an update, read members' last-minute doubts (with names), tick the ones an update answers and post it, set a doubt aside, send one quick question (2 to 4 options, optional note), watch the counts and notes, and close it. It currently opens any chat in the browser; once accounts exist it should only list the chats you host or plan. Next: put the same screen in the host dashboard, and make members' doubts and answers arrive from the backend.

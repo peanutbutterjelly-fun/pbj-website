@@ -9,7 +9,7 @@
 | Part | Where | Who it's for | What it does |
 |---|---|---|---|
 | **The website** | `/` | Anyone | Six folder tabs: **Home**, **Events**, **About**, **List Your Event**, **Meet Our Hosts** and **Know More**. Tells people what PBJ is, shows events and collects sign-ups from guests, hosts and brands. |
-| **The Spontys app** | `/spontys.html` | Members and Sponty planners | A phone-first app: **For you** (posts, highlights, lists), **Ask FUN** (search in plain words), **Messages** (each event's group chat) and a **Profile** with saved, attended and hosted events. |
+| **The PBJ account** (was the Spontys app) | `/account` | Members and Sponty planners | A phone-first app: **For you** (posts, highlights, lists), **Ask FUN** (search in plain words), **Messages** (each event's group chat) and a **Profile** with saved, attended and hosted events. |
 | **The host dashboard** | `/dashboard.html` | People who run events | Sign in, create an event in 8 steps, publish it, run its chat, check guests in at the door, coupons and sales. Every published event gets its own public page at `/e/<event-name>-<id>`. |
 
 ## Screenshots
@@ -66,7 +66,7 @@ The event in these pictures ("Sunday Linocut Social") is a made-up sample.
 
 | Folder | What lives there |
 |---|---|
-| [`frontend/`](frontend/) | The website and app: pages (`index.html`, `spontys.html`, `dashboard.html`, `event.html`), `src/`, `public/`, helper `scripts/`, `film/` for videos, `lab/` for local experiments |
+| [`frontend/`](frontend/) | The website and app: pages (`index.html`, `account.html`, `dashboard.html`, `event.html`), `src/`, `public/`, helper `scripts/`, `film/` for videos, `lab/` for local experiments |
 | [`backend/`](backend/) | The server. See [`backend/README.md`](backend/README.md) |
 | [`supabase/`](supabase/) | Database changes (`migrations/`) and Supabase settings. See [`supabase/README.md`](supabase/README.md) |
 | [`docs/screenshots/`](docs/screenshots/) | The pictures in this README |

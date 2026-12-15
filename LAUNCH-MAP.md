@@ -14,7 +14,7 @@ Written for the owner (plain language). It lists every feature we have built so 
 | Room | Who it is for | Where it lives today | What it is for |
 |---|---|---|---|
 | **The website** | Anyone | `frontend/index.html` (six folder tabs) | Tell people what PBJ is, show events, recruit hosts and brands, collect sign-ups |
-| **The Spontys app** ("For you", Messages, Search, Profile) | People who go to things (members) and sponty planners | `frontend/spontys.html` (added by PR #20, not on main yet; until it merges, every Spontys row below describes that PR) | Discover events and plans, react, get tickets, join group chats, build a profile |
+| **The PBJ account** (was the Spontys app) ("For you", Messages, Search, Profile) | People who go to things (members) and sponty planners | `frontend/account.html` (added by PR #20, not on main yet; until it merges, every Spontys row below describes that PR) | Discover events and plans, react, get tickets, join group chats, build a profile |
 | **The host dashboard** | People who run events | `frontend/dashboard.html` (+ `frontend/event.html`, the public page of an event) | List an event, manage it, run its chat, see sales |
 
 **"For you" is not a dashboard.** It is the home feed of the Spontys app: a stream of posts from hosts and planners, PBJ highlights, lists and people to follow. The **host dashboard** is a separate workspace for people who create events. The two meet in the middle: what a host publishes in the dashboard is what members see in For you, Events and Search.
@@ -95,7 +95,7 @@ Every thing has **one page with a stable address**, and every other screen links
 | Feature | What users do | Status | To make it real |
 |---|---|---|---|
 | For you thread | Read posts from hosts and planners, follow people | DEMO (made-up people and posts) | Real posts, a ranking order |
-| What you missed (PBJ highlights) | Swipe through highlighted events | DEMO | Staff pick highlights in an admin screen |
+| Don't miss these (PBJ highlights) | Swipe through highlighted events | DEMO | Staff pick highlights in an admin screen |
 | Friends tab | PBJ is the first friend; follow people to fill it | DEMO | Real follows |
 | Love / Like / Curious | React on any event; files it into Favorites / Recommend / Want to go | DEMO | Store reactions per account |
 | Search, "Ask FUN" | Ask in words; finds events, then your picks; asks before stepping outside | DEMO (word matching; "step out" not connected) | Real search over real events; a server that talks to Claude |
@@ -157,7 +157,7 @@ Today almost everything is kept in the browser. At launch these live in the data
 - **Real search** over real events (a search index in the database), not only word matching.
 
 ### 8. PBJ's own admin screen (you will need this)
-- Approve events and hosts; choose the **PBJ highlights** shown in "What you missed" and the **Lists for you**; read leads and reports; send a broadcast; hide or remove anything.
+- Approve events and hosts; choose the **PBJ highlights** shown in "Don't miss these" and the **Lists for you**; read leads and reports; send a broadcast; hide or remove anything.
 
 ### 9. The public event page and sharing
 - A real page per event at `/e/<name>` that works without login, with a preview card when shared on WhatsApp or Instagram, **add to calendar**, map link, and "more like this".
