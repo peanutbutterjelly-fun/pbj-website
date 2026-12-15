@@ -14,7 +14,7 @@ import { openCoverAdjust, spotStyle, cleanSpot } from "./coverAdjust.js";
 import { currentSession } from "./auth.js";
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { loadMyEvents, eventsOnline } from "./eventsStore.js";
-import { PREFIX, read, write as save, evId, safeImg } from "./spontysStore.js";
+import { PREFIX, read, write as save, evId, safeImg, safeUrl } from "./spontysStore.js";
 
 const ATT = PREFIX + "attended", REC = PREFIX + "recaps";
 const MOODS = [["love", "🤩", "Loved it"], ["like", "🙂", "Liked it"], ["meh", "😐", "It was okay"]];
@@ -116,20 +116,21 @@ export function initEvents(k) {
     const back = e.mine ? "← Back to profile" : inApp ? "← Back" : "← Back to the thread";
     app.innerHTML = `<a class="back" href="${e.mine ? "#/profile" : "#/"}" data-back>${back}</a>
       <section class="ep-hero" style="${cover(e) ? (e.spot ? "" : `background-image:url('${esc(cover(e))}')`) : `background:${PAPER[e.paper] || "var(--bread)"};color:${ink(e)}`}">${cover(e) && e.spot ? `<img class="ep-cover" src="${esc(cover(e))}" alt="" style="${spotStyle(e.spot)}" />` : ""}<span class="ep-emoji">${cover(e) ? "" : emoji(e)}</span><span class="ep-st">${past ? "Past event" : "Coming up"}</span></section>
-      <header class="ep-head"><h1 class="cut">${esc(e.title)}</h1><p class="ep-meta">${when(e)}${e.time ? " · " + esc(e.time) + (e.endTime ? " – " + esc(e.endTime) : "") : ""} · ${esc(e.area || "Mumbai")} · ${esc(e.price || "Free")}</p>
-        <div class="ep-host">${e.mine ? `<a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(me.name || "You")}</b><small>Hosted by you</small></span>` : host ? `<a class="ep-hav" href="#/u/${esc(host.handle.slice(1))}">${bread({ name: host.name })}</a><span><a class="th-name" href="#/u/${esc(host.handle.slice(1))}">${esc(host.name)}</a><small>${esc(host.handle)}</small>${bdg(host.badge)}</span>${fBtn(host.handle)}` : e.hostName ? `<div class="ep-hav">${bread({ name: e.hostName })}</div><span><b>${esc(e.hostName)}</b><small>Host</small></span>` : ""}</div></header>
-      <div class="ep-acts${past ? "" : " ep-go"}">${past ? "" : `${e.real ? `<span class="ep-rsvp" id="ep-rsvp" data-eid="${esc(e.eventId)}"><a class="btn" href="${esc(e.link)}">See the event and tickets</a></span>` : EVENTS.some((x) => x.title === e.title) ? (hasTicket(e.title) ? `<a class="btn" href="#/chat/${esc(chatIdForEvent(e.title))}">✓ You have a ticket · open chat</a>` : `<button type="button" class="btn" data-ticket="${esc(e.title)}">${/free/i.test(e.price || "") ? "Reserve a spot" : "Get ticket"}</button>`) : ""}<button type="button" class="fd-rx big" data-rx-open="${esc(e.title)}" aria-haspopup="menu" aria-label="Love, like or be curious about this">${ic("heart", "1.5em")}</button>`}${e.mine ? `<a class="btn create-btn" href="#/recap/${esc(e.id)}"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>Edit your event</a><button type="button" class="btn create-btn ep-del" data-del aria-label="Delete recap" title="Delete recap"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>` : ""}</div>
+      <div class="ep-side"><header class="ep-head"><h1 class="cut">${esc(e.title)}</h1><p class="ep-meta">${when(e)}${e.time ? " · " + esc(e.time) + (e.endTime ? " – " + esc(e.endTime) : "") : ""} · ${esc(e.area || "Mumbai")} · ${esc(e.price || "Free")}</p>
+        <div class="ep-tiles"><div><span>When</span><b>${when(e)}</b></div>${e.time ? `<div><span>Time</span><b>${esc(e.time)}${e.endTime ? " – " + esc(e.endTime) : ""}</b></div>` : ""}<div><span>Where</span><b>${esc(e.area || "Mumbai")}</b></div><div><span>Price</span><b>${esc(e.price || "Free")}</b></div></div>
+        <div class="ep-host">${e.mine || (host && me.handle && host.handle.toLowerCase() === ("@" + me.handle).toLowerCase().replace("@@", "@")) ? `<a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(me.name || "You")}</b><small>Hosted by you</small></span>` : host ? `<a class="ep-hav" href="#/u/${esc(host.handle.slice(1))}">${bread({ name: host.name })}</a><span><span class="ep-nm"><a class="th-name" href="#/u/${esc(host.handle.slice(1))}">${esc(host.name)}</a>${fBtn(host.handle)}</span><span class="ep-idrow"><small>${esc(host.handle)}</small>${bdg(host.badge)}</span></span>` : e.hostName ? `<div class="ep-hav">${bread({ name: e.hostName })}</div><span><b>${esc(e.hostName)}</b><small>Host</small></span>` : ""}</div></header>
+      <div class="ep-acts${past ? "" : " ep-go"}">${past ? "" : `${e.real ? `<span class="ep-rsvp" id="ep-rsvp" data-eid="${esc(e.eventId)}"><a class="btn" href="${esc(e.link)}">See the event and tickets</a></span>` : EVENTS.some((x) => x.title === e.title) ? (hasTicket(e.title) ? `<a class="btn" href="#/chat/${esc(chatIdForEvent(e.title))}">✓ You have a ticket · open chat</a>` : `<button type="button" class="btn" data-ticket="${esc(e.title)}">${/free/i.test(e.price || "") ? "Reserve a spot" : "Get ticket"}</button>`) : ""}<button type="button" class="fd-rx big" data-rx-open="${esc(e.title)}" aria-haspopup="menu" aria-label="Love, like or be curious about this">${ic("heart", "1.5em")}</button>`}${e.mine ? `<a class="btn create-btn" href="#/recap/${esc(e.id)}"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>Edit your event</a><button type="button" class="btn create-btn ep-del" data-del aria-label="Delete recap" title="Delete recap"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>` : ""}</div></div>
       ${past && !e.mine && !mine ? `<section class="sp-card ep-ask"><b>Were you there?</b><button type="button" class="btn create-btn" data-went="${esc(id)}">I went</button></section>` : ""}
       ${mine ? `<section class="sp-card ep-mine"><b>${MOODS.find((m) => m[0] === mine.mood)?.[1] || ""} ${MOODS.find((m) => m[0] === mine.mood)?.[2] || ""}</b>${mine.note ? `<p>${esc(mine.note)}</p>` : ""}<button type="button" class="fd-link" data-went="${esc(id)}">${mine.note ? "Edit" : "Add a note"}</button></section>` : ""}
-      ${e.blurb || e.details ? `<h2 class="ep-h cut">About</h2><p class="ep-text ep-full">${esc(e.details || e.blurb)}</p>` : ""}
-      ${e.place ? `<h2 class="ep-h cut">Where</h2><div class="ep-place"><span><b>${esc(e.place.name)}</b>${e.place.address ? `<small>${esc(e.place.address)}</small>` : ""}</span><a class="btn small ghost" href="${esc(e.place.directions)}" target="_blank" rel="noopener noreferrer">Get directions</a></div>` : ""}
-      ${past ? `<h2 class="ep-h cut">How it went</h2>${recap ? `<p class="ep-text">${esc(recap.summary)}</p>${recap.best ? `<p class="ep-best">⭐ Best moment: ${esc(recap.best)}</p>` : ""}${recap.photos?.length ? `<div class="ep-gal">${recap.photos.map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo"><img src="${esc(safeImg(p))}" alt="" loading="lazy" /></button>`).join("")}</div>` : e.mine ? "" : `<p class="sp-sub">No photos from the host yet.</p>`}` : `<p class="sp-sub">The host hasn't written this one up yet.</p>`}` : ""}
-      ${e.mine && !went ? "" : `<h2 class="ep-h cut">${past ? "Turnout" : "Who's interested"}</h2>
+      ${e.blurb || e.details ? `<h2 class="ep-h" data-ic="info">About</h2><p class="ep-text ep-full">${esc(e.details || e.blurb)}</p>` : ""}
+      ${e.place ? `<h2 class="ep-h" data-ic="pin">Where</h2><div class="ep-place"><span><b>${esc(e.place.name)}</b>${e.place.address ? `<small>${esc(e.place.address)}</small>` : ""}</span><a class="btn small ghost" href="${esc(e.place.directions)}" target="_blank" rel="noopener noreferrer">Get directions</a></div>` : ""}
+      ${past ? `<h2 class="ep-h" data-ic="star">How it went</h2>${recap ? `<p class="ep-text">${esc(recap.summary)}</p>${recap.best ? `<p class="ep-best">⭐ Best moment: ${esc(recap.best)}</p>` : ""}${recap.link ? `<div class="ep-link"><a href="${esc(recap.link)}" target="_blank" rel="noopener noreferrer">See the original event ↗</a></div>` : ""}${recap.photos?.length ? `<div class="ep-gal">${recap.photos.map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo"><img src="${esc(safeImg(p))}" alt="" loading="lazy" /></button>`).join("")}</div>` : e.mine ? "" : `<p class="sp-sub">No photos from the host yet.</p>`}` : `<p class="sp-sub">The host hasn't written this one up yet.</p>`}` : ""}
+      ${e.mine && !went ? "" : `<h2 class="ep-h" data-ic="people">${past ? "Turnout" : "Who's interested"}</h2>
       <p class="ep-text" id="ep-turnout">${went ? (past ? `${went} ${went === 1 ? "person" : "people"} came` : `${went} interested`) : (past ? "No one has said they went yet." : "Nobody yet. Be the first!")}</p>`}
       ${who.length ? `<div class="ep-who">${who.map((p) => `<a href="#/u/${esc(p.handle.slice(1))}" title="${esc(p.name)}">${bread({ name: p.name })}</a>`).join("")}</div>` : ""}
       ${e.real ? `<section class="cm" id="cm-slot"></section>` : ""}`;
     app.querySelectorAll("[data-went]").forEach((b) => b.addEventListener("click", () => openWent(id, () => renderEvent(id))));
-    if (e.real) { commentsSection(app.querySelector("#cm-slot"), e.eventId, account, { cut: k.cut }); if (/[?&]c=1/.test(location.hash)) setTimeout(() => app.querySelector("#cm-slot")?.scrollIntoView({ block: "start" }), 50); } // comments on a host's real event
+    if (e.real) { commentsSection(app.querySelector("#cm-slot"), e.eventId, account); if (/[?&]c=1/.test(location.hash)) setTimeout(() => app.querySelector("#cm-slot")?.scrollIntoView({ block: "start" }), 50); } // comments on a host's real event
     // A real, finished event: the turnout is the number the host ticked in at the door, not a guess
     // (the line is found before asking, so if the person moves to another event meanwhile, this count lands nowhere)
     const turnout = app.querySelector("#ep-turnout");
@@ -241,6 +242,8 @@ export function initEvents(k) {
     app.innerHTML = `<a class="back" href="${old ? `#/e/${esc(old.id)}` : "#/profile"}">← Back${old ? "" : " to profile"}</a><div class="sp-bar"><h1 class="cut">${old ? "Edit your event" : "Add your event"}</h1></div>
       <p class="sp-sub rf-intro">${old ? "Change anything, then save." : pre ? "We filled in what we could from your dashboard. Check it, then add how it went." : "Tell people what you hosted and how it went. It gets its own page on your profile."}</p>
       <form class="sp-card sp-form" id="rf" novalidate>
+        <label>Link<input name="link" type="url" inputmode="url" placeholder="Paste your event link (optional)" autocomplete="off" /></label>
+        <p class="rf-linknote" id="rf-linknote" hidden></p>
         <label>Name<input name="title" placeholder="Event name" autocomplete="off" /></label>
         <label>Date<input name="date" type="date" max="${today()}" /></label>
         <label>Where<input name="area" placeholder="Bandra West" autocomplete="off" /></label>
@@ -255,12 +258,41 @@ export function initEvents(k) {
           <label class="btn small ghost rf-add">+ Add photos<input type="file" accept="image/*" multiple id="rf-file" hidden /></label></div>
         <p class="rf-err" id="rf-err" role="alert" hidden></p>
         <div class="sp-save"><button class="btn" type="submit">${send}</button></div></form>`;
-    if (pre) { const fm = app.querySelector("#rf"); ["title", "date", "area", "price", "details", "other", "came", "summary", "best"].forEach((n) => { if (pre[n]) fm.elements[n].value = pre[n]; }); fm.elements.category.value = pre.kind; }
+    if (pre) { const fm = app.querySelector("#rf"); ["link", "title", "date", "area", "price", "details", "other", "came", "summary", "best"].forEach((n) => { if (pre[n]) fm.elements[n].value = pre[n]; }); fm.elements.category.value = pre.kind; }
     enhanceSelects(app); enhanceDates(app, enhanceSelects);
     // picking "Other" asks what it was
     const form = app.querySelector("#rf"), otherRow = app.querySelector("#rf-other");
     const showOther = () => { otherRow.hidden = form.elements.category.value !== "other"; };
     form.elements.category.addEventListener("change", showOther); showOther();
+    // A pasted link: one of your own PBJ events fills the form in; any other https link is kept as a button on the page
+    const note = app.querySelector("#rf-linknote"); let srcFromLink = pre?.srcId || old?.src || "";
+    const say = (m) => { note.textContent = m; note.hidden = !m; };
+    // The date comes from the PBJ event, so it stays fixed. Everything else can still be changed.
+    const lockDate = () => { const b = form.querySelector(".dp-btn"); if (b) { b.disabled = true; b.title = "Taken from your PBJ event"; } };
+    if (srcFromLink) lockDate();
+    form.elements.link.addEventListener("change", async () => {
+      const raw = form.elements.link.value.trim(); say("");
+      if (!raw) return;
+      if (safeUrl(raw) === "#") return say("That link doesn't look right. Start it with https://");
+      let u; try { u = new URL(raw); } catch { return say("That link doesn't look right. Start it with https://"); }
+      if (!/(^|\.)peanutbutterjelly\.fun$/i.test(u.hostname) && u.origin !== location.origin) return say("We can't read other websites, so fill in the details yourself. Your link will show as a button on your page.");
+      const m = u.pathname.match(/^\/e\/([^/]+)\/?$/);
+      if (!m) return say("That's a PBJ link, but not an event page.");
+      const session = await currentSession().catch(() => null);
+      if (!session) return say("Sign in to fill this in from your PBJ event.");
+      say("Looking up your event…");
+      try {
+        const slug = decodeURIComponent(m[1]), mineEv = (await loadMyEvents(session)).find((e) => slug === e.id || slug.endsWith("-" + e.id));
+        if (!mineEv) return say("That event isn't yours, so we can't fill it in. You can still keep the link.");
+        const fill = prefillOf(mineEv); srcFromLink = mineEv.id;
+        ["title", "date", "area", "price", "details", "other"].forEach((n) => { if (fill[n] && !form.elements[n].value) form.elements[n].value = fill[n]; });
+        form.elements.category.value = fill.kind; showOther();
+        if (!photos.length) { photos = [...fill.photos].slice(0, MAX_PHOTOS); paint(); }
+        form.elements.date.dispatchEvent(new Event("change", { bubbles: true }));
+        lockDate();
+        say("Filled in from your PBJ event. You can change anything except the date. Then add how it went.");
+      } catch { say("Couldn't look that up. You can still keep the link."); }
+    });
     const grid = app.querySelector("#rf-grid"), err = app.querySelector("#rf-err");
     const spots = new Map(); // the chosen part of a photo, for when it is the cover
     if (old?.spot && photos.length) spots.set(photos[0], old.spot);
@@ -306,7 +338,7 @@ export function initEvents(k) {
       } catch (e) { removeImages(session, uploaded); go.disabled = false; go.textContent = send; return bad(imageMessage(e)); }
       if (!form.isConnected) return void removeImages(session, uploaded); // they left the page while it was uploading
       const kept = (old?.uploaded || []).filter((u) => links.includes(u)), mine = [...kept, ...uploaded]; // photos this write-up put in storage
-      const r = { id: old?.id || "r" + Date.now().toString(36), ...(old?.src || pre?.srcId ? { src: old?.src || pre.srcId } : {}), title: String(f.title).trim(), date: f.date, area: String(f.area).trim() || "Mumbai", price: money(f.price) || "Free", category: (f.category === "other" && String(f.other).trim()) || CATS.find((c) => c[0] === f.category)?.[1] || "Event", kind: f.category, came: +f.came || 0, details: String(f.details).trim(), summary: String(f.summary).trim(), best: String(f.best).trim(), photos: links, ...(spots.has(photos[0]) ? { spot: spots.get(photos[0]) } : {}), ...(mine.length ? { uploaded: mine } : {}), created: old?.created || Date.now() };
+      const r = { id: old?.id || "r" + Date.now().toString(36), ...(srcFromLink ? { src: srcFromLink } : {}), ...(safeUrl(String(f.link || "").trim()) !== "#" && String(f.link || "").trim() ? { link: safeUrl(String(f.link).trim()) } : {}), title: String(f.title).trim(), date: f.date, area: String(f.area).trim() || "Mumbai", price: money(f.price) || "Free", category: (f.category === "other" && String(f.other).trim()) || CATS.find((c) => c[0] === f.category)?.[1] || "Event", kind: f.category, came: +f.came || 0, details: String(f.details).trim(), summary: String(f.summary).trim(), best: String(f.best).trim(), photos: links, ...(spots.has(photos[0]) ? { spot: spots.get(photos[0]) } : {}), ...(mine.length ? { uploaded: mine } : {}), created: old?.created || Date.now() };
       if (!save(REC, old ? recaps().map((x) => (x.id === r.id ? r : x)) : [r, ...recaps()])) { removeImages(session, uploaded); go.disabled = false; go.textContent = send; return bad("That's too many photos for this browser to keep. Remove a few and try again"); }
       const dropped = (old?.uploaded || []).filter((u) => !links.includes(u));
       if (dropped.length) currentSession().then((s) => removeImages(s, dropped)); // photos taken out in this edit

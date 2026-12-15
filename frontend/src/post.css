@@ -322,3 +322,26 @@ textarea.po-in { min-height: 7em; line-height: 1.35; }
 /* No bold in the list */
 .po-rt b { font-weight: 400; }
 @media (max-width: 767px) { .po-back.po-find { place-items: stretch center; } .po-find .po-sheet { border-radius: 0; max-height: none; } }
+/* the plan's cover: the first photo says so, the others can take its place */
+.po-cover, .po-mkcover { position: absolute; left: 50%; bottom: 1px; transform: translateX(-50%); white-space: nowrap; font: inherit; font-size: 9px; line-height: 16px; text-transform: uppercase; letter-spacing: 0; }
+.po-cover { color: var(--strawberry); font-weight: 700; }
+.po-mkcover { padding: 0 4px; border: 0; background: none; color: inherit; opacity: 0.7; text-decoration: underline; cursor: pointer; }
+.po-mkcover:hover { opacity: 1; }
+.po-pol button.po-mkcover { top: auto; right: auto; left: 50%; bottom: 1px; width: auto; height: 16px; padding: 0 4px; border-radius: 0; background: none; box-shadow: none; color: #463721; font-size: 9px; line-height: 16px; display: block; text-decoration: underline; transform: translateX(-50%); }
+.po-pol:hover button.po-mkcover { transform: translateX(-50%); opacity: 1; }
+/* "+ Add yours" chip and its little typing box */
+.po-own { display: inline-flex; gap: 0.4em; }
+.po-chip.po-addown { border-style: dashed; background: transparent; }
+.po-chip.po-owntxt { width: 13em; font: inherit; text-transform: uppercase; outline: none; border-style: solid; cursor: text; }
+.po-chip.po-owntxt:focus { border-color: var(--brown); }
+.po-chip.po-ownok { background: var(--bread); border-color: var(--bread); }
+.po-place { margin-top: 0.6em; }
+.po-place[hidden] { display: none; }
+/* One clean outline when a box is in use: a darker border, no double ring */
+.po-sheet .po-in:focus, .po-sheet .po-in:focus-visible, .po-sheet .sp-in:focus { outline: none; border-color: var(--brown); box-shadow: 0 0 0 1px var(--brown); }
+/* Spots: the number can be typed */
+.po-step input { width: 3em; border: 0; background: none; font: inherit; font-weight: 700; font-size: 1.1em; text-align: center; color: inherit; padding: 0.3em 0; border-radius: 8px; }
+.po-step input:focus { outline: none; background: rgba(255, 227, 134, 0.45); }
+/* Time: hour and minute side by side, like the events dashboard */
+.po-sheet .po-timerow { max-width: none; grid-template-columns: 1fr 1fr; gap: 0.8em; }
+.po-sheet .po-timerow .pop ul { max-height: 14em; }

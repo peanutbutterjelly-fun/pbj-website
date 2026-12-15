@@ -2,14 +2,14 @@
 // Shared by the host dashboard and the post sheet's "I'm hosting" and "Sponty plan" (spontysPost.js), so both make the same kind of event.
 
 export const DEFAULT_TERMS = `<ul>
-<li>Please keep your ticket or booking confirmation ready for check-in. Arrive on time so entry stays smooth.</li>
-<li>Carry a valid government photo ID for identity and age checks.</li>
-<li>Alcohol is served only to guests of legal drinking age, as per the venue's policy and the laws of Maharashtra.</li>
-<li>Guests may be photographed or filmed at the event, and the organizer may use these recordings for promotion.</li>
-<li>The organizer may refuse entry to, or remove, anyone who is disruptive, unsafe or breaks these terms.</li>
-<li>Tickets are non-refundable and non-transferable unless the organizer says otherwise.</li>
-<li>If the event is cancelled or changed, the organizer will tell guests how tickets will be handled.</li>
-<li>Please do not bring dangerous objects such as weapons, fireworks or laser devices to the venue.</li>
+<li>PLEASE KEEP YOUR TICKET OR BOOKING CONFIRMATION READY FOR CHECK-IN. ARRIVE ON TIME SO ENTRY STAYS SMOOTH.</li>
+<li>CARRY A VALID GOVERNMENT PHOTO ID FOR IDENTITY AND AGE CHECKS.</li>
+<li>ALCOHOL IS SERVED ONLY TO GUESTS OF LEGAL DRINKING AGE, AS PER THE VENUE'S POLICY AND THE LAWS OF MAHARASHTRA.</li>
+<li>GUESTS MAY BE PHOTOGRAPHED OR FILMED AT THE EVENT, AND THE ORGANIZER MAY USE THESE RECORDINGS FOR PROMOTION.</li>
+<li>THE ORGANIZER MAY REFUSE ENTRY TO, OR REMOVE, ANYONE WHO IS DISRUPTIVE, UNSAFE OR BREAKS THESE TERMS.</li>
+<li>TICKETS ARE NON-REFUNDABLE AND NON-TRANSFERABLE UNLESS THE ORGANIZER SAYS OTHERWISE.</li>
+<li>IF THE EVENT IS CANCELLED OR CHANGED, THE ORGANIZER WILL TELL GUESTS HOW TICKETS WILL BE HANDLED.</li>
+<li>PLEASE DO NOT BRING DANGEROUS OBJECTS SUCH AS WEAPONS, FIREWORKS OR LASER DEVICES TO THE VENUE.</li>
 </ul>`;
 
 export const CATEGORIES = {

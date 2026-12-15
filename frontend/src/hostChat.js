@@ -6,7 +6,7 @@
 import { PEOPLE } from "./people.js";
 import { apiReady } from "./auth.js";
 import { postServerUpdate, loadGuests, decideGuest, setAutoApprove } from "./chatSync.js";
-import { chatById, ensureHostChat, addSampleGuests, joinHostChat, postUpdate, askQuestion, closeQuestion, openQuestion, tally, plannerNotes, pendingDoubts, dismissDoubt, receiveDoubt, reach, onChats, CHAT_LIFE_DAYS, attendees, checkIn, checkInByCode, postSystem, clearSuggestion, canEdit, pinUpdate, editUpdate, retractUpdate, EDIT_WINDOW_MIN, planRequests, planAuto, setPlanAuto, spotsLeft, receiveRequest, decideRequest, removeFromPlan, closesAt, isClosed } from "./chats.js";
+import { answerParts, chatById, ensureHostChat, addSampleGuests, joinHostChat, postUpdate, askQuestion, closeQuestion, openQuestion, tally, plannerNotes, pendingDoubts, dismissDoubt, receiveDoubt, reach, onChats, CHAT_LIFE_DAYS, attendees, checkIn, checkInByCode, postSystem, clearSuggestion, canEdit, pinUpdate, editUpdate, retractUpdate, EDIT_WINDOW_MIN, planRequests, planAuto, setPlanAuto, spotsLeft, receiveRequest, decideRequest, removeFromPlan, closesAt, isClosed } from "./chats.js";
 
 const SAMPLE_DOUBTS = ["Is there parking nearby?", "I might be 10 minutes late, is that okay?", "Can I bring a friend who hasn't booked?"];
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago"; };
@@ -63,7 +63,7 @@ export function renderHostChat(k, ev, startTab) {
   app.innerHTML = `
     <div class="sub-head sales-head hc-bar">
       <button type="button" class="back-pill" data-back>‹ Back</button>
-      <div class="sh-t"><h1 class="rv-name cut">${esc(ev.title || "Untitled event")}</h1><p>${plan ? "Sponty plan" : "Group chat"} · ${esc(ev.city || "—")} · ${dayLine(ev)}</p><a class="hc-link hc-asmember" href="/spontys.html#/chat/${esc(id)}" data-asmember>See it as a member ↗</a></div>
+      <div class="sh-t"><h1 class="rv-name cut">${esc(ev.title || "Untitled event")}</h1><p>${plan ? "Sponty plan" : "Group chat"} · ${esc(ev.city || "—")} · <span class="hc-when">${dayLine(ev)}</span></p><a class="hc-link hc-asmember" href="/account#/chat/${esc(id)}" data-asmember>See it as a member ↗</a></div>
       <span class="pill ${badge[1]} big">${badge[0]}</span>
     </div>
     <div class="ev-tabs" role="tablist" id="hc-tabs"></div>
@@ -88,7 +88,7 @@ export function renderHostChat(k, ev, startTab) {
   const reachStrip = (c) => { const r = reach(c);
     if (plan) return `<div class="hc-stats one">${stats([[r.inApp, "In the app", "Instant"]]).replace(/^<div class="hc-stats">|<\/div>$/g, "")}</div><p class="hc-note hc-plan-note">Sponty plans work only in the app. Nobody's email or phone is shared.</p>`;
     return stats([[r.inApp, "In the app", "Instant"], [r.email, "By email", "Not sent yet", 1], [r.sms, "By text", "Not sent yet", 1]]); };
-  const noOne = `<div class="empty hc-empty"><h2>${plan ? "Nobody has joined yet" : "Nobody has a ticket yet"}</h2><p>${plan ? "Accepted people join this chat." : "When people get tickets they join this chat."} Their doubts and answers show up here.</p>${apiReady() ? "" : `<button type="button" class="btn small ghost" data-sample>Demo: add sample ${plan ? "people" : "guests"}</button>`}</div>`;
+  const noOne = `<div class="empty hc-empty"><h2>${plan ? "Nobody has joined yet" : "Nobody has a ticket yet"}</h2><p>${plan ? "People you accept show up here." : "Ticket holders show up here."}</p></div>${apiReady() ? "" : `<p class="hc-demo"><button type="button" class="btn small ghost" data-sample>Demo: add sample ${plan ? "people" : "guests"}</button></p>`}`;
 
   const results = (c, q, action = "") => { const t = tally(q), total = t.reduce((n, o) => n + o.n, 0) || 1, notes = plannerNotes(c, q.id);
     return `<div class="hc-opts">${t.map((o) => `<div class="hc-opt"><span class="hc-fill" style="width:${Math.round((o.n / total) * 100)}%"></span><span>${esc(o.label)}</span><b>${o.n}</b></div>`).join("")}</div>
@@ -171,7 +171,7 @@ export function renderHostChat(k, ev, startTab) {
     if (m.retracted) return `<li class="hc-msg gone"><div class="hc-bub"><p>${tidy(m.text)}</p><small>Withdrawn · ${ago(m.at)}</small></div></li>`;
     const upd = m.role === "update";
     const menu = upd && !closed && !apiReady() ? `<span class="hc-mw"><button type="button" class="hc-dots" data-menu aria-label="Options for this update" aria-haspopup="menu" aria-expanded="false">${ic("dots", "1.2em")}</button><div class="hc-menu" role="menu" hidden><button type="button" role="menuitem" data-pin="${esc(m.id)}">${c.pinned === m.id ? "Unpin" : "Pin to top"}</button>${canEdit(m) ? `<button type="button" role="menuitem" data-edit-start="${esc(m.id)}">Edit (${EDIT_WINDOW_MIN} min)</button>` : ""}<button type="button" role="menuitem" class="bad" data-retract="${esc(m.id)}">Withdraw</button></div></span>` : "";
-    return `<li class="hc-msg ${m.role}"><div class="hc-bub"><p>${m.role === "question" ? `<span class="hc-mark">Question:</span> ` : ""}${tidy(m.text)}</p><small>${c.pinned === m.id ? `<span class="hc-kind pin">Pinned</span> ` : ""}${ago(m.at)}${m.edited ? " · edited" : ""}</small></div>${menu}</li>`;
+    return `<li class="hc-msg ${m.role}"><div class="hc-bub">${m.fromDoubts ? answerParts(m.text).map((x) => `<div class="qa">${x.q ? `<p class="qa-q">${esc(x.q)}</p>` : ""}${x.a ? `<p>${tidy(x.a)}</p>` : ""}</div>`).join("") : `<p>${m.role === "question" ? `<span class="hc-mark">Question:</span> ` : ""}${tidy(m.text)}</p>`}<small>${c.pinned === m.id ? `<span class="hc-kind pin">Pinned</span> ` : ""}${ago(m.at)}${m.edited ? " · edited" : ""}</small></div>${menu}</li>`;
   }
 
   const wire = (c) => {

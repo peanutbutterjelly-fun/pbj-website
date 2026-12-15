@@ -144,13 +144,15 @@ export function setupKnowMore(panel) {
   let busy = false;
 
   // three places side by side: left, centre (the one in focus, a touch bigger), right. On phones the side cards peek in from the edges.
-  const TILT = [-2.5, 0, 2.5];
+  // On phones the three are fanned like a hand of cards instead: smaller side cards, tilted out and tucked behind the middle one, all three on screen.
+  const TILT = [-2.5, 0, 2.5], FAN = [-9, 0, 9];
   const geo = () => {
     const w = cards[0].offsetWidth;
     const phone = matchMedia("(max-width: 767px)").matches;
-    return { step: phone ? w * 1.06 : w + parseFloat(getComputedStyle(root).getPropertyValue("--gap") || 20), side: phone ? 0.88 : 0.94 };
+    if (phone) { const side = 0.8; return { phone, side, step: Math.max(0, root.offsetWidth / 2 - 12 - (w * side) / 2 - w * 0.06) }; } // (the side card's outer edge stays just inside the screen)
+    return { phone, step: w + parseFloat(getComputedStyle(root).getPropertyValue("--gap") || 20), side: 0.94 };
   };
-  const slotOf = (i) => { const g = geo(); return { x: (i - 1) * g.step, y: i === 1 ? 0 : 14, r: TILT[i], s: i === 1 ? 1 : g.side }; };
+  const slotOf = (i) => { const g = geo(); return { x: (i - 1) * g.step, y: i === 1 ? 0 : g.phone ? 22 : 14, r: (g.phone ? FAN : TILT)[i], s: i === 1 ? 1 : g.side }; };
     const place = (instant) => order.forEach((c, i) => {
     const s = slotOf(i);
     c.style.zIndex = String(i === 1 ? 3 : 2);
@@ -160,7 +162,7 @@ export function setupKnowMore(panel) {
   });
   place(true);
   // the headline on each card is paper-cut lettering that shakes like our other headings (only while the cards are showing)
-  const LOOK = { hosts: ["var(--cream)", "var(--pop)"], brands: ["var(--honey)", "var(--brown)"], spontys: ["var(--honey)", "var(--brown)"] }; // the headline colours of each card (the colours were rotated one place: Hosts has the old Brands look, Brands the old Spontys look, Spontys the old Hosts look)
+  const LOOK = { hosts: ["#f0a830", "var(--brown)"], brands: ["var(--honey)", "var(--brown)"], spontys: ["var(--honey)", "var(--brown)"] }; // the headline colours of each card (the colours were rotated one place: Hosts has the old Brands look, Brands the old Spontys look, Spontys the old Hosts look) Hosts: orange letters (the palette pop; var(--pop) means jam inside this card) with a brown shadow, chosen 10 Dec.
   cards.forEach((c) => cutText(c.querySelector(".km-teaser"), ...LOOK[c.dataset.id], () => !panel.hidden && !openCard));
   addEventListener("resize", () => { if (!openCard) place(true); });
 
@@ -208,7 +210,7 @@ export function setupKnowMore(panel) {
   // the page fades away, the card shrinks back to its place, and the headline fades back in as it lands.
   // The main headings on a page are paper-cut lettering (the small card and step titles stay plain, except the titles on the red promise and feature cards) (made the first time the card is opened), and every one of them shakes, but only
   // while it is on screen inside the open page (so hundreds of letters out of sight never cost anything).
-  const CREAM = { hosts: ["var(--pop)", "var(--brown)"], brands: ["var(--pop)", "var(--brown)"], spontys: ["var(--pop)", "var(--brown)"] }; // headings on the cream part of a page
+  const CREAM = { hosts: ["#f0a830", "var(--crust)"], brands: ["#f0a830", "var(--crust)"], spontys: ["#f0a830", "var(--crust)"] }; // headings on the cream part of a page
   const cutHeadings = (card, page) => {
     if (page.dataset.cut) return;
     page.dataset.cut = "1";
@@ -266,7 +268,9 @@ export function setupKnowMore(panel) {
       document.documentElement.removeAttribute("data-loop-lock");
       gsap.set(page, { opacity: 1 }); gsap.set(face, { opacity: 1 });
       card.style.zIndex = order.indexOf(card) === 1 ? "3" : "2"; // now it can take its place in the row
-      card.focus({ preventScroll: true });
+      // focus goes back to the card for keyboard users; after a tap or click the red focus ring stays hidden (it showed round the card on phones)
+      if (!byKeys) { card.classList.add("no-ring"); card.addEventListener("blur", () => card.classList.remove("no-ring"), { once: true }); }
+      card.focus({ preventScroll: true, focusVisible: byKeys });
     };
     const settle = () => {
       page.style.width = page.style.height = "";
@@ -297,13 +301,17 @@ export function setupKnowMore(panel) {
     shrink();
   };
 
+  let byKeys = false; // was the last thing the visitor did a key press (true) or a tap or click (false)?
+  document.addEventListener("keydown", () => (byKeys = true), true);
+  document.addEventListener("pointerdown", () => (byKeys = false), true);
   cards.forEach((card) => {
     card.addEventListener("click", (e) => {
       if (card.classList.contains("is-open")) {
         if (e.target.closest(".km-close")) close();
         const go = e.target.closest(".km-go");
-        if (go?.dataset.tab) document.dispatchEvent(new CustomEvent("pbj-tab", { detail: go.dataset.tab })); // "See events" opens the Events tab
-        else if (go) document.dispatchEvent(new CustomEvent("pbj-role", { detail: go.dataset.role })); // to List Your Event, on that role
+        if (go && /^(list your event|list a plan)$/i.test(go.textContent.trim())) location.assign("/dashboard.html#/create/0"); // straight to creating an event; the dashboard asks people to sign in first
+        else if (go?.dataset.tab) document.dispatchEvent(new CustomEvent("pbj-tab", { detail: go.dataset.tab })); // "See events" opens the Events tab
+        else if (go) { formFrom = card.dataset.id; history.pushState({ pbjForm: formFrom }, ""); document.dispatchEvent(new CustomEvent("pbj-form", { detail: { role: go.dataset.role, call: /book a call/i.test(go.textContent) } })); } // straight to that role's form on List Your Event
         return;
       }
       open(card);
@@ -318,6 +326,20 @@ export function setupKnowMore(panel) {
     else if (!openCard && e.key === "ArrowRight") next();
     else if (!openCard && e.key === "ArrowLeft") shift(-1);
   });
+
+  // The browser's Back button, from a form opened by one of these buttons, comes back here with that card's page open
+  let formFrom = null, skipPop = false;
+  window.addEventListener("popstate", () => {
+    if (skipPop) { skipPop = false; return; }
+    if (!formFrom) return;
+    const card = cards.find((c) => c.dataset.id === formFrom);
+    formFrom = null;
+    document.dispatchEvent(new CustomEvent("pbj-close-forms"));
+    document.dispatchEvent(new CustomEvent("pbj-tab", { detail: "secret" }));
+    setTimeout(() => { if (card && !panel.hidden) open(card); }, 450); // once the folder is showing (the cards are measured then)
+  });
+  // closing that form with its own X just takes the extra Back step away again, without moving
+  document.addEventListener("pbj-form-closed", () => { if (!formFrom) return; formFrom = null; skipPop = true; history.back(); });
 
   // leaving the tab puts everything back the way it was
   new MutationObserver(() => {

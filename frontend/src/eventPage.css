@@ -354,3 +354,29 @@
   .ep-link, .ep-step button { position: relative; }
   .ep-link::after, .ep-step button::after { content: ""; position: absolute; inset: -12px -5px; }
 }
+
+/* Ticket name never gets squeezed into a one-letter column: when the name and its tags don't fit on one line, the tags move to the next line */
+.ep-tickets li.tk .tc-name { flex-wrap: wrap; }
+.ep-tickets li.tk .tc-name b { flex: 1 1 auto; min-width: min(9em, 100%); overflow-wrap: break-word; }
+
+/* Ticket details (what's included, sales end, GST, buy more save more) at the page's normal text size, not smaller */
+.ep-tickets li.tk .tc-sub small, .ep-tickets li.tk .tc-gst, .ep-tickets li.tk .tc-save { font-size: 1em; }
+
+/* With no GST line beside them, the ticket details use the full width (so "Sales end" and its time stay on one line) */
+.ep-tickets li.tk:not(:has(.tc-gst)) .tc-sub { grid-column: 1 / -1; }
+
+/* The host links to their PBJ profile */
+.ep-person-link { color: inherit; text-decoration: none; align-items: center; }
+.ep-person-link:hover b { text-decoration: underline; }
+.ep-handle { display: block; margin-top: 0.35em; opacity: 0.7; }
+
+/* Hosted by: a bread-slice picture (like profiles in the PBJ account) with the name centred beside it */
+.ep-host { align-items: center; gap: 1.1em; }
+.ep-bread { width: 4.2em; height: 4.5em; flex: none; display: block; }
+.ep-bread svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.ep-bread .crumb { fill: var(--bread); }
+.ep-bread .edge { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.ep-bread text { font-family: var(--display); font-weight: 700; font-size: 40px; fill: var(--ink); text-anchor: middle; text-transform: uppercase; }
+.ep-who { display: grid; gap: 0.35em; min-width: 0; }
+.ep-who b { font-size: 1.1em; line-height: 1.2; }
+.ep-who .ep-handle { margin: 0; }

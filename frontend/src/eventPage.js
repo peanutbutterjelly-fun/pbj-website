@@ -232,7 +232,10 @@ function show(e, others = []) {
     return items.length ? `<span class="ep-links">${items.map(([k, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${LINK_NAMES[k]}</a>`).join("")}</span>` : "";
   };
   const people = (list, h) => (list || []).length ? `<section class="ep-sec"><h2>${h}</h2><div class="ep-people">${list.map((p) => `<div class="ep-person">${safeImg(p.logo) ? `<img src="${esc(safeImg(p.logo))}" alt="" />` : `<span class="ep-init">${esc((p.name || "?")[0])}</span>`}<div><b>${esc(p.name)}</b><p>${esc(p.desc || "")}</p>${personLinks(p)}</div></div>`).join("")}</div></section>` : "";
-  const orgs = (e.organizers || []).length ? `<section class="ep-sec"><h2>Hosted by</h2><div class="ep-people">${e.organizers.map((o) => `<div class="ep-person"><span class="ep-init">${esc((o.holder || "?")[0])}</span><div><b>${esc(o.holder)}</b></div></div>`).join("")}</div></section>` : "";
+  // The host's picture: the same bread-slice outline as profiles in the PBJ account, with their first letter on it
+  const BREAD = "M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z";
+  const breadInit = (name) => `<span class="ep-bread" aria-hidden="true"><svg viewBox="-3 -3 106 106" preserveAspectRatio="none"><path class="crumb" d="${BREAD}"/><text x="50" y="64">${esc((String(name || "?").trim() || "?")[0])}</text><path class="edge" d="${BREAD}"/></svg></span>`;
+  const orgs = (e.organizers || []).length ? `<section class="ep-sec"><h2>Hosted by</h2><div class="ep-people">${e.organizers.map((o) => { const h = /^[A-Za-z0-9._]{3,30}$/.test(o.pbj || "") ? o.pbj : ""; const inner = `${breadInit(o.holder)}<div class="ep-who"><b>${esc(o.holder)}</b>${h ? `<small class="ep-handle">@${esc(h)} · View PBJ profile</small>` : ""}</div>`; return h ? `<a class="ep-person ep-host ep-person-link" href="/account#/u/${h}">${inner}</a>` : `<div class="ep-person ep-host">${inner}</div>`; }).join("")}</div></section>` : "";
 
   // each ticket: is it on sale today, and how many can be picked
   const iso = (() => { const n = new Date(); return `${n.getFullYear()}-${pad(n.getMonth() + 1)}-${pad(n.getDate())}`; })();

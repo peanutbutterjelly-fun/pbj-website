@@ -6,7 +6,7 @@ import { markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden }
 import { savedUserId } from "./auth.js";
 import { PREFIX, read, write } from "./spontysStore.js";
 import { myPosts, postsFor } from "./spontysPost.js";
-import { notifications, seenAt, canRun, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
+import { answerParts, notifications, seenAt, canRun, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d"; };
 
@@ -67,7 +67,7 @@ export function initChats(k) {
     let day = "";
     const rows = shown.map((x) => { const d = dayLabel(x.at), head = d !== day ? `<h2 class="fd-h cut nt-day">${d}</h2>` : ""; day = d;
       return `${head}<a class="ch-row ${x.unread ? "unread" : ""}" href="${esc(x.link)}"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${NOTE_TILE[x.kind] || "🔔"}</span><span class="ch-mid"><b>${esc(x.title)}</b>${x.body ? `<small class="ch-last">${esc(x.body)}</small>` : ""}</span><span class="ch-end"><small title="${esc(full(x.at))}">${ago(x.at)}</small>${x.unread ? `<i class="bl-dot">!</i>` : ""}</span></a>`; }).join("");
-    app.innerHTML = `<header class="fd-top msg"><a class="fd-link nt-back" href="#/">← Back</a><h1 class="cut">Notifications</h1><span></span></header>
+    app.innerHTML = `<header class="fd-top msg"><a class="sp-ico nt-back" href="#/" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 class="cut">Notifications</h1><span></span></header>
       <div class="mg-main nt-page">
       ${groups.length > 1 ? `<div class="fd-chips nt-chips" role="tablist">${groups.map(([id, label]) => `<button type="button" class="fd-chip ${id === noteFilter ? "on" : ""}" data-nf="${id}" aria-pressed="${id === noteFilter}">${label}</button>`).join("")}</div>` : ""}
       ${rows ? `<div class="ch-list ch-notes nt-list">${rows}</div>${older > 0 || (notifications().more && noteFilter === "all") ? `<button type="button" class="btn small ghost" data-older>${older > 0 ? `Show ${older} older` : "Load older"}</button>` : ""}`
@@ -162,7 +162,7 @@ export function initChats(k) {
         if (m.role === "system") { html += `<p class="ch-sys">${esc(m.text)}</p>`; prev = null; return; }
         if (m.role === "question") { html += qCard(cur, m); prev = null; return; }
         const cont = prev && prev.from === m.from && m.at - prev.at < 5 * 60 * 1000 && prev.role === "update" && !m.fromDoubts && !prev.fromDoubts, nm = who(cur, m.from);
-        html += `<article class="ch-upd ${cont ? "cont" : ""}" aria-label="${asker(cur)} update from ${esc(nm)}, ${ago(m.at)}"><span class="ch-av">${cont ? "" : bread({ name: nm })}</span><div class="ch-bub">${cont ? "" : `<header class="ch-h"><b>${esc(nm)}</b><span class="ch-role">${asker(cur).toUpperCase()}</span><time title="${esc(full(m.at))}" datetime="${iso(m.at)}">${ago(m.at)}${m.edited ? " · edited" : ""}</time></header>`}${m.fromDoubts ? `<p class="ch-re">${ic("chat", "1em")} Answering questions from the group</p>` : ""}<p class="ch-body">${esc(m.text)}</p></div></article>`;
+        html += `<article class="ch-upd ${cont ? "cont" : ""}" aria-label="${asker(cur)} update from ${esc(nm)}, ${ago(m.at)}"><span class="ch-av">${cont ? "" : bread({ name: nm })}</span><div class="ch-bub">${cont ? "" : `<header class="ch-h"><b>${esc(nm)}</b><span class="ch-role">${asker(cur).toUpperCase()}</span><time title="${esc(full(m.at))}" datetime="${iso(m.at)}">${ago(m.at)}${m.edited ? " · edited" : ""}</time></header>`}${m.fromDoubts ? `<p class="ch-re">${ic("chat", "1em")} Answering questions from the group</p>` : ""}${m.fromDoubts ? answerParts(m.text).map((x) => `<div class="qa">${x.q ? `<p class="qa-q">${esc(x.q)}</p>` : ""}${x.a ? `<p class="ch-body">${esc(x.a)}</p>` : ""}</div>`).join("") : `<p class="ch-body">${esc(m.text)}</p>`}</div></article>`;
         prev = m;
       });
       box.innerHTML = html;

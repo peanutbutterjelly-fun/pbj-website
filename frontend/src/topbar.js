@@ -1,5 +1,5 @@
 // The top bar: "Who are you" and "Choose your city" open little cards; "Menu" makes the folder tabs bounce one after another, like piano keys.
-const CITIES = ["Mumbai", "Delhi", "Bengaluru", "Hyderabad", "Jaipur", "Chandigarh", "Indore", "Trivandrum", "Pune", "Kolkata", "Ahmedabad", "Surat", "Kochi", "Dehradun"];
+const CITIES = ["Mumbai", "Bengaluru", "Pune", "Delhi", "Goa"];
 
 export function setupTopbar() {
   const bar = document.querySelector(".topbar");

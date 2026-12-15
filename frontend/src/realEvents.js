@@ -4,6 +4,7 @@
 // to that list. Every screen then shows them without knowing where they came from.
 // They carry `real: true` and a `link` to their own public page (/e/<name>-<id>), where tickets are bought.
 import { EVENTS } from "./eventsData.js";
+import { addHost } from "./people.js";
 import { fetchListedEvents, safeImg, eventPath, eventsOnline, locationHidden } from "./eventsStore.js";
 import { guestPays, rupees } from "./gst.js";
 
@@ -41,7 +42,8 @@ export function asLineupEvent(e) {
   const photo = safeImg((e.images || []).filter(Boolean)[0]);
   let h = 0; for (const c of String(e.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   return {
-    id: "db-" + e.id, real: true, eventId: e.id,
+    id: "db-" + e.id, real: true, eventId: e.id, type: e.type || "open", // what the host picked: guestlist (Sponty plan), exclusive or open
+    listedAt: Date.parse(e.listedAt) || 0,
     title: e.title || "Untitled event",
     kind: kindOf(e), category: e.category || "Event",
     date: e.dateFrom, endDate: e.dateTo || e.dateFrom, time: clock(e.start),
@@ -61,15 +63,27 @@ export function asLineupEvent(e) {
 }
 
 let loaded;
+/** Each event's host badge and how much people did around it lately (the server sends one number). Never fails: without it, those options simply find nothing. */
+async function fetchSignals(ids) {
+  const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+  if (!base || !ids.length) return {};
+  try {
+    const res = await fetch(`${base}/api/event-signals?ids=${ids.slice(0, 50).map(encodeURIComponent).join(",")}`, { signal: AbortSignal.timeout(3000) });
+    return res.ok ? await res.json() : {};
+  } catch { return {}; }
+}
 /** Adds hosts' published events to the lineup once per page. Never fails: without a connection, Spontys shows the lineup alone. */
 export function loadRealEvents({ timeoutMs = 4000 } = {}) {
   if (!eventsOnline()) return Promise.resolve(0);
   return (loaded ??= Promise.race([
     fetchListedEvents().catch(() => []),
     new Promise((resolve) => setTimeout(() => resolve([]), timeoutMs)),
-  ]).then((list) => {
+  ]).then(async (list) => {
     const have = new Set(EVENTS.map((e) => e.title));
     const add = list.filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.title));
+    const sig = await fetchSignals(add.map((e) => e.eventId));
+    add.forEach((e) => { e.hostBadge = sig[e.eventId]?.badge || ""; e.heat = sig[e.eventId]?.heat || 0;
+      const h = sig[e.eventId]?.host; if (h) e.host = addHost(e.title, { ...h, badge: e.hostBadge }); }); // for the Exclusive, Sponty and Trending options
     EVENTS.push(...add);
     return add.length;
   }));

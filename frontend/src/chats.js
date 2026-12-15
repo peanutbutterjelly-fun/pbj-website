@@ -169,6 +169,19 @@ export function acceptPlan(postId) {
 }
 
 /** The host (or planner) posts an official update. It is in the chat instantly, and delivered by the rules at the top of this file. */
+/** An answer to doubts is stored as "Re: question" then the reply on the next line. Splits it into pairs so screens can show the two apart. */
+export function answerParts(text) {
+  const parts = [];
+  String(text).split("\n").forEach((line) => {
+    if (line.startsWith("Re: ")) parts.push({ q: line.slice(4).trim(), a: "" });
+    else if (!parts.length) parts.push({ q: "", a: line });
+    else parts.at(-1).a += `${parts.at(-1).a ? "\n" : ""}${line}`;
+  });
+  return parts.map(({ q, a }) => {
+    const same = !a.trim() && q.match(/^(.*?\?)\s+(.+)$/); // the reply was typed on the question's own line
+    return same ? { q: same[1], a: same[2] } : { q, a: a.trim() };
+  }).filter((p) => p.q || p.a);
+}
 export function postUpdate(chatId, text, opts = {}) {
   const c = chatById(chatId), t = String(text).trim().slice(0, 600); if (!c || !t || isClosed(c)) return null;
   if (opts.answersDoubts) { const s = store(), ids = Array.isArray(opts.answersDoubts) ? opts.answersDoubts : null; (s[chatId].doubts || []).forEach((d) => { if (d.status === "sent" && (!ids || ids.includes(d.id))) d.status = "answered"; }); save(s); } // the doubts it answers are marked (all waiting ones, or just the ids given)
@@ -286,7 +299,7 @@ export function addSampleGuests(chatId, appOnly = false) {
 /** Demo only: the person using this browser joins a host's event chat as a member, so the host side and the member side can be tried in one browser. */
 export function joinHostChat(chatId) {
   const s = store(), c = s[chatId]; if (!c || !isHostChat(c)) return false;
-  if (!c.members.some((m) => m.handle === "me")) { c.members.unshift({ handle: "me", name: "You (member)" }); if (!c.audience.some((a) => a.type === "member")) c.audience.push({ type: "member" }); save(s); add(chatId, { from: "system", role: "system", text: "A member joined from the Spontys app." }); }
+  if (!c.members.some((m) => m.handle === "me")) { c.members.unshift({ handle: "me", name: "You (member)" }); if (!c.audience.some((a) => a.type === "member")) c.audience.push({ type: "member" }); save(s); add(chatId, { from: "system", role: "system", text: "A member joined from their PBJ account." }); }
   return true;
 }
 /** A member leaves a chat: a host's chat just loses this member; a ticket or plan chat goes from Messages (and a plan becomes un-requested). */

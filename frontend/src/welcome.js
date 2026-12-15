@@ -1,5 +1,5 @@
 // The door to the host dashboard: sign in with an email link, then (the first time only) tell us who you are.
-// welcomeGate() resolves with { session, me } once both are done. A person has one profile, edited in For You (spontys.html#/profile).
+// welcomeGate() resolves with { session, me } once both are done. A person has one profile, edited in For You (/account#/profile).
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { authReady, client, cameFromLink, sendLink, signOut, takeNext, fetchMe, saveMe, googleButtonHtml, wireGoogle } from "./auth.js";
 
@@ -209,7 +209,7 @@ export function profileForm(app, after, session, me) {
         </div>
         ${need.about ? `<div class="field"><label for="w-about">Tell us about you <span class="opt">Optional · on your public profile</span></label>
           <textarea id="w-about" class="box" rows="3" maxlength="600" placeholder="What do you host, and where in Mumbai?"></textarea></div>` : ""}
-        <div class="wk-call"><b id="w-call-t">Book me a pilot host call</b><button type="button" id="w-call" class="wk-switch" role="switch" aria-checked="${Boolean(me.wants_call)}" aria-labelledby="w-call-t" aria-describedby="w-call-note"></button></div>
+        <div class="wk-call"><b id="w-call-t">Book me a pilot host / sponsor call</b><button type="button" id="w-call" class="wk-switch" role="switch" aria-checked="${Boolean(me.wants_call)}" aria-labelledby="w-call-t" aria-describedby="w-call-note"></button></div>
         <fieldset class="wk-when" ${me.wants_call ? "" : "hidden"}><legend>Best time <i>optional</i></legend>${[["evening", "Weekday evening"], ["weekend", "Weekend"]].map(([v, l]) => `<label><input type="radio" name="when" value="${v}" ${me.call_when === v ? "checked" : ""} /><span>${l}</span></label>`).join("")}</fieldset>
         <p class="wk-small" id="w-call-note">We'll reach out within 2 working days. Your number is private: only used for this call and your events.</p>
         <p class="welcome-msg" role="status" aria-live="polite"></p>

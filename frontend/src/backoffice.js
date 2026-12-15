@@ -43,7 +43,7 @@ function whatsApp(r) {
   if (digits.length < 8 || digits.startsWith("0")) return "";
   const first = String(r.full_name || "").trim().split(/\s+/)[0] || "there";
   const ask = r.call_when ? `Does a ${CALL_WHEN[r.call_when].toLowerCase()} still suit you?` : "When would suit you?";
-  return `https://wa.me/${digits}?text=${encodeURIComponent(`Hi ${first}, this is PBJ! You asked for a pilot host call. ${ask}`)}`;
+  return `https://wa.me/${digits}?text=${encodeURIComponent(`Hi ${first}, this is PBJ! You asked for a pilot host / sponsor call. ${ask}`)}`;
 }
 const outside = (v) => img(/^https?:\/\//i.test(v || "") ? String(v).replace(/^http:/i, "https:") : v ? `https://${v}` : "");
 
@@ -297,7 +297,7 @@ const screens = {
   async calls() {
     const show = params().get("show") || "open";
     const rows = await api(`/admin/calls?${query()}`);
-    view.innerHTML = head("Pilot host calls", "Longest wait first. People were told we'll reach out within 2 working days.") +
+    view.innerHTML = head("Pilot host / sponsor calls", "Longest wait first. People were told we'll reach out within 2 working days.") +
       `<div class="bo-tools">${chips("show", [["open", "Open"], ...CALL_STATUS, ["all", "All"]], show)}</div>` +
       (rows.length ? table(["Person", "Contact", "Asked", "Status", "Private note", ""], rows.map((r) => {
         const wa = whatsApp(r), link = outside(r.link), late = r.status === "new" && overdue(r.requested_at);
@@ -381,15 +381,15 @@ const screens = {
     const [picks, events] = await Promise.all([api("/admin/featured"), api("/admin/events?show=live&limit=200")]);
     const titles = new Map(events.map((e) => [e.id, e.title || e.id]));
     const card = (p) => `<tr>
-      ${td("Pick", `<span class="bo-pill ${p.kind === "highlight" ? "bread" : ""}">${p.kind === "highlight" ? "What you missed" : "List for you"}</span><span class="bo-title">${esc(p.title)}</span><span class="bo-sub">${esc(p.subtitle || "")}</span>`)}
+      ${td("Pick", `<span class="bo-pill ${p.kind === "highlight" ? "bread" : ""}">${p.kind === "highlight" ? "Don't miss these" : "List for you"}</span><span class="bo-title">${esc(p.title)}</span><span class="bo-sub">${esc(p.subtitle || "")}</span>`)}
       ${td("Shows", p.kind === "list" && p.query ? `Search: “${esc(p.query)}”` : esc(p.event_ids.map((id) => titles.get(id) || id).join(", ") || "—"))}
       ${td("Order", `${esc(p.position)}${p.live ? "" : `<span class="bo-pill draft">Off</span>`}`)}
       ${td("", `<button class="bo-btn small ghost" data-toggle="${esc(p.id)}">${p.live ? "Turn off" : "Turn on"}</button><button class="bo-btn small ghost" data-drop="${esc(p.id)}">Remove</button>`, "actions")}
     </tr>`;
-    view.innerHTML = head("Picks", "What Spontys shows in “What you missed” and “Lists for you”.") +
+    view.innerHTML = head("Picks", "What the PBJ account shows in “Don't miss these” and “Lists for you”.") +
       `<div class="bo-split"><div>${picks.length ? table(["Pick", "Shows", "Order", ""], picks.map(card)) : empty("No picks yet. Add the first one.")}</div>
       <form class="bo-card bo-form" id="pick-form"><h3>Add a pick</h3>
-        <label>Where it shows<select name="kind"><option value="highlight">What you missed (highlight)</option><option value="list">Lists for you</option></select></label>
+        <label>Where it shows<select name="kind"><option value="highlight">Don't miss these (highlight)</option><option value="list">Lists for you</option></select></label>
         <label>Title<input name="title" required maxlength="80" placeholder="Clay night in Bandra" /></label>
         <label>Line under it (optional)<input name="subtitle" maxlength="160" /></label>
         <label>Events<select name="event_ids" multiple size="6">${events.map((e) => `<option value="${esc(e.id)}">${esc(e.title || e.id)} · ${esc(day(e.starts_on))}</option>`).join("")}</select><small class="bo-muted">Hold Ctrl or Cmd to pick several.</small></label>
