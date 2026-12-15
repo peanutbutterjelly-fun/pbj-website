@@ -4,6 +4,7 @@ import { fetchEvent, fetchVenue, fetchListedEvents, safeImg as remoteImg, LISTED
 import { currentSession, authReady } from "./auth.js";
 const app = document.getElementById("app");
 import { guestPays, rupees, hasGst, gstParts } from "./gst.js";
+import { openOrderSummary } from "./checkout.js";
 import { restoreDrafts } from "./devBackup.js";
 import { createCutLetter } from "./cutword.js";
 // While building, set this to true to show the yellow "Preview" bar at the top of the page; false shows the page as the public will see it.
@@ -436,6 +437,23 @@ function show(e, others = []) {
       msg.hidden = false;
       const miss = count() ? unanswered() : null;
       if (miss) { msg.textContent = "Please answer the questions marked with a star"; miss.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
+      if (count() && sum() > 0) { // something to pay: show the order first
+        msg.hidden = true;
+        const slot = selSlot ? extraSlots[selSlot - 1] : null;
+        const when = slot ? [dateText({ dateFrom: slot.from, dateTo: slot.to }), [clock(slot.st), clock(slot.en)].filter(Boolean).join(" – ")] : [e.dateFrom ? dateText(e) : "Date to be announced", time];
+        const chosen = picks.map((n, i) => ({ n, t: tickets[i] })).filter((x) => x.n);
+        const base = ({ n, t }) => (t.paid ? n * (Number(t.price) || 0) : 0);
+        openOrderSummary({
+          title: e.title || "Untitled event",
+          cover: imgs[0],
+          when: when.filter(Boolean).join(" · "),
+          place: !locHidden(e) && e.venueStatus === "Decided" && e.venue ? e.venue : e.city || "Mumbai",
+          lines: chosen.map((x) => ({ label: `${x.n} × ${x.t.name}`, amount: base(x) })),
+          gst: chosen.reduce((a, x) => a + x.n * guestPays(x.t) - base(x), 0),
+          saved: saved(), total: sum(),
+        });
+        return;
+      }
       msg.textContent = count()
         ? `Booking isn't switched on yet, so nothing has been booked. You picked ${picks.map((n, i) => (n ? `${n} × ${tickets[i].name}` : "")).filter(Boolean).join(", ")}.`
         : "Pick at least one ticket first";

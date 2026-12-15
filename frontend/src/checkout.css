@@ -1,0 +1,167 @@
+/* Order summary: a full page over the event, drawn as a PBJ ticket (cream page, white ticket, torn along the dotted line) */
+body.co-open { overflow: hidden; }
+.co { position: fixed; inset: 0; z-index: 55; overflow-y: auto; background: var(--page); color: var(--brown); }
+.co-col { width: min(30em, 100%); margin: 0 auto; padding: 2em 1.4em 3em; box-sizing: border-box; }
+.co-back { font: inherit; text-transform: uppercase; color: inherit; background: none; border: 0; padding: 0.6em 0; min-height: 44px; cursor: pointer; }
+.co h1 { font-family: var(--display); font-size: var(--h); line-height: 1; letter-spacing: -1.44px; margin: 0.4em 0 0.7em; }
+.co-top, .co-sums { position: relative; background: #fff; padding: 1.6em; }
+/* the ticket turns over: the order on the front, the event's cover photo on the lower half of the back */
+.co-flip { position: relative; perspective: 80em; }
+.co-card { position: relative; transform-style: preserve-3d; transition: transform 0.8s cubic-bezier(0.45, 0, 0.55, 1); }
+.co-flip.has-cover .co-card { cursor: pointer; }
+.co-flip.turned .co-card { transform: rotateY(180deg); }
+.co-flip.has-cover .co-sums { padding-bottom: calc(44px + 2.2em); } /* room for the turn button */
+.co-ticket, .co-ticket *, .co-cover { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+/* each side is also switched off as the ticket passes edge-on, for browsers that ignore the line above */
+.co-ticket, .co-cover { transition: visibility 0s linear 0.4s; }
+.co-cover, .co-flip.turned .co-ticket { visibility: hidden; }
+.co-flip.turned .co-cover { visibility: visible; }
+.co-cover { display: flex; flex-direction: column; position: absolute; inset: 0; transform: rotateY(180deg); }
+/* built in two pieces like the front, so the punched holes and bites always meet at the join */
+.co-photo { position: relative; flex: 1; min-height: 0; }
+.co-photo img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
+.co-turn { position: absolute; bottom: 1.1em; left: 50%; transform: translateX(-50%); z-index: 1; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border: 1.5px solid currentColor; border-radius: 50%; background: none; color: var(--brown); cursor: pointer; transition: color 0s linear 0.4s, filter 0s linear 0.4s; } /* recolours halfway through the turn */
+.co-turn::after { content: ""; position: absolute; inset: -6px; } /* still easy to tap */
+.co-flip.turned .co-turn { color: #fff; filter: drop-shadow(0 1px 2px rgba(70, 55, 33, 0.7)); } /* white, to show up on the photo */
+@media (prefers-reduced-motion: reduce) { .co-card, .co-ticket, .co-cover, .co-turn { transition: none; } }
+/* scooped corners and a row of punched holes along the tear line, the same as the ticket cards in My Events, with a bigger bite at each end of the line */
+.co-top { -webkit-mask: radial-gradient(circle 11.6px at 0 0, #0000 98%, #000), radial-gradient(circle 11.6px at 100% 0, #0000 98%, #000), radial-gradient(circle 16px at 0 100%, #0000 98%, #000), radial-gradient(circle 16px at 100% 100%, #0000 98%, #000), radial-gradient(circle 5.7px at 50% 100%, #0000 98%, #000) 0 0 / 21px 100% round no-repeat; -webkit-mask-composite: source-in, source-in, source-in, source-in; mask: radial-gradient(circle 11.6px at 0 0, #0000 98%, #000), radial-gradient(circle 11.6px at 100% 0, #0000 98%, #000), radial-gradient(circle 16px at 0 100%, #0000 98%, #000), radial-gradient(circle 16px at 100% 100%, #0000 98%, #000), radial-gradient(circle 5.7px at 50% 100%, #0000 98%, #000) 0 0 / 21px 100% round no-repeat; mask-composite: intersect; }
+.co-sums, .co-photo { -webkit-mask: radial-gradient(circle 11.6px at 0 100%, #0000 98%, #000), radial-gradient(circle 11.6px at 100% 100%, #0000 98%, #000), radial-gradient(circle 16px at 0 0, #0000 98%, #000), radial-gradient(circle 16px at 100% 0, #0000 98%, #000), radial-gradient(circle 5.7px at 50% 0, #0000 98%, #000) 0 0 / 21px 100% round no-repeat; -webkit-mask-composite: source-in, source-in, source-in, source-in; mask: radial-gradient(circle 11.6px at 0 100%, #0000 98%, #000), radial-gradient(circle 11.6px at 100% 100%, #0000 98%, #000), radial-gradient(circle 16px at 0 0, #0000 98%, #000), radial-gradient(circle 16px at 100% 0, #0000 98%, #000), radial-gradient(circle 5.7px at 50% 0, #0000 98%, #000) 0 0 / 21px 100% round no-repeat; mask-composite: intersect; }
+.co h2 { font-family: var(--display); font-size: calc(var(--u) * 1.5); line-height: 1.05; letter-spacing: -0.02em; margin: 0 0 0.5em; overflow-wrap: break-word; }
+.co-top p, .co-row, .co-msg { margin: 0; line-height: 1.2; text-transform: uppercase; }
+/* Sizes by importance: supporting details small (the site's regular text), what you're paying for and the button a step up, the total biggest */
+.co-back, .co-msg { font-size: calc(var(--u) * 0.75); }
+.co-top p { opacity: 0.8; }
+.co-top p, .co-row { font-size: calc(var(--u) * 0.88); }
+.co-top p + p { margin-top: 0.4em; }
+.co-row { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; padding: 0.6em 0; }
+.co-row b { white-space: nowrap; font-weight: 400; }
+.co-row.tot { border-top: 1.5px solid var(--brown); margin-top: 0.6em; padding-top: 0.8em; font-size: calc(var(--u) * 1.25); font-weight: 700; }
+.co-row.tot b { font-weight: 700; }
+.co .co-pay { display: block; margin-top: 1.8em; }
+.co-msg { margin-top: 1.4em; text-align: center; }
+.co .co-pay { width: auto; margin: 1.6em auto 0; }
+.co .co-pay[type="submit"] { width: 100%; }
+
+/* checkout: the guest's details and the prices, each folding away under its own heading */
+.co-sec { cursor: auto; border-bottom: 2px dashed rgba(70, 55, 33, 0.22); padding-bottom: 0.5em; margin-bottom: 0.8em; font-size: calc(var(--u) * 0.88); text-transform: uppercase; line-height: 1.2; }
+.co-price { border-bottom: 0; padding-bottom: 0; margin-bottom: 0; }
+.co-head { display: flex; justify-content: space-between; align-items: center; gap: 1em; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; font: inherit; text-transform: uppercase; color: inherit; text-align: left; cursor: pointer; }
+.co-chev { flex: none; transition: transform 0.25s; }
+.co-head[aria-expanded="true"] .co-chev { transform: rotate(180deg); }
+.co-brief { margin: 0 0 0.6em; line-height: 1.6; overflow-wrap: anywhere; }
+.co-who form { display: grid; gap: 0.9em; margin: 0.2em 0 0.6em; }
+.co-who form[hidden], .co-brief[hidden] { display: none; }
+.co-field { display: flex; flex-direction: column; gap: 0.45em; min-width: 0; }
+.co-field input { width: 100%; box-sizing: border-box; min-height: 44px; padding: 0.5em 0.75em; font-family: var(--mono); font-size: calc(var(--u) * 0.88); color: var(--brown); text-transform: uppercase; background: #fff; border: 1.5px solid var(--brown); border-radius: 8px; }
+.co-field input[aria-invalid="true"] { border-color: var(--strawberry); }
+.co-field input::placeholder { text-transform: uppercase; color: var(--brown); opacity: 0.45; }
+.co-field small { font-size: calc(var(--u) * 0.75); color: var(--strawberry); }
+/* on phones, iPhones zoom in on a box whose text is under 16px, so the boxes and the text around them are all at least that */
+@media (pointer: coarse) { .co-sec, .co-field input, .co-row:not(.tot) { font-size: max(16px, calc(var(--u) * 0.88)); } }
+.co-price + .co-row.tot { margin-top: 0.2em; }
+@media (prefers-reduced-motion: reduce) { .co-chev { transition: none; } }
+
+/* "Payment failed": the face, then the reason, then what wasn't paid */
+/* one even rhythm: face, Oops!, reason, what to do */
+.co-fail .co-top { text-align: center; display: flex; flex-direction: column; gap: calc(var(--u) * 1.4); padding-top: 2em; padding-bottom: 2.2em; }
+.co .co-fail .co-top > * { margin: 0; }
+.co .co-fail .co-top h2 { text-align: center; text-wrap: balance; }
+.co-fail .co-top p { line-height: 1.5; text-wrap: balance; }
+.co-fail .co-top .co-oops { margin-bottom: calc(var(--u) * -0.35); opacity: 1; font-family: var(--display); font-weight: 800; font-size: calc(var(--u) * 2.1); line-height: 1; letter-spacing: -0.02em; color: var(--strawberry); transform: rotate(-4deg); }
+.co-event { margin: 0; line-height: 1.2; text-transform: uppercase; font-size: calc(var(--u) * 0.88); }
+.co-fail .co-row.tot { margin-top: 0.8em; }
+.ff { display: block; width: min(11em, 52%); height: auto; }
+.co .co-fail .co-top > .ff { margin: 0 auto; }
+.ff-bread { fill: var(--bread); stroke: var(--brown); stroke-width: 9; stroke-linejoin: round; }
+.ff-dry { fill: none; stroke: var(--pop); stroke-width: 5; stroke-linecap: round; stroke-dasharray: 60 9 40 14 90 8; }
+.ff-line { fill: none; stroke: var(--brown); stroke-width: 7.5; stroke-linecap: round; }
+.ff-eye { fill: #fff; stroke: var(--brown); stroke-width: 4; }
+.ff-pupils { fill: var(--brown); animation: ff-look 8s ease-in-out infinite; }
+.ff-brow { animation: ff-brow 8s ease-in-out infinite; }
+/* left, right, down, straight at you, then an eye roll */
+@keyframes ff-look {
+  0%, 5% { transform: translate(0, 0); }
+  10%, 19% { transform: translate(-13px, 0); }
+  25%, 34% { transform: translate(13px, 0); }
+  40%, 49% { transform: translate(0, 14px); }
+  55%, 68% { transform: translate(0, 0); }
+  73% { transform: translate(-13px, 3px); }
+  77% { transform: translate(-10px, -10px); }
+  81% { transform: translate(0, -15px); }
+  85% { transform: translate(10px, -10px); }
+  89% { transform: translate(13px, 3px); }
+  95%, 100% { transform: translate(0, 0); }
+}
+@keyframes ff-brow { 0%, 68%, 95%, 100% { transform: translateY(0); } 76%, 87% { transform: translateY(-5px); } }
+@media (prefers-reduced-motion: reduce) { .ff-pupils, .ff-brow { animation: none; } }
+
+/* "Payment done", built to the owner's reference: a 623 x 1005 ticket. --k is one unit of that drawing at the size shown. */
+.co:has(.co-done) { display: flex; background: var(--cream); overflow-x: hidden; } /* the printer picture has clear margins wider than a phone */
+.co .co-done { --w: min((100vw - 24px) / 1.105, clamp(300px, (100vh - 170px) / 1.86, 385px)); --k: calc(var(--w) / 623); width: auto; margin: auto; padding: 18px 15px; display: flex; flex-direction: column; align-items: center; }
+.co-slip { width: var(--w); text-transform: uppercase; line-height: 1.2; }
+.co-slip > div { position: relative; }
+.co-slip > div + div { margin-top: -0.5px; } /* no hairline between the pieces */
+.sl-a { height: calc(var(--k) * 337); }
+.sl-b { height: calc(var(--k) * 424); }
+.sl-c { height: calc(var(--k) * 300); }
+/* the two round bites, half on each piece */
+.co-slip .sl-a { -webkit-mask: radial-gradient(circle calc(var(--k) * 27) at 0 100%, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--k) * 27) at 100% 100%, #0000 97%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle calc(var(--k) * 27) at 0 100%, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--k) * 27) at 100% 100%, #0000 97%, #000) right / 51% 100% no-repeat; }
+.co-slip .sl-b { -webkit-mask: radial-gradient(circle calc(var(--k) * 27) at 0 0, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--k) * 27) at 100% 0, #0000 97%, #000) right / 51% 100% no-repeat; mask: radial-gradient(circle calc(var(--k) * 27) at 0 0, #0000 97%, #000) left / 51% 100% no-repeat, radial-gradient(circle calc(var(--k) * 27) at 100% 0, #0000 97%, #000) right / 51% 100% no-repeat; }
+/* a torn zigzag along the bottom, 23 teeth */
+.co-slip .sl-c { -webkit-mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--w) / 23) 100%; mask: conic-gradient(from -45deg at bottom, #0000, #000 1deg 89deg, #0000 90deg) 50% / calc(var(--w) / 23) 100%; }
+.sl-dash, .sl-perf { position: absolute; left: 0; width: 100%; fill: none; overflow: hidden; }
+.sl-dash { top: 0; height: calc(var(--k) * 2); stroke: #9a9488; stroke-width: 2; stroke-dasharray: 8.5 8.3; }
+.sl-perf { top: 0; height: calc(var(--k) * 5); stroke: #efe9da; stroke-width: 5; stroke-linecap: round; stroke-dasharray: 33.5 13.5; }
+.sl-at { position: absolute; top: calc(var(--k) * var(--y)); transform: translateY(-50%); white-space: nowrap; }
+.sl-party, .sl-title, .sl-sub, .sl-qr { left: 0; right: 0; text-align: center; }
+.sl-l { left: calc(var(--k) * 44); }
+.sl-r { right: calc(var(--k) * 49); text-align: right; }
+.sl-party { font-size: calc(var(--k) * 76); line-height: 1; }
+.co .co-slip h1 { font-size: calc(var(--k) * 36); line-height: 1; margin: 0; text-align: center; }
+.sl-sub p { margin: 0; font-size: calc(var(--k) * 19); line-height: calc(var(--k) * 33); opacity: 0.92; font-weight: 500; }
+.co-slip small { display: block; font-size: calc(var(--k) * 19); opacity: 0.92; font-weight: 500; }
+.co-slip b { display: block; font-size: calc(var(--k) * 22); font-weight: 700; }
+.sl-pay { position: absolute; left: calc(var(--k) * 44); right: calc(var(--k) * 45); top: calc(var(--k) * 263); height: calc(var(--k) * 105); border-radius: calc(var(--k) * 22); background: rgba(255, 214, 92, 0.34); display: flex; align-items: center; }
+.sl-dots { position: relative; flex: none; margin-left: calc(var(--k) * 27); width: calc(var(--k) * 57); height: calc(var(--k) * 34); }
+.sl-dots::before, .sl-dots::after { content: ""; position: absolute; top: 0; width: calc(var(--k) * 34); height: calc(var(--k) * 34); border-radius: 50%; background: var(--strawberry); left: 0; }
+.sl-dots::after { left: auto; right: 0; background: var(--pop); mix-blend-mode: multiply; }
+.sl-icon { flex: none; margin-left: calc(var(--k) * 27); width: calc(var(--k) * 57); height: calc(var(--k) * 46); }
+.sl-pay p { min-width: 0; overflow-wrap: anywhere; }
+.sl-pay p { margin: 0 0 0 calc(var(--k) * 29); display: grid; gap: calc(var(--k) * 8); }
+.sl-pay span { font-size: calc(var(--k) * 22); }
+.sl-qr svg { width: calc(var(--k) * 150); height: calc(var(--k) * 150); fill: var(--brown); color: var(--brown); vertical-align: middle; }
+.co .co-done .co-pay { margin-top: 1.6em; }
+
+/* the printer is one picture, rendered in Blender (lab/printer3d.py). The ticket is 1000 of its 1360 pixels wide, and the paper comes out from under its cutter. */
+.co-printer { position: relative; flex: none; width: calc(var(--w) * 1.105); height: calc(var(--w) * 0.315); }
+.co-printer::after { content: ""; position: absolute; z-index: 4; pointer-events: none; width: calc(var(--w) * 1.359); height: calc(var(--w) * 0.6395); left: calc(var(--w) * -0.1274); top: calc(var(--w) * -0.16); background: url("./printer.webp") center / 100% 100% no-repeat; }
+/* a red light over the picture's amber one, only while the ticket prints: a small domed lens that flickers as the motor works */
+.co-led { position: absolute; z-index: 5; left: calc(var(--w) * 0.9366); top: calc(var(--w) * 0.014); width: calc(var(--w) * 0.016); height: calc(var(--w) * 0.016); border-radius: 50%; visibility: hidden; }
+.co-printer.printing .co-led { visibility: visible; animation: co-blink 0.9s steps(1) infinite; }
+@keyframes co-blink {
+  0%, 24%, 48%, 78% { background: radial-gradient(circle at 36% 32%, #fff 0 9%, #ffb0a0 22%, #ff2a1f 52%, #b80d08 100%); box-shadow: 0 0 calc(var(--w) * 0.006) calc(var(--w) * 0.002) rgba(255, 46, 30, 0.85), 0 0 calc(var(--w) * 0.03) calc(var(--w) * 0.01) rgba(255, 46, 30, 0.32); }
+  14%, 38%, 66%, 90% { background: radial-gradient(circle at 36% 32%, #e9b4ac 0 7%, #7d201a 34%, #4a0f0c 100%); box-shadow: inset 0 0 1px rgba(0, 0, 0, 0.5); }
+}
+.co-feed { position: relative; z-index: 3; width: var(--w); margin-top: calc(var(--w) * -0.19); overflow: hidden; }
+/* glossy white ticket: the shine is a soft grey-to-white band, since white can't get any brighter. One sheet 1061 units tall, shared by the three pieces. */
+.co-slip .sl-a, .co-slip .sl-b, .co-slip .sl-c { background:
+  linear-gradient(116deg, rgba(120,120,125,0) 12%, rgba(120,120,125,.08) 25%, #fff 29%, rgba(120,120,125,0) 40%, rgba(120,120,125,0) 54%, rgba(120,120,125,.065) 64%, #fff 67%, rgba(120,120,125,0) 76%) 0 var(--sheet) / var(--w) calc(var(--k) * 1061) no-repeat,
+  linear-gradient(90deg, rgba(110,100,85,.06), rgba(110,100,85,0) 6%, rgba(110,100,85,0) 91%, rgba(110,100,85,.06)),
+  #fff; }
+.sl-a { --sheet: 0px; } .sl-b { --sheet: calc(var(--k) * -337); } .sl-c { --sheet: calc(var(--k) * -761); }
+/* crisp ink */
+.co-slip { color: #35270f; }
+.co-slip b, .sl-pay span { color: #2f220c; }
+.sl-bye { left: 0; right: 0; text-align: center; }
+.sl-bye span { font-size: calc(var(--k) * 20); color: #7a3f12; font-weight: 700; }
+/* before printing: the message and button under the peeking ticket */
+.co-ready { position: absolute; left: 0; right: 0; top: calc(var(--w) * 0.34); text-align: center; text-transform: uppercase; }
+.co-ready[hidden] { display: none; }
+.co .co-ready h2 { text-align: center; margin: 0 0 0.6em; font-size: calc(var(--w) * 0.064); }
+.co-ready p { margin: 0 0 1.6em; font-size: calc(var(--w) * 0.033); line-height: 1.4; opacity: 0.65; text-wrap: balance; }
+.co-print { display: inline-flex; align-items: center; justify-content: center; gap: 0.6em; cursor: pointer; }
+/* every button on the payment screens: the same as on the event page */
+.co .co-pay, .co .co-print { min-height: 48px; padding: 0.85rem 1.8rem; border: 0; border-radius: 8px; background: var(--bread); color: var(--brown); box-shadow: 3px 3px 0 var(--brown); font-family: var(--mono); font-size: calc(var(--u) * 0.75); font-weight: 400; text-transform: uppercase; }
+.co .co-pay:hover, .co .co-print:hover { background: #ffd95c; transform: none; }
+.co .co-pay:active, .co .co-print:active, .co .co-print:disabled { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brown); }
