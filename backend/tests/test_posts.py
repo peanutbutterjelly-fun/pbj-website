@@ -56,6 +56,17 @@ def test_write_read_and_shape(api):
     assert going["rating"] is None and going["vibes"] == [] and going["buddy"] is True
 
 
+def test_going_notes_are_kept(api):
+    c, pg = api
+    asha = person(pg, "asha_n1")
+    p = post(c, asha, kind="going", tags=["🎟️ Have a spare ticket", " Bringing   chai ", "Bringing chai"]).json()
+    assert p["tags"] == ["🎟️ Have a spare ticket", "Bringing chai"]
+    edit = {"kind": "going", "title": p["title"], "body": "Changed", "tags": ["🚕 Can share a ride"], "photos": []}
+    assert c.patch(f"/api/posts/{p['id']}", json=edit, headers=token(asha)).json()["tags"] == ["🚕 Can share a ride"]
+    assert post(c, asha, kind="went", tags=["x"]).json()["tags"] == []  # notes belong to "I'm going"
+    assert post(c, asha, kind="going", tags=[str(n) for n in range(9)]).status_code == 422
+
+
 def test_every_field_is_checked(api):
     c, pg = api
     asha, ravi = person(pg, "asha_p2"), person(pg, "ravi_p2")
