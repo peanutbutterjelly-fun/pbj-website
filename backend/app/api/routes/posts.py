@@ -52,6 +52,7 @@ class PostEdit(BaseModel):
     rating: Literal["fav", "rec", "ok"] | None = None
     vibes: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default_factory=list, max_length=3)
     buddy: bool = False
+    tags: list[Annotated[str, Field(min_length=1, max_length=40)]] = Field(default_factory=list, max_length=8)
     link: str | None = Field(default=None, max_length=500)
     photos: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=list, max_length=3)
 
@@ -73,9 +74,9 @@ class PostEdit(BaseModel):
     def tidy_area(cls, value: str | None) -> str | None:
         return _line(value) or None
 
-    @field_validator("vibes")
+    @field_validator("vibes", "tags")
     @classmethod
-    def tidy_vibes(cls, value: list[str]) -> list[str]:
+    def tidy_chips(cls, value: list[str]) -> list[str]:
         return list(dict.fromkeys(v for v in (_line(x) for x in value) if v))
 
     @field_validator("link")
@@ -90,11 +91,11 @@ class PostEdit(BaseModel):
 
     @model_validator(mode="after")
     def only_what_fits(self):
-        """A rating and vibes belong to "I went", the buddy flag to "I'm going"; anything else is dropped."""
+        """A rating and vibes belong to "I went", the buddy flag and notes to "I'm going"; anything else is dropped."""
         if self.kind != "went":
             self.rating, self.vibes = None, []
         if self.kind != "going":
-            self.buddy = False
+            self.buddy, self.tags = False, []
         return self
 
 
@@ -104,7 +105,7 @@ class PostIn(PostEdit):
 
 # ---------- reading ----------
 
-COLUMNS = """p.id, p.kind, p.title, p.body, p.area, p.rating, p.vibes, p.buddy, p.link, p.photos, p.created_at, p.edited_at,
+COLUMNS = """p.id, p.kind, p.title, p.body, p.area, p.rating, p.vibes, p.buddy, p.tags, p.link, p.photos, p.created_at, p.edited_at,
              p.author_id = %(me)s as mine, p.hidden_at is not null as hidden, p.hidden_reason,
              a.handle, a.full_name, a.avatar_url, a.badge,
              e.id as ev_id, e.data->>'title' as ev_title, e.starts_on as ev_day, e.status as ev_status, e.data->>'type' as ev_type"""
@@ -117,7 +118,7 @@ VISIBLE = "p.deleted_at is null and a.handle is not null and (p.author_id = %(me
 
 
 def _shape(r: dict) -> dict:
-    out = {k: r[k] for k in ("id", "kind", "title", "body", "area", "rating", "vibes", "buddy", "link", "photos", "created_at", "edited_at", "mine")}
+    out = {k: r[k] for k in ("id", "kind", "title", "body", "area", "rating", "vibes", "buddy", "tags", "link", "photos", "created_at", "edited_at", "mine")}
     out["comment_key"] = f"post:{r['id']}"
     out["by"] = {"handle": r["handle"], "full_name": r["full_name"], "avatar_url": r["avatar_url"], "badge": r["badge"]}
     out["event"] = {"id": r["ev_id"], "title": r["ev_title"], "day": r["ev_day"], "status": r["ev_status"], "type": r["ev_type"]} if r["ev_id"] else None
@@ -225,9 +226,9 @@ def write_post(body: PostIn, user: LoggedIn, db: Db) -> dict:
     _check_photos(body.photos, user.id)
     _check_event(db, body, user.id)
     row = db.execute(
-        """insert into public.posts (author_id, kind, title, body, area, rating, vibes, buddy, link, photos, event_id)
-           values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
-        (user.id, body.kind, body.title, body.body, body.area, body.rating, body.vibes, body.buddy, body.link, body.photos, body.event_id),
+        """insert into public.posts (author_id, kind, title, body, area, rating, vibes, buddy, tags, link, photos, event_id)
+           values (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) returning id""",
+        (user.id, body.kind, body.title, body.body, body.area, body.rating, body.vibes, body.buddy, body.tags, body.link, body.photos, body.event_id),
     ).fetchone()
     friend_posted(db, row["id"])  # the people who follow them hear about it once (if their switch is on)
     return _shape(_one(db, row["id"], user.id))
@@ -249,9 +250,9 @@ def edit_post(post_id: UUID, body: PostEdit, user: LoggedIn, db: Db) -> dict:
         raise HTTPException(422, "A hosting post or Sponty plan can't change its kind")
     _check_photos(body.photos, user.id)
     db.execute(
-        """update public.posts set kind = %s, title = %s, body = %s, area = %s, rating = %s, vibes = %s, buddy = %s, link = %s, photos = %s,
+        """update public.posts set kind = %s, title = %s, body = %s, area = %s, rating = %s, vibes = %s, buddy = %s, tags = %s, link = %s, photos = %s,
                   edited_at = now() where id = %s""",
-        (body.kind, body.title, body.body, body.area, body.rating, body.vibes, body.buddy, body.link, body.photos, post_id),
+        (body.kind, body.title, body.body, body.area, body.rating, body.vibes, body.buddy, body.tags, body.link, body.photos, post_id),
     )
     return _shape(_one(db, post_id, user.id))
 
@@ -265,5 +266,5 @@ def delete_post(post_id: UUID, user: LoggedIn, db: Db) -> Response:
     key = f"post:{post_id}"
     db.execute("delete from public.event_comments where post_key = %s", (key,))
     db.execute("delete from public.notifications where dedupe_key = %s", (key,))
-    db.execute("update public.posts set deleted_at = now(), body = '', photos = '{}', link = null, vibes = '{}' where id = %s", (post_id,))
+    db.execute("update public.posts set deleted_at = now(), body = '', photos = '{}', link = null, vibes = '{}', tags = '{}' where id = %s", (post_id,))
     return Response(status_code=204)
