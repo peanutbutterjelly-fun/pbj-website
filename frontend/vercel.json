@@ -11,12 +11,21 @@
       ],
       "destination": "/backoffice.html",
       "permanent": false
+    },
+    {
+      "source": "/spontys.html",
+      "destination": "/account",
+      "permanent": true
     }
   ],
   "rewrites": [
     {
       "source": "/e/:path*",
       "destination": "/event.html"
+    },
+    {
+      "source": "/account",
+      "destination": "/account.html"
     }
   ],
   "headers": [
