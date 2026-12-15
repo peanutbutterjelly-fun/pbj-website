@@ -165,3 +165,4 @@ body.co-open { overflow: hidden; }
 .co .co-pay, .co .co-print { min-height: 48px; padding: 0.85rem 1.8rem; border: 0; border-radius: 8px; background: var(--bread); color: var(--brown); box-shadow: 3px 3px 0 var(--brown); font-family: var(--mono); font-size: calc(var(--u) * 0.75); font-weight: 400; text-transform: uppercase; }
 .co .co-pay:hover, .co .co-print:hover { background: #ffd95c; transform: none; }
 .co .co-pay:active, .co .co-print:active, .co .co-print:disabled { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brown); }
+.co .co-pay:disabled { opacity: 0.55; cursor: not-allowed; box-shadow: none; transform: none; }

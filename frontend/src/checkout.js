@@ -200,13 +200,21 @@ function details(page, order) {
 // "3 tickets", counted from lines like "2 × Early bird"
 const tickets = (lines) => { const n = lines.reduce((a, l) => a + (parseInt(l.label, 10) || 1), 0); return `${n} ${n === 1 ? "ticket" : "tickets"}`; };
 
+// Paid tickets can't be bought until a payment company is connected: flip this to true then.
+const PAYMENTS_ON = false;
+
 // What each screen says: its heading, the rows under the tear line, the line of text and the button
 const VIEWS = {
-  order: ({ lines, gst, saved, total }) => ({
+  order: ({ lines, gst, saved, total, preview }) => {
+    const closed = !PAYMENTS_ON && !preview; // nothing to pay with yet: show the order, no details to type
+    return {
+    closed,
+    note: closed ? "Paid tickets aren't open yet. Nothing was charged." : "",
     heading: "Checkout",
-    sums: `${WHO}<div class="co-sec co-price">${head("co-lines", tickets(lines))}<div id="co-lines" hidden>${lines.map((l) => row(l.label, rupees(l.amount))).join("")}${gst > 0 ? row("GST", rupees(gst)) : ""}${saved > 0 ? row("Bulk discount", `− ${rupees(saved)}`) : ""}</div></div>${row("Total", rupees(total), "tot")}`,
-    button: `Pay ${rupees(total)}`,
-  }),
+    sums: `${closed ? "" : WHO}<div class="co-sec co-price">${head("co-lines", tickets(lines))}<div id="co-lines" hidden>${lines.map((l) => row(l.label, rupees(l.amount))).join("")}${gst > 0 ? row("GST", rupees(gst)) : ""}${saved > 0 ? row("Bulk discount", `− ${rupees(saved)}`) : ""}</div></div>${row("Total", rupees(total), "tot")}`,
+    button: closed ? "Opens soon" : `Pay ${rupees(total)}`,
+    };
+  },
   done: (order) => ({ heading: "Thank you!", custom: slip(order) }),
   failed: ({ title, total, reason }) => ({
     heading: "Payment failed",
@@ -245,8 +253,8 @@ function openScreen(order, first) {
         </div>
         ${cover ? `<button type="button" class="co-turn" aria-pressed="false" aria-label="Turn the ticket over to see the event photo">${TURN}</button>` : ""}
       </div>
-      ${name === "order" ? `<button type="submit" form="co-form" class="btn co-pay">${v.button}</button>` : `<button type="button" class="btn co-pay">${v.button}</button>`}
-      <p class="co-msg" role="status" hidden></p>
+      ${name === "order" && !v.closed ? `<button type="submit" form="co-form" class="btn co-pay">${v.button}</button>` : `<button type="button" class="btn co-pay"${v.closed ? " disabled" : ""}>${v.button}</button>`}
+      <p class="co-msg" role="status"${v.note ? "" : " hidden"}>${v.note || ""}</p>
     </div>`;
     // the same moving paper-cut lettering as the site's other headings, on the heading and the "Oops!"
     const cut = (el, text, fill) => text.split(" ").forEach((word, i) => {
