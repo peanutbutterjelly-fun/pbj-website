@@ -1088,15 +1088,19 @@ export function createMascot(root) {
   // The layer travels out along its path (slide, half-circle, turn) as `amount` goes 0 -> 1, and home again
   // along the same path as it goes 1 -> 0.
   let focusTl = null;
+  let leaving = false; // already on the way home: every scroll movement asks again, and starting over each time would hold it out front
   const release = () => {
-    if (focus.i < 0) return;
+    if (focus.i < 0 || leaving) return;
+    leaving = true;
     eraseWords();
     focusTl?.kill();
     focusTl = gsap.timeline({ onComplete: () => (focus.i = -1) }).to(focus, { amount: 0, duration: 1.2, delay: LEAVE_AFTER, ease: "sine.inOut" });
   };
   const bringToFront = (i) => {
     scrollAtFocus = window.scrollY;
+    leaving = false;
     const go = () => {
+      leaving = false;
       focus.i = i;
       if (backdrop) backdrop.style.background = WASH[i];
       focusTl?.kill();

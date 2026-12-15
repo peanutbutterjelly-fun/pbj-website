@@ -14,7 +14,7 @@ import { PAST } from "./people.js";
 import { PREFIX, read, write, esc, safeImg, safeUrl } from "./spontysStore.js";
 import { apiReady, currentSession, apiCall, fetchMe } from "./auth.js";
 import { uploadImage, removeImages, imageMessage } from "./images.js";
-import { saveEvents } from "./eventsStore.js";
+import { saveEvents, deleteEvents } from "./eventsStore.js";
 import { asLineupEvent } from "./realEvents.js";
 import { DEFAULT_TERMS, CATEGORIES } from "./eventDefaults.js";
 
@@ -37,7 +37,10 @@ const dropPlace = (post) => {
 export const removePost = (id) => {
   const post = myPosts().find((p) => p.id === id);
   if (!write(KEY, myPosts().filter((p) => p.id !== id))) return false;
-  if (post) dropPlace(post);
+  if (!post) return true;
+  if (post.eventId) deleteEvents([post.eventId]).catch(() => {});
+  if (post.uploads && Object.keys(post.uploads).length) currentSession().then((ss) => removeImages(ss, Object.values(post.uploads))).catch(() => {}); // and its photos // the plan goes offline too, with its comments and requests
+  dropPlace(post);
   return true;
 };
 
@@ -51,7 +54,7 @@ const realEvent = (title) => (title ? EVENTS.find((e) => e.real && e.eventId && 
 export const fromServer = (p) => ({
   id: String(p.id), server: true, type: p.kind, title: p.title || "", area: p.area || "", text: p.body || "",
   photos: (p.photos || []).map(safeImg).filter(Boolean), link: p.link && safeUrl(p.link).startsWith("https://") ? safeUrl(p.link) : "",
-  rate: p.rating || "", vibes: p.vibes || [], buddy: !!p.buddy, at: Date.parse(p.created_at) || Date.now(), edited: p.edited_at ? Date.parse(p.edited_at) : 0,
+  rate: p.rating || "", vibes: p.vibes || [], buddy: !!p.buddy, tags: p.tags?.length ? p.tags : undefined, at: Date.parse(p.created_at) || Date.now(), edited: p.edited_at ? Date.parse(p.edited_at) : 0,
   mine: !!p.mine, by: p.by || {}, event: p.event || null, ref: p.event?.title || null, key: p.comment_key || "post:" + p.id,
   hidden: !!p.hidden, hiddenReason: p.hidden_reason || "",
 });
@@ -130,7 +133,7 @@ export function moveLocalPosts() {
         try {
           const up = await uploadPhotos(s, (p.photos || []).slice(0, MAX_PHOTOS)); made = up.made;
           const link = safeUrl(p.link || ""), body = { kind: p.type, title: String(p.title || "").slice(0, 80).trim() || "My post", body: String(p.text || "").slice(0, 280), area: p.area ? String(p.area).slice(0, 40) : null,
-            rating: p.type === "went" && p.rate ? p.rate : null, vibes: (p.vibes || []).slice(0, 3).map((v) => String(v).slice(0, 40)), buddy: !!p.buddy,
+            rating: p.type === "went" && p.rate ? p.rate : null, vibes: (p.vibes || []).slice(0, 3).map((v) => String(v).slice(0, 40)), buddy: !!p.buddy, tags: (p.tags || []).slice(0, 8).map((v) => String(v).slice(0, 40)),
             link: link.startsWith("https://") ? link : null, photos: up.urls, event_id: realEvent(p.ref)?.eventId || null };
           try { await send(s, body); } catch (e) { if (e.status === 404 && body.event_id) await send(s, { ...body, event_id: null }); else throw e; } // the event is gone: keep the post without it
           write(KEY, myPosts().filter((x) => x.id !== p.id)); moved++;
@@ -162,7 +165,7 @@ const madeFor = new Map(); // events made while their post hasn't gone through y
  *  with one free ticket for the spots, on the day and time picked, in Mumbai. Published at once (the identity check comes first).
  *  Paid tickets, a longer description and everything else are changed in the dashboard. */
 async function makeEvent(s, st, title, story, cover, who) {
-  const plan = st.type === "plan", place = st.area && st.area !== "Other" ? st.area : "";
+  const plan = st.type === "plan", place = st.area && st.area !== "Other" ? st.area : (st.place || "").trim();
   const [h, m] = st.time.split(":");
   const ev = {
     id: "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), status: "published", type: plan ? "guestlist" : "open",
@@ -185,7 +188,7 @@ export const TYPES = {
   host: { label: "I'm hosting", em: "🎤", hint: "Tell people about your event" },
   plan: { label: "Sponty plan", em: "⚡", hint: "A spontaneous plan" },
 };
-const RATES = { fav: ["⭐", "Favorite"], rec: ["👍", "Recommend"], ok: ["🙂", "Just okay"] };
+const RATES = { fav: ["😍", "Loved it!"], rec: ["👍", "Worth it!"], ok: ["🤷", "Not for me"] };
 const VIBES = ["🔥 Unreal", "😂 Chaos", "🥹 Wholesome", "🕺 Danced all night", "🤫 Hidden gem", "🍜 Food slapped", "🎟️ Worth every ₹", "👯 Bring a friend"];
 const STARTERS = {
   went: ["Plot twist: ", "Best moment: ", "Would go again because ", "Pro tip: "],
@@ -199,6 +202,10 @@ const HOLD = {
   host: "What's happening, what to bring, what to expect.",
   plan: "What's the plan? Keep it short and fun.",
 };
+// "I'm going" extras: things that help someone join you or meet you there.
+const GOING = ["👯 Looking for a buddy to come with me", "🎟️ Have a spare ticket", "🚕 Can share a ride", "✨ First time going", "🙋 Say hi if you see me"];
+const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+const MINUTES = Array.from({ length: 12 }, (_, i) => String(i * 5).padStart(2, "0"));
 const AREAS = ["Bandra West", "Bandra East", "Khar", "Juhu", "Andheri", "Colaba", "Fort", "Lower Parel", "Worli", "Powai", "Versova", "Dadar", "Matunga", "Kala Ghoda", "Other"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"], DAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 export const shortDate = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); if (!m) return ""; const d = new Date(+m[1], +m[2] - 1, +m[3]); return `${DAY[d.getDay()]} ${+m[3]} ${MON[+m[2] - 1]}`; };
@@ -310,9 +317,9 @@ export function openPost(opts) {
     ...EVENTS.filter((e) => e.date >= t0).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, past: false })),
     ...PAST.map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, past: true })),
   ];
-  const st = { type: "went", ref: null, title: "", area: AREAS[0], rate: "", vibes: [], buddy: false, when: "", time: "", spots: 8, text: "", link: "", photos: [], big: [], made: null };
+  const st = { type: "went", ref: null, title: "", area: AREAS[0], rate: "", vibes: [], tags: [], place: "", when: "", time: "", spots: 8, text: "", link: "", photos: [], big: [], made: null };
   // Editing one of your own posts: start from what it already says.
-  if (edit) Object.assign(st, { type: edit.type, ref: edit.ref || null, title: edit.title, area: edit.area || AREAS[0], rate: edit.rate || "", vibes: (edit.vibes || []).slice(), buddy: !!edit.buddy, when: edit.when || "", time: edit.time || "", spots: edit.spots || 8, text: edit.text || "", link: edit.link || "", photos: (edit.photos || []).slice() });
+  if (edit) Object.assign(st, { type: edit.type, ref: edit.ref || null, title: edit.title, area: edit.area || AREAS[0], rate: edit.rate || "", vibes: (edit.vibes || []).slice(), tags: (edit.tags || (edit.buddy ? [GOING[0]] : [])).slice(), ...(edit.area && !AREAS.includes(edit.area) ? { area: "Other", place: edit.area } : {}), time: edit.time || "", when: edit.when || "", spots: edit.spots || 8, text: edit.text || "", link: edit.link || "", photos: (edit.photos || []).slice() });
 
   const back = document.createElement("div");
   back.className = "po-back";
@@ -365,7 +372,7 @@ export function openPost(opts) {
     q.addEventListener("input", draw); draw();
     list.addEventListener("click", (e) => {
       const b = e.target.closest(".po-row"); if (!b) return; // (a name typed into the search is kept to 80 characters, like the name box)
-      if (b.dataset.i !== undefined) { const x = picks[+b.dataset.i]; Object.assign(st, { ref: x.title, title: x.title, area: AREAS.includes(x.area) ? x.area : "Other", type: x.past ? "went" : "going" }); }
+      if (b.dataset.i !== undefined) { const x = picks[+b.dataset.i]; Object.assign(st, { ref: x.title, title: x.title, area: AREAS.includes(x.area) ? x.area : "Other", place: AREAS.includes(x.area) ? "" : x.area || "", type: x.past ? "went" : "going" }); }
       else Object.assign(st, { ref: null, title: b.dataset.own.slice(0, 80), type: "went" });
       stepWrite();
     });
@@ -373,23 +380,30 @@ export function openPost(opts) {
   }
 
   /* ---------- Step 2: the post ---------- */
+  // A row of chips plus "+ Add yours", which turns into a small box to type your own.
+  const chipRow = (opts, picked, key) => {
+    const all = [...opts, ...picked.filter((v) => !opts.includes(v))];
+    return `<div class="po-chips">${all.map((v) => `<button type="button" class="po-chip ${picked.includes(v) ? "on" : ""}" data-${key}="${esc(v)}" aria-pressed="${picked.includes(v)}">${esc(v)}</button>`).join("")}<span class="po-own" data-own="${key}"><button type="button" class="po-chip po-addown">+ Add yours</button></span></div>`;
+  };
+  const placeOf = () => (st.area === "Other" ? st.place.trim() || "Other" : st.area);
   const varBlock = () => {
     if (st.type === "went") return `<div class="po-sec"><p class="po-lab">How was it?</p><div class="po-rates">${Object.entries(RATES).map(([k, [em, l]]) => `<button type="button" class="po-rate ${st.rate === k ? "on" : ""}" data-rate="${k}" aria-pressed="${st.rate === k}"><span>${em}</span>${l}</button>`).join("")}</div></div>
-      <div class="po-sec"><p class="po-lab">The vibe <small>(pick up to 3)</small></p><div class="po-chips">${VIBES.map((v) => `<button type="button" class="po-chip ${st.vibes.includes(v) ? "on" : ""}" data-vibe="${esc(v)}" aria-pressed="${st.vibes.includes(v)}">${esc(v)}</button>`).join("")}</div></div>`;
-    if (st.type === "going") return `<div class="po-sec"><div class="po-chips"><button type="button" class="po-chip ${st.buddy ? "on" : ""}" data-buddy aria-pressed="${st.buddy}">👯 Looking for a buddy to come with me</button></div></div>`;
+      <div class="po-sec"><p class="po-lab">The vibe <small>(pick up to 3)</small></p>${chipRow(VIBES, st.vibes, "vibe")}</div>`;
+    if (st.type === "going") return `<div class="po-sec"><p class="po-lab">Add a note <small>(optional)</small></p>${chipRow(GOING, st.tags, "tag")}</div>`;
     // an edit changes the post only: the day, time, place and spots belong to the event, which the host changes in the dashboard
     if (edit?.server) return `<p class="po-hint">To change the day, time, place or spots, edit your ${st.type === "plan" ? "plan" : "event"} in the <a href="/dashboard.html">host dashboard</a>.</p>`;
     return `<div class="po-sec po-two"><div><span class="po-lab">When</span><button type="button" class="po-datebtn" id="po-datebtn" aria-expanded="false" aria-controls="po-cal"><span id="po-datelabel" class="${st.when ? "" : "ph"}">${st.when ? esc(longDate(st.when)) : "Select date…"}</span><span aria-hidden="true">▾</span></button></div>
-        <div><label class="po-lab" for="po-time">Starts at</label><input id="po-time" type="time" class="po-in po-time" value="${esc(st.time)}" /></div></div>
+        <div><span class="po-lab">Spots open</span><span class="po-step"><button type="button" data-spots="-1" aria-label="Fewer spots">−</button><input id="po-spots" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="2" aria-label="Spots open" value="${st.spots}" /><button type="button" data-spots="1" aria-label="More spots">+</button></span></div></div>
       <div class="po-cal" id="po-cal" hidden></div>
-      <div class="po-sec po-two"><div><label class="po-lab" for="po-area">Where</label><select id="po-area" class="po-in sp-in">${AREAS.map((a) => `<option ${a === st.area ? "selected" : ""}>${a}</option>`).join("")}</select></div>
-        <div><span class="po-lab">Spots open</span><span class="po-step"><button type="button" data-spots="-1" aria-label="Fewer spots">−</button><b id="po-spots">${st.spots}</b><button type="button" data-spots="1" aria-label="More spots">+</button></span></div></div>
+      <div class="po-sec"><span class="po-lab">Time</span><div class="time-row po-timerow">${["h", "m"].map((k) => `<div class="combo"><button type="button" class="box datebtn" id="po-t${k}" aria-haspopup="listbox" aria-expanded="false" aria-label="${k === "h" ? "Hour" : "Minutes"}"><span class="tl"></span><svg viewBox="0 0 24 24" width="1.4em" height="1.4em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="pop" hidden><ul role="listbox" aria-label="${k === "h" ? "Hour" : "Minutes"}"></ul></div></div>`).join("")}</div></div>
+      <div class="po-sec"><label class="po-lab" for="po-area">Where</label><select id="po-area" class="po-in sp-in">${AREAS.map((a) => `<option ${a === st.area ? "selected" : ""}>${a}</option>`).join("")}</select>
+        <input id="po-place" class="po-in sp-in po-place" maxlength="60" placeholder="Type the place, like Sion Fort or Carter Road" value="${esc(st.place)}" ${st.area === "Other" ? "" : "hidden"} /></div>
       ${live ? `<p class="po-hint">${st.type === "plan" ? "Posting makes a real Sponty plan: people ask to join and you accept them." : "Posting makes a real free event with these spots. For paid tickets, use the host dashboard."}</p>` : ""}`;
   };
   // "add photos": little tilted polaroids in a row. The last one is a dashed "+" polaroid that opens the picker (up to 3 photos).
   const TILT = [-4, 3, -2];
   const photoRow = () => Array.from({ length: 3 }, (_, i) => st.photos[i]
-    ? `<span class="po-pol" style="--r:${TILT[i % 3]}deg"><img src="${esc(st.photos[i])}" alt="" /><button type="button" class="po-crop" data-crop="${i}" aria-label="Crop and adjust this photo">${CROP}</button><button type="button" data-rm="${i}" aria-label="Remove photo">${XICON}</button></span>`
+    ? `<span class="po-pol" style="--r:${TILT[i % 3]}deg"><img src="${esc(st.photos[i])}" alt="" /><button type="button" class="po-crop" data-crop="${i}" aria-label="Crop and adjust this photo">${CROP}</button><button type="button" data-rm="${i}" aria-label="Remove photo">${XICON}</button>${(st.type === "plan" || st.type === "host") && st.photos.length > 1 ? (i === 0 ? `<span class="po-cover">Cover</span>` : `<button type="button" class="po-mkcover" data-cover="${i}">Make cover</button>`) : ""}</span>`
     : `<label class="po-pol add" style="--r:${TILT[i % 3]}deg" aria-label="Add photos"><span class="po-pol-in">${PLUS}</span><input type="file" accept="image/*" multiple hidden /></label>`).join("");
 
   function stepWrite() {
@@ -445,6 +459,9 @@ export function openPost(opts) {
         drawPhotos();
       }));
       ph.querySelectorAll("[data-rm]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); st.photos.splice(+b.dataset.rm, 1); st.big.splice(+b.dataset.rm, 1); drawPhotos(); }));
+      // The first photo is the plan's cover; "Make cover" moves another one to the front
+      ph.querySelectorAll("[data-cover]").forEach((b) => b.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); const i = +b.dataset.cover;
+        st.photos.unshift(...st.photos.splice(i, 1)); const big = st.big[i]; st.big.splice(i, 1); st.big.unshift(big); drawPhotos(); }));
       ph.querySelectorAll("[data-crop]").forEach((b) => b.addEventListener("click", async (e) => {
         e.preventDefault(); e.stopPropagation();
         const i = +b.dataset.crop, out = await cropEditor(st.big[i] || st.photos[i], toast, cut);
@@ -474,12 +491,12 @@ export function openPost(opts) {
       }
       if (host && !wasHost && !(await needVerified(st.type === "host" ? "host" : "plan"))) { say("Verify your identity to post this kind of event."); return; }
       if (live) return saveLive(title, story, link, host);
-      const post = { id: newId(), type: st.type, title, ref: st.ref, area: st.area, text: story, photos: st.photos.slice(), link: link ? safeUrl(link) : "",
-        rate: st.type === "went" ? st.rate : "", vibes: st.type === "went" ? st.vibes.slice() : [], buddy: st.type === "going" && st.buddy,
-        when: host ? st.when : "", spots: host ? st.spots : 0, at: Date.now() };
+      const post = { id: newId(), type: st.type, title, ref: st.ref, area: placeOf(), text: story, photos: st.photos.slice(), link: link ? safeUrl(link) : "",
+        rate: st.type === "went" ? st.rate : "", vibes: st.type === "went" ? st.vibes.slice() : [], tags: st.type === "going" ? st.tags.slice() : [], buddy: st.type === "going" && st.tags.includes(GOING[0]),
+        when: host ? st.when : "", time: host ? st.time : "", spots: host ? st.spots : 0, at: Date.now() };
       if (edit) { post.id = edit.id; post.at = edit.at; post.edited = Date.now(); }
       // The same event also lands in the right list on the profile. The post remembers that entry, so deleting the post can take it out again.
-      const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: st.area, list, src: title } : null;
+      const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: placeOf(), list, src: title } : null;
       if (place) post.placeId = place.id;
       if (!write(KEY, edit ? myPosts().map((x) => (x.id === edit.id ? post : x)) : [post, ...myPosts()])) { say("Couldn't save. The browser storage is full, so try fewer photos."); return; }
       const gone = edit ? edit.title : title; // an edit may have changed the name, so clear the old list entry too
@@ -504,13 +521,13 @@ export function openPost(opts) {
         }
         const up = await uploadPhotos(s, st.photos); made = up.made;
         const ev = st.made ? null : realEvent(st.ref);
-        const body = { kind: st.type, title, body: story, area: st.area || null, rating: st.type === "went" ? st.rate || null : null, vibes: st.type === "went" ? st.vibes.slice() : [],
-          buddy: st.type === "going" && st.buddy, link: link ? safeUrl(link) : null, photos: up.urls };
+        const body = { kind: st.type, title, body: story, area: placeOf().slice(0, 40) || null, rating: st.type === "went" ? st.rate || null : null, vibes: st.type === "went" ? st.vibes.slice() : [],
+          buddy: st.type === "going" && st.tags.includes(GOING[0]), tags: st.type === "going" ? st.tags.slice(0, 8) : [], link: link ? safeUrl(link) : null, photos: up.urls };
         if (!edit) body.event_id = st.made ? st.made.id : ev?.eventId || null;
         const post = await send(s, body, edit?.id);
         if (edit) removeImages(s, (edit.photos || []).filter((u) => !up.urls.includes(u))); // photos taken off the post
         // The same event also lands in the right list on the profile (and "I went" on a real event that has started marks it attended)
-        const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: st.area, list, src: title } : null;
+        const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: placeOf(), list, src: title } : null;
         const gone = edit ? edit.title : title;
         if (list || edit) writePlaces([...(place ? [place] : []), ...places().filter((x) => x.src !== title && x.src !== gone)]);
         if (!edit && st.type === "went" && ev && ev.date && ev.date <= today()) {
@@ -545,7 +562,22 @@ export function openPost(opts) {
       if (i >= 0) st.vibes.splice(i, 1); else if (st.vibes.length < 3) st.vibes.push(v); else { toast("Three vibes is plenty"); return; }
       b.classList.toggle("on", i < 0); b.setAttribute("aria-pressed", i < 0);
     }));
-    sheet.querySelector("[data-buddy]")?.addEventListener("click", (e) => { st.buddy = !st.buddy; e.currentTarget.classList.toggle("on", st.buddy); e.currentTarget.setAttribute("aria-pressed", st.buddy); });
+    sheet.querySelectorAll("[data-tag]").forEach((b) => b.addEventListener("click", () => {
+      const v = b.dataset.tag, i = st.tags.indexOf(v);
+      if (i >= 0) st.tags.splice(i, 1); else if (st.tags.length < 8) st.tags.push(v); else { toast("Eight notes is plenty"); return; }
+      b.classList.toggle("on", i < 0); b.setAttribute("aria-pressed", i < 0);
+    }));
+    // "+ Add yours": type a few words, Enter or Add puts it in as a picked chip
+    sheet.querySelectorAll("[data-own]").forEach((wrap) => wrap.querySelector(".po-addown").addEventListener("click", () => {
+      const key = wrap.dataset.own, list = key === "vibe" ? st.vibes : st.tags;
+      if (key === "vibe" && list.length >= 3) { toast("Three vibes is plenty"); return; }
+      if (key === "tag" && list.length >= 8) { toast("Eight notes is plenty"); return; }
+      wrap.innerHTML = `<input class="po-chip po-owntxt" maxlength="30" placeholder="Your own words" aria-label="Your own ${key === "vibe" ? "vibe" : "note"}" /><button type="button" class="po-chip po-ownok">Add</button>`;
+      const inp = wrap.querySelector("input"); inp.focus();
+      const add = () => { const v = inp.value.replace(/\s+/g, " ").trim().toUpperCase(); if (v && !list.includes(v)) list.push(v); $(".po-var").innerHTML = varBlock(); wireVar(); };
+      wrap.querySelector(".po-ownok").addEventListener("click", add);
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); add(); } else if (e.key === "Escape") { e.stopPropagation(); $(".po-var").innerHTML = varBlock(); wireVar(); } });
+    }));
     // The date picker looks like the one on the host dashboard: month and year lists, arrows, a grid of days, Clear and Apply.
     const btn = sheet.querySelector("#po-datebtn"), cal = sheet.querySelector("#po-cal");
     if (btn && cal) {
@@ -577,10 +609,28 @@ export function openPost(opts) {
         else if (e.target.closest("[data-done]")) setOpen(false);
       });
     }
-    sheet.querySelector("#po-area")?.addEventListener("change", (e) => { st.area = e.target.value; });
-    sheet.querySelector("#po-time")?.addEventListener("input", (e) => { st.time = e.target.value; });
+    sheet.querySelector("#po-area")?.addEventListener("change", (e) => { st.area = e.target.value; const pl = $("#po-place"); if (pl) { pl.hidden = st.area !== "Other"; if (!pl.hidden) pl.focus(); } });
+    sheet.querySelector("#po-place")?.addEventListener("input", (e) => { st.place = e.target.value; });
     if (enhance && sheet.querySelector("#po-area")) enhance(sheet.querySelector("#po-area").parentElement);
-    sheet.querySelectorAll("[data-spots]").forEach((b) => b.addEventListener("click", () => { st.spots = Math.min(99, Math.max(1, st.spots + +b.dataset.spots)); sheet.querySelector("#po-spots").textContent = st.spots; }));
+    // HH and MM dropdowns, the same as the events dashboard's Start time
+    if (sheet.querySelector("#po-th")) {
+      const t = { h: (st.time || "").split(":")[0] || "", m: (st.time || "").split(":")[1] || "" };
+      [["h", HOURS, "HH"], ["m", MINUTES, "MM"]].forEach(([k, opts, ph]) => {
+        const btn = sheet.querySelector(`#po-t${k}`), pop = btn.nextElementSibling, ul = pop.querySelector("ul");
+        const label = () => { const l = btn.querySelector(".tl"); l.textContent = t[k] || ph; l.classList.toggle("ph", !t[k]); };
+        const setOpen = (on) => { pop.hidden = !on; btn.setAttribute("aria-expanded", on); if (on) { ul.innerHTML = opts.map((o) => `<li role="option" tabindex="-1" data-v="${o}" aria-selected="${o === t[k]}" class="${o === t[k] ? "sel" : ""}">${o}</li>`).join(""); ul.querySelector(".sel")?.scrollIntoView({ block: "nearest" }); } };
+        label();
+        btn.addEventListener("click", () => setOpen(pop.hidden));
+        btn.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); setOpen(false); } });
+        ul.addEventListener("click", (e) => { const li = e.target.closest("[data-v]"); if (!li) return; t[k] = li.dataset.v; if (k === "h" && !t.m) t.m = "00"; st.time = t.h ? `${t.h}:${t.m || "00"}` : ""; sheet.querySelectorAll(".po-timerow .tl").forEach((l, i) => { const v = i ? t.m : t.h; l.textContent = v || (i ? "MM" : "HH"); l.classList.toggle("ph", !v); }); setOpen(false); });
+        const outside = (e) => { if (!sheet.isConnected) { document.removeEventListener("click", outside); return; } if (!pop.hidden && !e.composedPath().includes(pop.parentElement)) setOpen(false); };
+        document.addEventListener("click", outside);
+      });
+    }
+    sheet.querySelectorAll("[data-spots]").forEach((b) => b.addEventListener("click", () => { st.spots = Math.min(99, Math.max(1, st.spots + +b.dataset.spots)); sheet.querySelector("#po-spots").value = st.spots; }));
+    const sp = sheet.querySelector("#po-spots");
+    sp?.addEventListener("input", () => { sp.value = sp.value.replace(/\D/g, ""); if (sp.value) st.spots = Math.min(99, Math.max(1, +sp.value)); });
+    sp?.addEventListener("blur", () => { sp.value = st.spots; });
   }
 
   if (edit) stepWrite(); else stepFind();
@@ -605,7 +655,7 @@ export function postCard(p, kinds = {}) {
     ${p.event?.id ? `<a class="mp-link" href="${esc(eventHref(p.event))}">${p.type === "plan" ? "Open the plan" : "Open the event"} →</a>` : ""}
     ${p.photos?.length ? `<div class="mp-photos n${p.photos.length}">${p.photos.map((u) => safeImg(u) ? `<img src="${esc(safeImg(u))}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />` : "").join("")}</div>` : ""}
     ${p.text ? `<p class="mp-text">${esc(p.text)}</p>` : ""}
-    ${rate || p.vibes?.length || p.buddy ? `<div class="po-chips mp-tags">${rate ? `<span class="po-chip on">${rate[0]} ${esc(rate[1])}</span>` : ""}${(p.vibes || []).map((v) => `<span class="po-chip">${esc(v)}</span>`).join("")}${p.buddy ? `<span class="po-chip on">👯 Looking for a buddy</span>` : ""}</div>` : ""}
+    ${rate || p.vibes?.length || p.tags?.length || p.buddy ? `<div class="po-chips mp-tags">${rate ? `<span class="po-chip on">${rate[0]} ${esc(rate[1])}</span>` : ""}${(p.vibes || []).map((v) => `<span class="po-chip">${esc(v)}</span>`).join("")}${(p.tags || (p.buddy ? ["👯 Looking for a buddy"] : [])).map((v) => `<span class="po-chip on">${esc(v)}</span>`).join("")}</div>` : ""}
     ${link ? `<a class="mp-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}
   </article>`;
 }

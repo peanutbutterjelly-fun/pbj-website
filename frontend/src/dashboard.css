@@ -282,6 +282,11 @@ select.box { appearance: none; -webkit-appearance: none; background-image: url("
 .combo-list li:hover { background: var(--bread); }
 .combo-list li.none { opacity: 0.6; cursor: default; }
 .combo-list li.none:hover { background: none; }
+/* Cities we don't serve yet: shown, but locked, with "Coming soon" on the right */
+.combo-list li.soon { display: flex; justify-content: space-between; align-items: baseline; gap: 1em; }
+.combo-list li.soon small { font-size: 0.85em; opacity: 0.8; }
+/* the city list is in the site's all-caps style, like the rest of the form */
+#city-list li { text-transform: uppercase; }
 .notice.bad-note { background: #fbd9de; border-color: var(--strawberry); margin: 0; }
 .drop { display: grid; justify-items: center; gap: 0.6em; text-align: center; padding: 3em 1em; border: 1px dashed var(--line); border-radius: var(--r); background: var(--page); cursor: pointer; }
 .drop:hover, .drop.over, .drop:focus-visible { border-color: var(--ink); background: #fff6d4; outline: none; }
@@ -2223,7 +2228,7 @@ label .info-btn, .section-sub .info-btn { vertical-align: -0.2em; margin-left: 0
 .hc-notes { list-style: none; padding: 0; display: grid; gap: 0.4em; }
 .hc-notes span { display: block; opacity: 0.75; }
 .hc-pq { border-top: 1px solid var(--line); padding-top: 1em; margin-top: 1em; }
-.hc-empty { margin-top: 1em; padding: 2.5em 1.5em; }
+.hc-empty { margin-top: 1em; }
 @media (max-width: 767px) { #hc-tabs .ev-tab { padding: 0.8em 0.5em; gap: 0.4em; } .hc-people li, .hc-dl li { flex-direction: column; align-items: flex-start; gap: 0.2em; } .hc-row { flex-wrap: wrap; } .hc-row .btn { width: 100%; min-height: 48px; } }
 
 /* Run a chat: guests, check-in, requests, update tools */
@@ -2376,7 +2381,7 @@ label .info-btn, .section-sub .info-btn { vertical-align: -0.2em; margin-left: 0
   /* header: back, title, status stacked and left-aligned */
   .hc-bar { display: grid; gap: 0.9em; justify-items: start; margin-bottom: 1.4em; }
   .hc-bar .sh-t { min-width: 0; width: 100%; }
-  .hc-bar .rv-name { margin-bottom: 0.3em; }
+  .hc-bar .rv-name { font-size: calc(var(--u) * 1.75); line-height: 1.05; margin-bottom: 0.3em; white-space: normal; overflow: visible; overflow-wrap: break-word; text-wrap: balance; } /* a page heading: bigger than the card headings, wraps instead of being cut */
   .hc-bar .pill.big { justify-self: start; }
   /* tabs */
   #hc-tabs .ev-tab { font-size: 11px; padding: 0.95em 0.35em; }
@@ -2867,3 +2872,47 @@ label .info-btn, .section-sub .info-btn { vertical-align: -0.2em; margin-left: 0
   .dash-logo, .ev-link button, .hc-asmember { position: relative; }
   .dash-logo::after, .ev-link button::after, .hc-asmember::after { content: ""; position: absolute; inset: -12px -6px; }
 }
+
+/* Scroll bars are hidden everywhere (owner, 11 Dec 2026). Pages and lists still scroll by wheel, trackpad, touch and keys. */
+* { scrollbar-width: none !important; }
+*::-webkit-scrollbar { display: none !important; }
+
+/* The real event-page QR on the back of a ticket: dark squares on white, so phones read it easily */
+.qr-link { display: grid; place-items: center; }
+.qr-link .qr { color: var(--ink); fill: currentColor; }
+
+/* The event title is the same size on both sides of the ticket (front: .ev-top h3) */
+.bk-title { font-size: calc(var(--h) * 0.5); }
+@media (max-width: 767px) { .bk-title { font-size: calc(var(--h) * 0.75); } }
+
+/* Phones: the QR side keeps its proportions when the front grows taller (more buttons once published): the QR part takes a fixed share of the height, and the code grows with it */
+@media (max-width: 767px) {
+  .ev-card.ticket .tk-face.tk-back { --stubH: max(14em, 42%); }
+  .tk-back .tk-stub.qrside .qr { width: min(11em, 62%); height: auto; aspect-ratio: 1; }
+}
+
+
+/* The chat's empty ticket looks like the other empty tickets ("Nothing here"); the demo button sits under it */
+.hc-demo { display: flex; justify-content: center; margin: 1.2em 0 0; }
+
+/* Host chat on phones: one text size everywhere (the site's 0.75 × --u), card headings at 1.5 × --u like other phone headings,
+   section labels bold so they read as labels, and the date and time kept on one line */
+@media (max-width: 767px) {
+  .hc-bar .sh-t p { margin: 0.3em 0 0.6em; }
+  .hc-when { white-space: nowrap; }
+  .hc-asmember { display: inline-block; }
+  .hc-card h2 { font-size: calc(var(--u) * 1.5); line-height: 1.05; margin: 0 0 0.45em; }
+  .hc-card :is(p, li, small, span, b, label, .hc-sub, .hc-none, .hc-note, .hc-meta, .hc-link, .hc-toggle) { font-size: calc(var(--u) * 0.75); }
+  .hc-lab { font-size: calc(var(--u) * 0.75); font-weight: 700; opacity: 1; margin: 1.8em 0 0.5em; }
+  .hc-card h2 + .hc-sub + .hc-lab { margin-top: 0; }
+  .hc-lab + .hc-none { margin-top: 0; }
+  .hc-body > .hc-note, .hc-card :is(button, i, .hc-chip, input, textarea) { font-size: calc(var(--u) * 0.75); }
+  .hc-card .hc-stats b { font-size: calc(var(--u) * 1.5); } /* counts stay big */
+  .hc-card .hc-empty h2 { font-size: calc(var(--h) * 0.67); margin: 0 0 0.5em; } /* the empty ticket keeps the size of the other empty tickets */
+}
+
+/* An answered question in the host's list: the question quoted, the reply under it */
+.hc-bub .qa { display: grid; gap: 0.4em; }
+.hc-bub .qa + .qa { margin-top: 0.9em; }
+.hc-bub .qa p { margin: 0; white-space: pre-line; }
+.hc-bub .qa .qa-q { padding-left: 0.8em; border-left: 3px solid var(--strawberry); opacity: 0.7; }

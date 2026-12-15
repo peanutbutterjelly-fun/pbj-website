@@ -159,3 +159,7 @@ a.bo-stat:hover { transform: translateY(-3px) rotate(-0.4deg); }
 }
 /* pilot host calls: the note box fills its cell */
 .bo-table textarea[data-call-note] { display: block; width: 100%; min-width: 14em; margin-bottom: 0.5em; padding: 0.6em 0.8em; border: 1.5px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; font: inherit; resize: vertical; }
+
+/* Scroll bars are hidden everywhere (owner, 11 Dec 2026). Pages and lists still scroll by wheel, trackpad, touch and keys. */
+* { scrollbar-width: none !important; }
+*::-webkit-scrollbar { display: none !important; }

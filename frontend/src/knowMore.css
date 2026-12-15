@@ -30,6 +30,7 @@
   overflow: hidden; cursor: pointer; will-change: transform; outline: none;
 }
 .km-card:focus-visible { outline: 3px solid var(--strawberry); outline-offset: 3px; }
+.km-card.no-ring:focus-visible { outline: none; } /* back from a page by tap or click: no ring */
 .km-card::after { content: ""; position: absolute; inset: 0; background: var(--grain); mix-blend-mode: multiply; opacity: 0.35; pointer-events: none; }
 .km-face { position: absolute; left: 50%; top: 50%; width: var(--cw); height: var(--ch); margin: calc(var(--ch) / -2) 0 0 calc(var(--cw) / -2); padding: 1.8em; display: flex; flex-direction: column; justify-content: space-between; }
 .km-tag { margin: 0; font: 400 0.75em/1.2 var(--mono); text-transform: uppercase; }
@@ -67,6 +68,10 @@
 }
 .km-btn.alt { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink), 5px 5px 0 var(--brown); }
 .km-btn:focus-visible { outline: 3px solid var(--pop); outline-offset: 3px; }
+/* the press: the button sinks into its shadow while it is held down, like the site's other buttons */
+.km-btn { transition: transform 0.12s ease, box-shadow 0.12s ease; -webkit-tap-highlight-color: transparent; }
+.km-btn:active { transform: translate(4px, 4px); box-shadow: 1px 1px 0 var(--brown); }
+.km-btn.alt:active { box-shadow: inset 0 0 0 2px var(--ink), 1px 1px 0 var(--brown); }
 
 /* the running strip of perks */
 .km-strip { overflow: hidden; background: var(--brown); color: var(--cream); padding: 0.9em 0; border-block: 1px solid var(--brown); }
@@ -76,7 +81,7 @@
 .km-run b::after { content: "\2726"; margin-left: 2.8em; color: var(--honey); }
 @keyframes km-run { to { transform: translateX(-50%); } }
 
-.km-sec { padding: 4em 3em 0; }
+.km-sec { padding: 4em 3em 0; color: var(--brown); } /* the cream part of a page: dark text on every card (the card's own ink is cream on Brands and Spontys) */
 .km-sec h3, .km-closer h3 { margin: 0 0 1.2em; font: 700 3em/1 var(--display); letter-spacing: -1.44px; text-align: left; }
 
 /* numbered cards, like Offlyn's six features */
@@ -94,16 +99,17 @@
 
 .km-steps { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, 1fr); column-gap: 1em; row-gap: 0; counter-reset: s; }
 /* like the cards: each step spans three rows (number, title, text) shared with its neighbours, so the texts line up */
-.km-steps li { padding: 1.2em 1em 0 0; border-top: 1px solid var(--ink); display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 0; align-content: start; margin-bottom: 1em; }
+.km-steps li { padding: 1.2em 1em 0 0; border-top: 1px solid var(--brown); display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 0; align-content: start; margin-bottom: 1em; }
 .km-steps i { justify-self: start; }
 .km-promises { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 1.4em; row-gap: 0; }
 /* like the numbered cards: each one spans two rows (title, text) shared with its neighbours, so the texts line up */
 .km-promises li { padding: 2.4em 2em; border-radius: 18px; background: var(--bg); color: var(--ink); display: grid; grid-template-rows: subgrid; grid-row: span 2; row-gap: 0; align-content: start; margin-bottom: 1.4em; }
 
-.km-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.km-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; } /* still swipes sideways on phones, just without the grey scroll bar */
+.km-table-wrap::-webkit-scrollbar { display: none; }
 .km-table { width: 100%; min-width: 34em; border-collapse: separate; border-spacing: 0; font: 400 0.9em/1.2 var(--mono); text-transform: uppercase; }
 .km-table th, .km-table td { padding: 1.1em 1em; text-align: left; border-bottom: 1px solid rgba(70, 55, 33, 0.2); font-weight: 400; }
-.km-table thead th { border-bottom: 1px solid var(--ink); }
+.km-table thead th { border-bottom: 1px solid var(--brown); }
 .km-table .us { background: var(--bg); color: var(--ink); }
 
 .km-faq details { border-top: 1px solid var(--brown); padding: 1.1em 0; }
@@ -126,29 +132,50 @@
   .km-steps { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 767px) {
-  .km { --cw: min(70vw, calc(58svh * 0.78)); }
-  .km-next { top: calc(54% - var(--ch) / 2 - 3.6em - 8px); }
-  .km-face { padding: 1.4em; }
+  .km { --cw: min(52vw, calc(50svh * 0.78)); } /* phones: the three cards are fanned like a hand (see knowMore.js), so the middle one is about half the screen wide */
+  /* phones: the fan of cards sits in the middle of the space under the top bar (the tilted side cards hang a little lower, so the middle card sits just above centre) */
+  .km-card { top: 48.5%; }
+  .km-next { top: calc(48.5% - var(--ch) / 2 - 3.6em - 8px); }
+  .km-face { padding: 1em; }
+  .km-card { border-radius: 16px; }
   .km-card.is-open { inset: 0.4em 0.5em 0.6em; border-radius: 18px; }
   .km-hero { padding: 4em 1.4em 2.6em; display: block; }
   .km-sub { margin-top: 1.6em; }
-  .km-close { min-height: 44px; padding: 0 0.9em; font-size: 0.65em; margin: 10px 10px -46px auto; top: 10px; }
+  .km-close { height: 44px; min-height: 44px; padding: 0 0.9em; font-size: 0.65em; margin: 10px 10px -54px auto; top: 10px; } /* (the bottom margin cancels its whole height plus the top margin, so it takes no room and the coloured top starts at the very top) */
   .km-run b { font-size: 0.7em; }
   .km-ctas .km-btn { flex: 1 1 100%; min-height: 52px; }
   .km-hero .km-ctas { margin-top: 1.6em; }
-  .km-head { font-size: 3em; }
-  .km-sec { padding: 3em 1.4em 0; }
-  .km-sec h3 { font-size: 2.2em; }
-  .km-page .km-feats h4 { font-size: 2.3em; }
-  .km-page .km-promises h4 { font-size: 1.8em; }
-  .km-promises li { padding: 2em 1.6em; }
-  .km-feats li { padding: 2em 1.6em; }
-  .km-steps h4, .km-promises h4 { font-size: 1.4em; }
+  /* phones follow the site's phone rules: every headline 2em (like h1 and h2 in style.css), paragraphs at the phone body size the About page uses; card, step and question titles step down below the headlines */
+  .km-head { font-size: 2em; }
+  .km-page :is(.km-sub, .km-feats p, .km-steps p, .km-promises p, .km-faq p) { font-size: clamp(12px, 3.7vw, 15px); line-height: 1.5; }
+  .km-sec { padding: 3.2em 1.4em 0; }
+  .km-sec h3 { font-size: 2em; margin-bottom: 0.9em; }
+  .km-page .km-feats h4, .km-page .km-promises h4 { font-size: 1.35em; line-height: 1.05; }
+  .km-steps h4 { font-size: 1.2em; }
+  .km-promises li, .km-feats li { padding: 1.6em 1.4em; margin-bottom: 1em; }
+  .km-feats i { min-width: 2.6em; height: 2.6em; margin-bottom: 1em; }
   .km-feats, .km-promises, .km-steps { grid-template-columns: 1fr; }
-  .km-closer { padding: 3em 1.4em; }
-  .km-closer h3 { font-size: 2.2em; }
+  .km-steps li { padding-right: 0; }
+  .km-faq summary { font-size: 1.1em; padding-right: 0.2em; }
+  /* the comparison table fits the screen on phones (no sideways swiping): slightly smaller text, and the columns size themselves to their words */
+  .km-table { min-width: 0; font-size: 0.66em; line-height: 1.25; }
+  .km-table th, .km-table td { padding: 0.9em 0.45em; }
+  .km-table th:first-child, .km-table td:first-child { padding-left: 0; }
+  .km-closer { margin-top: 3.2em; padding: 3.2em 1.4em; }
+  .km-closer h3 { font-size: 2em; }
+  /* an open page covers the whole frame: the other cards (which hang off the sides on phones) fade away instead of peeking out at the edge */
+  .km-card { transition: opacity 0.3s ease; }
+  .km.open .km-card:not(.is-open) { opacity: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .km-run { animation: none; }
-  .km-feats li, .km-btn, .km-next, .km-close { transition: none; }
+  .km-feats li, .km-btn, .km-next, .km-close, .km-card { transition: none; }
+}
+
+/* an open page scrolls without a scroll bar (phones and computers), so both top corners keep their curve */
+.km-page { border-radius: inherit; scrollbar-width: none; }
+.km-page::-webkit-scrollbar { display: none; }
+@media (max-width: 767px) {
+  .km-page { overscroll-behavior-y: none; } /* (no rubber-band pull at the top: on iPhones it showed a cream strip above the coloured top) */
+  .km-page::-webkit-scrollbar { display: none; }
 }

@@ -1,13 +1,13 @@
 // Spontys dashboard screens: For You feed, Search, Messages and the "+" menu (modelled on Corner's app, see INSPIRATION.md).
 // The events come from src/eventsData.js (the same sample lineup as the Events tab). Hosts, lists and "what you missed" are built from them.
 // Nothing is sent anywhere yet: saves, likes and follows are kept in this browser (localStorage).
-import { openComments } from "./comments.js";
+import { openComments, commentsSection } from "./comments.js";
 import { needVerified } from "./verify.js";
 import { openPost, myPosts, TYPES, shortDate, postsLive, postsFor, morePosts, postNote, eventHref } from "./spontysPost.js";
 import { EVENTS } from "./eventsData.js";
 import { apiCall, currentSession } from "./auth.js";
 import { upcoming, priceNum, lookUp, searchPicks, words, stepOutside, STEPS } from "./assistant.js";
-import { PEOPLE, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf } from "./people.js";
+import { PEOPLE, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf, addPerson } from "./people.js";
 import { initEvents } from "./spontysEvents.js";
 import { picksLoaded, livePicks } from "./featured.js";
 import { initChats } from "./spontysChats.js";
@@ -50,7 +50,7 @@ const PAPER = { sun: "var(--bread)", jam: "var(--strawberry)", cream: "var(--car
 
 
 // Pan-India city list (only Mumbai is live for now; the rest say "coming soon")
-const CITIES = [["Ahmedabad","Gujarat","🪁"],["Amritsar","Punjab","🛕"],["Bengaluru","Karnataka","🌳"],["Bhopal","Madhya Pradesh","🏞️"],["Bhubaneswar","Odisha","🛕"],["Chandigarh","Chandigarh","🌹"],["Chennai","Tamil Nadu","🎭"],["Coimbatore","Tamil Nadu","🧶"],["Dehradun","Uttarakhand","⛰️"],["Delhi","Delhi","🏛️"],["Goa","Goa","🏖️"],["Guwahati","Assam","🍵"],["Gurugram","Haryana","🏢"],["Hyderabad","Telangana","🍲"],["Indore","Madhya Pradesh","🍛"],["Jaipur","Rajasthan","🏰"],["Jodhpur","Rajasthan","🔵"],["Kochi","Kerala","⛵"],["Kolkata","West Bengal","🍬"],["Kozhikode","Kerala","🌴"],["Lucknow","Uttar Pradesh","🕌"],["Ludhiana","Punjab","🧵"],["Madurai","Tamil Nadu","🪔"],["Mangaluru","Karnataka","🦀"],["Mumbai","Maharashtra","🎬"],["Mysuru","Karnataka","👑"],["Nagpur","Maharashtra","🍊"],["Nashik","Maharashtra","🍇"],["Noida","Uttar Pradesh","🌆"],["Patna","Bihar","📖"],["Puducherry","Puducherry","🥐"],["Pune","Maharashtra","📚"],["Raipur","Chhattisgarh","🌾"],["Rishikesh","Uttarakhand","🧘"],["Surat","Gujarat","💎"],["Trivandrum","Kerala","🥥"],["Udaipur","Rajasthan","🛶"],["Vadodara","Gujarat","🎶"],["Varanasi","Uttar Pradesh","🪔"],["Visakhapatnam","Andhra Pradesh","🌊"]];
+const CITIES = [["Bengaluru","Karnataka","🌳"],["Delhi","Delhi","🏛️"],["Goa","Goa","🏖️"],["Mumbai","Maharashtra","🎬"],["Pune","Maharashtra","📚"]];
 
 
 // Love / Like / Curious: how a visitor feels about an event. Each pick files the event in the matching list on their profile,
@@ -99,7 +99,7 @@ export function initScreens(k) {
   const planBtn = (po) => { const st = planState(po.id);
     return `<button type="button" class="btn small ${st === "none" ? "" : "ghost"}" data-in="${esc(po.id)}" data-st="${st}" aria-pressed="${st !== "none"}">${st === "accepted" ? "You're in ✓ Open chat" : st === "requested" ? "Requested · waiting" : "I'm in"}</button>`; };
   const planCard = (po) => { const acc = planState(po.id) === "accepted", left = Math.max(0, po.plan.spots - (acc ? 1 : 0));
-    return `<div class="th-plan"><span class="th-plan-t"><b>${esc(po.plan.title)}</b><small>${esc(po.plan.when)} · ${esc(po.plan.area)}</small><small>Free · <span data-left="${esc(po.id)}">${left}</span> spot${left === 1 ? "" : "s"} left</small></span>
+    return `<div class="th-plan"><a class="th-plan-t" href="#/plan/${esc(po.id)}"><b>${esc(po.plan.title)}</b><small>${esc(po.plan.when)} · ${esc(po.plan.area)}</small><small>Free · <span data-left="${esc(po.id)}">${left}</span> spot${left === 1 ? "" : "s"} left</small></a>
       ${planBtn(po)}</div>`; };
   /** The comment bubble: opens the comments on a host's real event; for anything else it still says "coming soon". */
   const cmtBtn = (ev) => (ev?.real ? `<a class="fd-cmt" href="#/e/${esc(ev.id)}" data-cm="${esc(ev.eventId)}" data-title="${esc(ev.title)}" aria-label="Comments">${ic("comment", "1.5em")}</a>` : `<button type="button" data-soon="Comments are coming soon" aria-label="Comment">${ic("comment", "1.5em")}</button>`);
@@ -128,7 +128,7 @@ export function initScreens(k) {
   /** A post made with "+" > add an event or gem, laid out like the sample thread: one kept in this browser (yours), or a real one from
    *  the server (anyone's, with who wrote it). */
   const agoOf = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? "just now" : m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; };
-  const RATE = { fav: "⭐ Favorite", rec: "👍 Recommend", ok: "🙂 Just okay" };
+  const RATE = { fav: "😍 Loved it!", rec: "👍 Worth it!", ok: "🤷 Not for me" };
   const authorPic = (by) => (safeImg(by.avatar_url) ? `<img class="th-pic" src="${esc(safeImg(by.avatar_url))}" alt="" loading="lazy" />` : bread({ name: by.full_name || by.handle || "?" }));
   const ownPost = (po) => {
     const me = k.profile(), t = TYPES[po.type] || TYPES.went, real = !!po.server, by = po.by || {};
@@ -142,8 +142,8 @@ export function initScreens(k) {
     const meta = [po.area, po.when ? shortDate(po.when) : po.event?.day ? shortDate(po.event.day) : "", po.spots ? po.spots + " spots" : ""].filter(Boolean).join(" · ");
     const card = ev ? evCard(ev) : past ? pastRow(past)
       : real && po.event ? `<a class="fd-ev" href="${esc(eventHref(po.event))}"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.event.title || po.title)}</b><em>${esc(po.type === "plan" ? "Sponty plan" : "Event")}</em><small>${esc(meta)}</small></span><span></span></a>`
-      : `<div class="fd-ev"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.title)}</b><em>${esc(t.label)}</em><small>${esc(meta)}</small></span><span></span></div>`;
-    const tags = [RATE[po.rate], ...(po.vibes || []), po.buddy ? "👯 Looking for a buddy" : ""].filter(Boolean);
+      : `<${po.type === "plan" ? `a href="${po.eventId ? "#/e/db-" + esc(po.eventId) : "#/plan/" + esc(po.id)}"` : "div"} class="fd-ev"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.title)}</b><em>${esc(t.label)}</em><small>${esc(meta)}</small></span><span></span></${po.type === "plan" ? "a" : "div"}>`;
+    const tags = [RATE[po.rate], ...(po.vibes || []), ...(po.tags?.length ? po.tags : po.buddy ? ["👯 Looking for a buddy"] : [])].filter(Boolean);
     const go = ev || past ? `#/e/${evId(ev || past)}` : real && po.event ? eventHref(po.event) : "";
     const link = po.link && safeUrl(po.link) !== "#" ? safeUrl(po.link) : "";
     const side = !real && !postsLive() ? `<span class="th-you">Only you for now</span>` : !mine && by.handle ? fBtn("@" + by.handle) : "";
@@ -155,7 +155,9 @@ export function initScreens(k) {
       ${card}${link ? `<a class="mp-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}
       <div class="fd-acts">${real ? postBtn(po.key, mine ? "Your post" : name + "'s post") : ownBtn(po.id)}${real && !mine ? `<button type="button" class="fd-rep" data-report-post="${esc(po.id)}">Report</button>` : ""}</div></div></article>`;
   };
-  const mineFeed = () => myPosts().map(ownPost).join("");
+  /** A post's category comes from the event it is about (found by its name), never from who posted it. A Sponty plan post is a Sponty plan. */
+  const typeOfPost = (po) => (po.plan || po.type === "plan" ? "guestlist" : (EVENTS.find((e) => e.title === (po.ev || po.ref)) || {}).type || "");
+  const mineFeed = (keep = () => true) => myPosts().filter(keep).map(ownPost).join("");
   /** Real posts for a feed: what the server sent (null while it loads), shown with your posts still kept on this device on top. */
   const realPosts = (feed) => postsFor(feed);
   const signInCard = (what) => `<section class="sp-card fd-signin"><h2>${esc(what)}</h2><p class="sp-sub">Sign in to see what people around Mumbai are posting, and share your own hidden gems.</p><button type="button" class="btn small" data-signin-posts>Sign in</button></section>`;
@@ -194,8 +196,21 @@ export function initScreens(k) {
   }
 
   /** People you don't follow yet, a mix of every badge so hosts, planners and regulars all get a look in. */
-  const suggest = (n) => { const left = BADGE_ORDER.map((b) => PEOPLE.filter((pe) => pe.badge === b && !isF(pe.handle))), out = []; for (let i = 0; out.length < n && left.some((l) => l[i]); i++) left.forEach((l) => { if (l[i] && out.length < n) out.push(l[i]); }); return out; };
-  const peopleStrip = (list) => `<div class="th-strip">${list.map((pe) => { const n = hostedOf(pe).length; return `<div class="th-card"><a class="th-cav" href="#/u/${esc(pe.handle.slice(1))}">${bread({ name: pe.name })}</a><a class="th-cname" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a>${bdg(pe.badge)}<small>${pe.followers.toLocaleString("en-IN")} followers${n ? ` · ${n} hosted` : ""}</small>${fBtn(pe.handle)}</div>`; }).join("")}</div>`;
+  // "People to follow": real members ranked by the server (trending, plus people close to your own likes, saves, plans and follows).
+  // The sample people are only a stand-in when the server can't be reached.
+  let realPeople = null, peopleLoading = false;
+  const loadSuggested = () => {
+    const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, ""); if (!base || peopleLoading) return;
+    peopleLoading = true;
+    const go = currentSession().catch(() => null).then((s) => (s ? apiCall(s, "/api/suggested-people?limit=12") : fetch(base + "/api/suggested-people?limit=12").then((r) => (r.ok ? r.json() : Promise.reject(r)))));
+    go.then((r) => { realPeople = (r.people || []).map((h) => Object.assign(addPerson(h), { reason: h.reason })).filter(Boolean); if (/^(#\/?(feed)?|)$/.test(location.hash)) renderFeed(); })
+      .catch(() => {}).finally(() => { peopleLoading = false; });
+  };
+  const suggest = (n) => {
+    if (realPeople === null) loadSuggested();
+    if (realPeople) return realPeople.filter((pe) => !isF(pe.handle)).slice(0, n); // the server answered: real people only, even if that is nobody yet
+ const left = BADGE_ORDER.map((b) => PEOPLE.filter((pe) => pe.badge === b && !isF(pe.handle))), out = []; for (let i = 0; out.length < n && left.some((l) => l[i]); i++) left.forEach((l) => { if (l[i] && out.length < n) out.push(l[i]); }); return out; };
+  const peopleStrip = (list) => !list.length ? `<p class="sp-sub">No one to suggest yet. As people join and host, they show up here.</p>` : `<div class="th-strip">${list.map((pe) => { const n = hostedOf(pe).length; return `<div class="th-card"><a class="th-cav" href="#/u/${esc(pe.handle.slice(1))}">${bread({ name: pe.name })}</a><a class="th-cname" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a>${bdg(pe.badge)}<small>${pe.reason ? esc(pe.reason) : `${pe.followers.toLocaleString("en-IN")} followers${n ? ` · ${n} hosted` : ""}`}</small>${fBtn(pe.handle)}</div>`; }).join("")}</div>`;
 
   // The Love / Like / Curious tray
   let tray = null;
@@ -377,8 +392,11 @@ export function initScreens(k) {
   }
 
   /* ---------- For you ---------- */
-  const CHIPS = [["new", "var(--bread)"], ["trending", "var(--pop)"], ["exclusive", "var(--crust)"], ["sponty", "var(--strawberry)"]];
-  let chip = null, tab = "foryou"; const missedGone = new Set();
+  const CHIPS = [["new", "var(--bread)"], ["trending", "var(--pop)"], ["exclusive", "var(--crust)"], ["sponty", "var(--strawberry)"], ["listed", "var(--brown)", "just listed"]];
+  let chip = null, tab = "foryou";
+  // "Don't miss these" cards you swiped away stay away on this device (for 30 days, then the list tidies itself)
+  const GONE = PREFIX + "missed-gone", goneFresh = () => Object.fromEntries(Object.entries(read(GONE, {})).filter(([, t]) => Date.now() - t < 30 * 864e5));
+  const missedGone = { has: (title) => title in goneFresh(), add: (title) => write(GONE, { ...goneFresh(), [title]: Date.now() }) };
   const filt = (list) => chip === "new" ? [...list].reverse() : chip === "trending" ? list.filter((_, i) => i % 2 === 0) : list;
   const LISTS = [
     { name: "this weekend plans", q: "this weekend", g: "linear-gradient(150deg,#c2184f,#f0a830)" },
@@ -392,7 +410,7 @@ export function initScreens(k) {
     const found = p.query ? lookUp(p.query, []).events : [];
     return [...new Set([...chosen, ...found])].filter((e) => !isPast(e));
   };
-  /** "What you missed": PBJ's picks when they are known (nothing if there are none), else the first sample events. */
+  /** "Don't miss these": PBJ's picks when they are known (nothing if there are none), else the first sample events. */
   const highlights = (ups) => {
     if (!picksLoaded()) return ups.slice(0, 3);
     const out = [];
@@ -405,7 +423,9 @@ export function initScreens(k) {
     if (!picksLoaded()) return LISTS.map((l) => ({ name: l.name, href: `#/search?q=${encodeURIComponent(l.q)}`, g: l.g, dark: l.dark, n: lookUp(l.q, []).events.length }));
     return livePicks("list").map((p, i) => ({ name: p.title, href: `#/list/${encodeURIComponent(p.id)}`, g: GRADS[i % 3].g, dark: GRADS[i % 3].dark, n: pickEvents(p).length }));
   };
+  const SHOW_LISTS = false; // "Lists for you" is switched off until we choose to bring it in (2nd wave: made for each person)
   const listsBlock = () => {
+    if (!SHOW_LISTS) return "";
     const cards = listCards(); if (!cards.length) return ""; // no picks switched on in the back office: the block stays out of the way
     return `<div class="fd-row"><h2 class="fd-h cut">Lists for you</h2><button type="button" class="fd-link" data-soon="All lists are coming soon">view all</button></div>
       <div class="fd-lists">${cards.map((l) => `<a class="fd-list ${l.dark ? "dark" : ""}" href="${esc(l.href)}" style="background:${l.g}"><b>${esc(l.name)}</b><small>by @pbj</small><small>${l.n} event${l.n === 1 ? "" : "s"}</small></a>`).join("")}</div>`;
@@ -420,42 +440,98 @@ export function initScreens(k) {
     k.cut?.(app); // taps are already handled: wire(app) is called once, below
   }
 
+  // The Friends tab: what real people you follow did lately (hosting, going, commenting), from the server
+  let friendsFeed = null, friendsLoading = false;
+  const loadFriends = () => {
+    if (friendsLoading) return; friendsLoading = true;
+    currentSession().catch(() => null).then((s) => (s ? apiCall(s, "/api/me/friends-feed") : { items: [] }))
+      .then((r) => { friendsFeed = r.items || []; if (tab === "friends" && /^(#\/?(feed)?|)$/.test(location.hash)) renderFeed(); })
+      .catch(() => {}).finally(() => { friendsLoading = false; });
+  };
+  addEventListener("pbj-activity-pulled", () => { friendsFeed = null; }); // follows changed: ask again next time
+  const VERB = { hosting: (t) => (t === "guestlist" ? "is planning a Sponty" : "is hosting"), went: () => "went to", comment: () => "commented on" };
+  // "5 minutes ago", "3 hours ago", "1 day ago", "2 weeks ago": counted down, so it never claims more time than has passed
+  const frAgo = (at) => { const m = Math.max(0, (Date.now() - Date.parse(at)) / 6e4); const [n, u] = m < 1 ? [0, ""] : m < 60 ? [Math.floor(m), "minute"] : m < 1440 ? [Math.floor(m / 60), "hour"] : m < 10080 ? [Math.floor(m / 1440), "day"] : [Math.floor(m / 10080), "week"];
+    return n ? `${n} ${u}${n === 1 ? "" : "s"} ago` : "just now"; };
+  // Friends tab, option D: a row of friend bubbles (who did something lately), then one row per friend summing up what they did.
+  // Tap a bubble to see only that friend (tap again for everyone); tap a row to open its list of events.
+  let frSel = null, frAuto = false; const frOpen = new Set();
+  const NOUN = { hosting: ["event", "events", "hosting"], plan: ["Sponty", "Spontys", "planning"], went: ["event", "events", "went to"], comment: ["comment", "comments", ""] };
+  const kindOf = (it) => (it.kind === "hosting" && it.type === "guestlist" ? "plan" : it.kind);
+  const summary = (items) => {
+    const n = {}; items.forEach((it) => { const k = kindOf(it); n[k] = (n[k] || 0) + 1; });
+    const part = (k) => { const c = n[k]; if (!c) return ""; const [one, many, verb] = NOUN[k];
+      return k === "comment" ? `${c} ${c === 1 ? one : many}` : k === "went" ? `went to ${c === 1 ? items.find((i) => i.kind === "went").title : c + " " + many}` : c === 1 ? `${verb} ${items.find((i) => kindOf(i) === k).title}` : `${verb} ${c} ${many}`; };
+    return ["plan", "hosting", "went", "comment"].map(part).filter(Boolean).join(" · ");
+  };
+  const friendGroups = () => {
+    const by = new Map();
+    (friendsFeed || []).forEach((it) => { if (!by.has(it.handle)) by.set(it.handle, { handle: it.handle, name: it.full_name || it.handle, items: [] }); by.get(it.handle).items.push(it); });
+    return [...by.values()]; // already newest first, so friends come in order of their latest activity
+  };
+  const frWhen = (it) => [it.starts_on ? new Date(it.starts_on + "T00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }).replace(",", "") : "", it.venue || ""].filter(Boolean).join(" · ");
+  const friendsBlock = () => {
+    const groups = friendGroups(); if (!groups.length) return "";
+    if (!frAuto) { frAuto = true; frOpen.add(groups[0].handle); }
+    const fresh = (g) => Date.now() - Date.parse(g.items[0].at) < 864e5;
+    const bubbles = `<div class="fr-bubbles" role="toolbar" aria-label="Friends">${groups.map((g) => `<button type="button" class="fr-bub ${fresh(g) ? "new" : ""} ${frSel === g.handle ? "on" : ""}" data-frsel="${esc(g.handle)}" aria-pressed="${frSel === g.handle}" aria-label="${esc(g.name)}${fresh(g) ? ", new today" : ""}">${bread({ name: g.name })}${fresh(g) ? `<i class="fr-dot" aria-hidden="true"></i>` : ""}<span>${esc(g.name.split(" ")[0])}</span></button>`).join("")}
+      <button type="button" class="fr-bub add" data-people aria-label="Find people"><span class="fr-plus">${ic("plus", "1.4em")}</span><span>Find</span></button><button type="button" class="fr-bub add fr-inv" data-invite aria-label="Invite friends"><span class="fr-plus">${ic("userplus", "1.4em")}</span><span>Invite</span></button></div>`;
+    const shown = frSel ? groups.filter((g) => g.handle === frSel) : groups;
+    const rows = shown.map((g) => { const open = frOpen.has(g.handle);
+      return `<section class="fr-group ${open ? "open" : ""}"><button type="button" class="fr-row" data-fropen="${esc(g.handle)}" aria-expanded="${open}"><span class="fr-av">${bread({ name: g.name })}</span>
+        <span class="fr-sum"><b>${esc(g.name)}</b><small>${esc(summary(g.items))}</small></span><span class="fr-chev" aria-hidden="true">${ic("chev", "1em")}</span></button>
+        ${open ? `<ul class="fr-items">${g.items.map((it) => `<li><a class="fr-hit" href="#/e/db-${esc(it.event_id)}"><span class="fr-top"><span class="fr-verb">${VERB[it.kind](it.type)}</span><span class="fr-ago">${it.kind === "hosting" ? "posted " : ""}${frAgo(it.at)}</span></span><span class="fr-ev">${esc(it.title || "an event")}</span>${frWhen(it) ? `<span class="fr-where">${esc(frWhen(it))}</span>` : ""}${it.text ? `<span class="fr-quote">"${esc(it.text)}"</span>` : ""}</a></li>`).join("")}<li class="fr-prof"><a class="btn small fr-btn" href="#/u/${esc(g.handle)}">See ${esc(g.name.split(" ")[0])}'s profile →</a></li></ul>` : ""}</section>`; }).join("");
+    return bubbles + `<div class="fr-list">${rows}</div>`;
+  };
+  const friendItem = (it) => `<article class="fr-item"><a class="fr-av" href="#/u/${esc(it.handle)}">${bread({ name: it.full_name || it.handle })}</a>
+      <div class="fr-body"><p><a class="th-name" href="#/u/${esc(it.handle)}">${esc(it.full_name || it.handle)}</a> ${VERB[it.kind](it.type)} <a href="#/e/db-${esc(it.event_id)}"><b>${esc(it.title || "an event")}</b></a> <small>${frAgo(it.at)}</small></p>
+      ${it.text ? `<p class="fr-text">${esc(it.text)}</p>` : ""}</div></article>`;
   function renderFeed() {
     document.title = "For you — PeanutButterJelly.fun";
-    const ups = upcoming(), list = filt(ups), hl = chip ? [] : highlights(ups).filter((e) => !missedGone.has(e.title)), rest = list.filter((e) => !hl.some((h) => h.title === e.title));
+    const ups = upcoming(), list = filt(ups), hl = highlights(ups).filter((e) => !missedGone.has(e.title)), rest = list.filter((e) => !hl.some((h) => h.title === e.title));
     const fol = follows();
+    const listedAll = [...ups.filter((e) => e.real)].sort((a, b) => b.listedAt - a.listedAt), listedNow = chip === "listed" ? listedAll : listedAll.slice(0, 4); // newest first: 4 on the main feed, all of them under its own tab
     const head = `<header class="fd-top"><button type="button" class="fd-city" data-cities aria-haspopup="dialog">Mum${ic("chev", "1em")}</button>
       <div class="fd-tabs" role="tablist"><button type="button" role="tab" class="${tab === "foryou" ? "on" : ""}" data-tab="foryou" aria-selected="${tab === "foryou"}">for you</button><button type="button" role="tab" class="${tab === "friends" ? "on" : ""}" data-tab="friends" aria-selected="${tab === "friends"}">friends</button></div>
       ${ch.bell()}</header>`;
     // With the server set up, the thread is real posts (signed in) or a sign-in card (signed out); the made-up sample thread only shows
     // on copies of the site without the server, next to the posts kept in this browser.
     const live = postsLive(), signed = !!account.session();
-    const posts = live ? [] : POSTS.filter((po) => !chip || (chip === "trending" ? po.kind === "announce" || po.kind === "plan" : chip === "exclusive" ? person(po)?.badge === "exclusive" : chip === "sponty" ? person(po)?.badge === "sponty" : true));
+    const DAY = 864e5, real = ups.filter((e) => e.real);
+    const hoursOld = (ago) => { const m = /^(\d+)\s*([mhdw])/i.exec(ago || ""); return m ? Number(m[1]) * { m: 1 / 60, h: 1, d: 24, w: 168 }[m[2].toLowerCase()] : 0; };
+    // what each option shows from hosts' real events, by its own rule
+    const byOption = { new: () => real.filter((e) => e.listedAt && Date.now() - e.listedAt <= 7 * DAY).sort((a, b) => b.listedAt - a.listedAt), exclusive: () => real.filter((e) => e.type === "exclusive"), sponty: () => real.filter((e) => e.type === "guestlist"), trending: () => real.filter((e) => e.heat > 0).sort((a, b) => b.heat - a.heat) };
+    const chipEvents = chip && byOption[chip] ? byOption[chip]() : [];
+    const inChip = (po, at) => !chip || (chip === "new" ? Date.now() - at <= 7 * DAY : chip === "trending" ? po.kind === "announce" || po.kind === "plan" : chip === "exclusive" ? typeOfPost(po) === "exclusive" : chip === "sponty" ? typeOfPost(po) === "guestlist" : true);
+    const posts = live ? [] : POSTS.filter((po) => inChip(po, Date.now() - hoursOld(po.ago) * 36e5));
     const fits = (po) => !chip || chip === "new" || (chip === "trending" ? po.type === "host" || po.type === "plan" : chip === "exclusive" ? po.by?.badge === "exclusive" : chip === "sponty" ? po.type === "plan" || po.by?.badge === "sponty" : true);
     const feedOf = (feed) => { const c = live && signed ? realPosts(feed) : null; return { c, list: (c?.posts || []).filter(fits) }; };
     const loadingLine = `<p class="sp-sub fd-empty">Loading posts…</p>`;
     if (tab === "friends") {
+      if (friendsFeed === null) loadFriends();
       // PBJ is every new joiner's first friend, until they follow people of their own
       const mine = posts.filter((po) => fol.includes(po.by)), real = feedOf("friends");
       const body = live
         ? (!signed ? signInCard("Your friends' posts land here") : !real.c ? loadingLine
-          : real.list.map(ownPost).join("") + moreBtn("friends", real.c) || `<p class="sp-sub fd-empty">${real.c.failed ? "Couldn't load posts. Check your connection and try again." : "Nothing new from the people you follow yet. Follow a few people and their posts will land here."}</p>`)
-        : thread(mine) || `<p class="sp-sub fd-empty">${fol.length ? "Nothing new from the people you follow yet." : "Nothing here yet. Follow a few people and their posts will land here."}</p>`;
-      app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PBJ is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button></section>
+          : real.list.map(ownPost).join("") + moreBtn("friends", real.c) || (friendsFeed?.length ? "" : `<p class="sp-sub fd-empty">${real.c.failed ? "Couldn't load posts. Check your connection and try again." : "Nothing new from the people you follow yet. Follow a few people and their posts will land here."}</p>`))
+        : thread(mine) || (friendsFeed?.length ? "" : `<p class="sp-sub fd-empty">${fol.length ? "Nothing new from the people you follow yet." : "Nothing here yet. Follow a few people and their posts will land here."}</p>`);
+      app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote ${fol.length ? "has-fol" : ""}"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PBJ is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button></section>
+        <div class="fr-wrap" aria-live="polite">${friendsFeed === null ? "" : friendsBlock()}</div>
         <div class="fd-feed b">${body}</div></div>
         <aside class="fd-side"><div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2></div>${peopleStrip(suggest(6))}</aside></div>`;
     } else app.innerHTML = head + `
-      <div class="fd-chips">${CHIPS.map(([n, c]) => `<button type="button" class="fd-chip ${chip === n ? "on" : ""}" data-chip="${n}" aria-pressed="${chip === n}"><i style="background:${c}"></i>${n}</button>`).join("")}</div>
+      <div class="fd-chips">${CHIPS.map(([n, c, label]) => `<button type="button" class="fd-chip ${chip === n ? "on" : ""}" data-chip="${n}" aria-pressed="${chip === n}"><i style="background:${c}"></i>${label || n}</button>`).join("")}</div>
       <div class="fd-cols"><div class="fd-main">
       ${chip ? "" : ev.askCard()}
       ${chip ? "" : ch.updatesCard()}
-      ${!chip && ups.some((e) => e.real) ? `<h2 class="fd-h cut fd-listed">Just listed</h2><div class="fd-listed-list">${ups.filter((e) => e.real).slice(0, 4).map(listedRow).join("")}</div>` : ""}
-      <h2 class="fd-h cut fd-new">${chip ? esc(chip) + " for you" : "New for you"}</h2>
-      ${live ? feedBlock(feedOf("foryou"), signed, chip) : `<div class="fd-feed a">${chip ? "" : mineFeed()}${thread(posts.slice(0, 3)) || `<p class="sp-sub">Nothing matches that yet. Try another tag.</p>`}</div>
+      ${(!chip || chip === "listed") && ups.some((e) => e.real) ? `<div class="fd-row fd-listed-row"><h2 class="fd-h cut fd-listed">Just listed</h2>${chip === "listed" ? "" : `<button type="button" class="fd-link" data-listed>view all</button>`}</div><div class="fd-listed-list">${listedNow.length ? listedNow.map(listedRow).join("") : `<p class="sp-sub">Nothing new from hosts yet. Check back soon.</p>`}</div>` : ""}
+      ${chip === "listed" ? "" : `<h2 class="fd-h cut fd-new">${chip ? esc(chip) + " for you" : "New for you"}</h2>
+      ${chipEvents.length ? `<div class="fd-listed-list">${chipEvents.map(listedRow).join("")}</div>` : ""}
+      ${live ? (chipEvents.length && !feedOf("foryou").list.length ? "" : feedBlock(feedOf("foryou"), signed, chip)) : `<div class="fd-feed a">${chip === "trending" ? "" : mineFeed((po) => inChip(po, po.at))}${thread(posts.slice(0, 3)) || (chipEvents.length ? "" : `<p class="sp-sub">Nothing matches that yet. Try another tag.</p>`)}</div>`}
       <div class="fd-feed b">${thread(posts.slice(3))}</div>`}
       </div><aside class="fd-side">
       <section class="sp-card fd-invite"><div class="fd-bread">${bread({ name: "PB" })}</div><h2>Have friends with good taste?</h2><button type="button" class="btn" data-invite>${ic("send", "1.2em")} Invite them</button></section>
-      ${hl.length ? `<div class="fd-hrow"><h2 class="fd-h cut">What you missed</h2>${hl.length > 1 ? `<span class="fd-count">${hl.length}</span>` : ""}</div><div class="fd-stack" data-n="${Math.min(hl.length, 3)}">
+      ${hl.length ? `<div class="fd-hrow"><h2 class="fd-h cut">Don't miss these</h2>${hl.length > 1 ? `<span class="fd-count">${hl.length}</span>` : ""}</div><div class="fd-stack" data-n="${Math.min(hl.length, 3)}">
         ${hl.slice(1, 3).map((_, i) => `<div class="fd-missed back" style="--i:${i + 1}" aria-hidden="true"></div>`).join("")}
         <section class="fd-missed top"><button type="button" class="fd-x" data-gone="${esc(hl[0].title)}" aria-label="Dismiss">${ic("close", "1.1em")}</button>
         <div class="fd-mhead"><div class="fd-av">${bread({ name: "PB" })}</div><p class="fd-line"><b>pbj</b> <span class="fd-pick">${esc(hl[0].pickTitle || "PBJ highlight")}</span> <span>${when(hl[0])}</span></p></div>
@@ -471,9 +547,12 @@ export function initScreens(k) {
       </aside></div>
       <p class="sp-sub fd-note">Sample people and events for now. The real ones arrive with PBJ's hosts.</p>`;
     ev.bindOwn(app.querySelector(".fd-didgo") || document.createElement("div"), renderFeed);
+    app.querySelectorAll("[data-frsel]").forEach((b) => b.addEventListener("click", () => { frSel = frSel === b.dataset.frsel ? null : b.dataset.frsel; if (frSel) frOpen.add(frSel); renderFeed(); }));
+    app.querySelectorAll("[data-fropen]").forEach((b) => b.addEventListener("click", () => { const h = b.dataset.fropen; frOpen.has(h) ? frOpen.delete(h) : frOpen.add(h); renderFeed(); }));
     app.querySelector("[data-cities]")?.addEventListener("click", openCities);
     app.querySelector("[data-bell]")?.addEventListener("click", () => { location.hash = "#/notifications"; });
     app.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => { tab = b.dataset.tab; renderFeed(); }));
+    app.querySelector("[data-listed]")?.addEventListener("click", () => { chip = "listed"; renderFeed(); window.scrollTo({ top: 0 }); });
     app.querySelectorAll("[data-chip]").forEach((b) => b.addEventListener("click", () => { chip = chip === b.dataset.chip ? null : b.dataset.chip; renderFeed(); }));
     const top = app.querySelector(".fd-missed.top");
     if (top) {
@@ -689,6 +768,36 @@ export function initScreens(k) {
     else if (q0) go(q0);
   }
 
+  /* ---------- A Sponty plan's own page (opens from the plan card in the thread): same look as an event page ---------- */
+  function renderPlan(id) {
+    // A sample plan from the thread, or one you made yourself (saved in this browser)
+    const sample = POSTS.find((x) => x.id === id && x.plan), own = !sample && myPosts().find((x) => x.id === id && x.type === "plan");
+    const me = k.profile(), myHandle = "@" + ((me.handle || me.name || "you").toLowerCase().replace(/[^a-z0-9_.]/g, "") || "you");
+    const plan = sample ? sample.plan : own && { title: own.title, when: [shortDate(own.when)].filter(Boolean).join(""), area: own.area || "Mumbai", spots: own.spots || 0 };
+    if (!plan) { document.title = "Not found — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that plan</h2><p class="sp-sub">It may have been removed.</p><a class="btn" href="#/">Back to the thread</a></section>`; return; }
+    const text = sample ? sample.text : own.text, pe = sample ? personBy(sample.by) : null;
+    document.title = `${plan.title} — PeanutButterJelly.fun`;
+    const [day, time] = String(plan.when).split("·").map((x) => x.trim()), acc = sample && planState(sample.id) === "accepted", left = Math.max(0, plan.spots - (acc ? 1 : 0));
+    const hostName = pe ? pe.name : me.name || "You", first = esc(hostName.split(" ")[0]);
+    const hostRow = pe ? `<a class="ep-hav" href="#/u/${esc(pe.handle.slice(1))}">${bread({ name: pe.name })}</a><span><span class="ep-nm"><a class="th-name" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a>${fBtn(pe.handle)}</span><span class="ep-idrow"><small>${esc(pe.handle)}</small>${bdg(pe.badge)}</span></span>`
+      : `<a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(hostName)}</b><small>Planned by you</small></span>`;
+    const note = sample ? `<span class="ep-left"><span data-left="${esc(sample.id)}">${left}</span> spot${left === 1 ? "" : "s"} left · ${first} says yes, then the group chat opens</span>` : `<span class="ep-left">${plan.spots ? plan.spots + " spot" + (plan.spots === 1 ? "" : "s") + " · " : ""}You'll get a request when someone taps I'm in</span>`;
+    app.innerHTML = `<a class="back" href="#/" data-back>← Back to the thread</a>
+      <section class="ep-hero" style="background:var(--strawberry);color:var(--cream)"><span class="ep-emoji">🤝</span><span class="ep-st">Sponty plan</span></section>
+      <div class="ep-side"><header class="ep-head"><h1 class="cut">${esc(plan.title)}</h1><p class="ep-meta">${esc(plan.when)} · ${esc(plan.area)} · Free</p>
+        <div class="ep-tiles">${day ? `<div><span>When</span><b>${esc(day)}</b></div>` : ""}${time ? `<div><span>Time</span><b>${esc(time)}</b></div>` : ""}<div><span>Where</span><b>${esc(plan.area)}</b></div><div><span>Price</span><b>Free</b></div></div>
+        <div class="ep-host">${hostRow}</div></header>
+      <div class="ep-acts ep-go">${sample ? planBtn(sample) : ""}${note}</div></div>
+      <h2 class="ep-h" data-ic="info">About</h2><p class="ep-text ep-full">${esc(text)}</p>
+      <h2 class="ep-h" data-ic="pin">Where</h2><div class="ep-place"><span><b>${esc(plan.area)}</b><small>The planner shares the exact spot with everyone who gets in.</small></span></div>
+      <section class="cm" id="cm-slot"></section>`;
+    // Comments: the server already keeps them for sample posts (post:<id>) and for your own posts (mine:<you>:<id>)
+    const uid = account.session()?.user.id, key = sample ? `post:${sample.id}` : uid ? `mine:${uid}:${own.id}` : "";
+    const slot = app.querySelector("#cm-slot");
+    if (key) commentsSection(slot, key, account);
+    else slot.innerHTML = `<h2 class="ep-h" data-ic="chat">Comments</h2><p class="ep-text">Sign in to see and write comments on your plan.</p>`;
+  }
+
   /* ---------- Someone's profile (opens from any name or photo in the thread) ---------- */
   const ptab = {};
   function renderPerson(slug) {
@@ -704,7 +813,7 @@ export function initScreens(k) {
         <div class="sp-name"><h1 class="cut">${esc(pe.name)}</h1></div>
         <div class="sp-idrow"><p class="sp-handle">${esc(pe.handle)}</p>${bdg(pe.badge)}</div>
         <div class="sp-counts pe-counts"><div role="button" tabindex="0" data-count="hosted"><b>${hosted.length}</b><span>hosted</span></div><div role="button" tabindex="0" data-count="attended"><b>${att.length}</b><span>attended</span></div><div role="button" tabindex="0" data-count="followers"><b data-fc="${esc(h)}">${pe.followers + (on ? 1 : 0)}</b><span>followers</span></div><div role="button" tabindex="0" data-count="following"><b>${pe.following}</b><span>following</span></div></div>
-        <p class="sp-bio">${esc(pe.bio)}</p><p class="sp-meta">${esc(pe.area)}, Mumbai · joined ${esc(pe.joined)}</p>
+        <p class="sp-bio">${esc(pe.bio)}</p><p class="sp-meta">${pe.area ? esc(pe.area) + ", " : ""}Mumbai · joined ${esc(pe.joined)}</p>
         <div class="pe-btns">${fBtn(h, "big")}</div></div></section></div><div class="pe-right">
       <div class="pe-seg" role="tablist"><button type="button" role="tab" class="${view === "posts" ? "on" : ""}" data-pt="posts" aria-selected="${view === "posts"}">Posts <b>${posts.length}</b></button><button type="button" role="tab" class="${view === "hosted" ? "on" : ""}" data-pt="hosted" aria-selected="${view === "hosted"}">Hosted <b>${hosted.length}</b></button><button type="button" role="tab" class="${view === "attended" ? "on" : ""}" data-pt="attended" aria-selected="${view === "attended"}">Attended <b>${att.length}</b></button></div>
       <div class="pe-list">${view === "posts"
@@ -717,6 +826,13 @@ export function initScreens(k) {
       const go = () => { const w = c.dataset.count; if (w === "hosted" || w === "attended") { ptab[h] = w; renderPerson(slug); } else openFollowList(w, h, pe.name); };
       c.addEventListener("click", go); c.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
     });
+    // A real host: the follower counts live on the server, so fetch them now (anyone may ask) and fill them in.
+    if (pe.real) apiCall(account.session(), `/api/people/${encodeURIComponent(slug)}/follows`).then((c) => {
+      if (!c || c.private || !app.isConnected || !location.hash.toLowerCase().startsWith("#/u/" + slug.toLowerCase())) return;
+      pe.followers = c.followers; pe.following = c.following;
+      const fc = app.querySelector(`[data-fc="${h}"]`), fg = app.querySelector('.pe-counts [data-count="following"] b');
+      if (fc) fc.textContent = c.followers + (isF(h) && !c.you_follow ? 1 : 0); if (fg) fg.textContent = c.following;
+    }).catch(() => {});
   }
 
   /** A real member's profile (opens from their name on a post or a comment): who they are, and their posts.
@@ -780,5 +896,7 @@ export function initScreens(k) {
   wire(app);
   const ch = initChats({ ...k, ic, KINDS, PAPER, openPeople });
   const ev = initEvents({ ...k, ic, when, PAPER, KINDS, bdg, fBtn, places, writePlaces, ch });
-  return { openFollowList, renderList, editPost: (po, done) => postSheet(po, done), renderFeed, renderSearch, renderPerson, renderMessages: ch.renderMessages, renderNotifications: ch.renderNotifications, renderChat: ch.renderChat, openPlus, ic, ev, ch };
+  /** A saved event as the same card the feed shows (with its heart), or "" when the saved name isn't a known event. */
+  const savedCard = (title) => { const e = EVENTS.find((x) => x.title === title); return e ? evCard(e) : ""; };
+  return { openFollowList, renderList, savedCard, editPost: (po, done) => postSheet(po, done), renderFeed, renderSearch, renderPerson, renderPlan, renderMessages: ch.renderMessages, renderNotifications: ch.renderNotifications, renderChat: ch.renderChat, openPlus, ic, ev, ch };
 }

@@ -6,6 +6,7 @@ import { signOut } from "./auth.js";
 import { needVerified } from "./verify.js";
 import { shrinkImage, uploadImage, blobToDataUrl, imageMessage, photoLinks, removeImages } from "./images.js";
 import { loadMyEvents, saveEvents, deleteEvents, liftInlineImages, eventPath } from "./eventsStore.js";
+import { linkQrSvg } from "./qrLink.js";
 import { DEFAULT_TERMS, CATEGORIES } from "./eventDefaults.js";
 
 // Host dashboard: "Your Events" list and the Create an Event steps.
@@ -264,6 +265,9 @@ function qrPlaceholder(seed) {
   return `<svg class="qr" viewBox="0 0 ${N} ${N}" role="img" aria-label="Sample QR code, not a real one">${cells.map(([x, y]) => `<rect x="${x}" y="${y}" width="1.02" height="1.02"/>`).join("")}</svg>`;
 }
 
+// The back of an event's ticket: a real QR code of its public page, for posters and flyers (guests get their own ticket codes when they book)
+const eventQr = (e) => { const svg = linkQrSvg(location.origin + eventPath(e), `QR code for ${e.title || "this event"}`); return svg ? svg.replace("<svg ", '<svg class="qr" ') : qrPlaceholder(e.id); };
+
 function renderList() {
   document.title = "My events — PeanutButterJelly.fun";
   const events = load();
@@ -283,10 +287,9 @@ function renderList() {
     const paid = (e.tickets || []).some((t) => t.paid);
     const img = (e.images || []).filter(Boolean)[0];
     const menu = openMenu === `st-${e.id}`, kebab = openMenu === `k-${e.id}`;
-    const no = `PBJ-${String(e.id).replace(/\W/g, "").slice(-6).toUpperCase()}`;
     return `<article class="ev-card ticket ${past ? "past" : ""} ${flipped.has(e.id) ? "flipped" : ""}" data-id="${e.id}"><div class="tk">
       <div class="tk-face front"><div class="tk-bgw"><div class="tk-edge"></div><div class="tk-bg"></div></div>
-      <div class="tk-stub img" ${img ? `style="background-image:url(${img});${e.focus?.[imgKey(img)] ? `background-position:${e.focus[imgKey(img)]}` : ""}"` : ""}>${img ? "" : `<span>${esc((e.title || "?").trim().slice(0, 1).toUpperCase())}</span>`}${past ? '<i class="ev-past">Past</i>' : ""}${e.type === "guestlist" ? "" : `<button type="button" class="flip" data-act="flip" aria-label="Turn the ticket over to see a sample guest QR code" title="Show sample QR code">${ic("flip", "1.2em")}</button>`}</div>
+      <div class="tk-stub img" ${img ? `style="background-image:url(${img});${e.focus?.[imgKey(img)] ? `background-position:${e.focus[imgKey(img)]}` : ""}"` : ""}>${img ? "" : `<span>${esc((e.title || "?").trim().slice(0, 1).toUpperCase())}</span>`}${past ? '<i class="ev-past">Past</i>' : ""}<button type="button" class="flip" data-act="flip" aria-label="Turn the ticket over to see the QR code for your event page" title="Show event QR code">${ic("flip", "1.2em")}</button></div>
       <div class="ev-main">
         <div class="ev-top"><div><h3>${esc(e.title || "Untitled event")}</h3><p class="ev-date">${ic("cal", "1.1em")}${dayLine(e)}</p></div>
           <div class="ev-ctl">
@@ -310,9 +313,9 @@ function renderList() {
           ${past || e.type === "guestlist" ? "" : `<button type="button" class="act" data-act="coupons">${ic("tag")}Coupons</button>`}
         </div></div></div>
       <div class="tk-face tk-back"><div class="tk-bgw"><div class="tk-edge"></div><div class="tk-bg dark"></div></div>
-        <div class="tk-stub qrside"><span class="qr-sample">${qrPlaceholder(e.id)}<b aria-hidden="true">Sample</b></span><span class="qr-cap">Admit one</span><small>Not a real code</small></div>
-        <div class="ev-main bk"><span class="bk-cap">PBJ · Admit one</span><h3 class="bk-title">${esc(e.title || "Untitled event")}</h3>
-          <p class="bk-text">Each guest gets their own QR code to show at the door.</p><span class="bk-no">Ticket no. ${no}</span>
+        <div class="tk-stub qrside"><span class="qr-link">${eventQr(e)}</span><span class="qr-cap">Event page</span><small>${done ? "Scan to open" : "Works once published"}</small></div>
+        <div class="ev-main bk"><h3 class="bk-title">${esc(e.title || "Untitled event")}</h3>
+          <p class="bk-text">${done ? "Scan to open your event page. Put it on posters, flyers or your Instagram story." : "This code opens your event page once it's published. Put it on posters, flyers or your Instagram story."}</p>
           ${done ? `<div class="ev-link light">${ic("link", "1.1em")}<span>${eventLink(e)}</span><button type="button" data-act="copy">${ic("copy", "1.1em")}Copy</button></div>` : ""}
           <div class="ev-actions"><button type="button" class="act flipback" data-act="flip">${ic("flip")}Flip back</button></div></div></div>
       </div></article>`;
@@ -920,6 +923,9 @@ function stepBasic(host) {
 }
 
 /* ---------- Step 2: Event details ---------- */
+// Only Mumbai, Navi Mumbai and Thane are open for events. Every other city shows as "Coming soon" and can't be picked, so hosts don't list addresses we don't serve yet.
+// (People outside Mumbai can still say where they are in the sign-up forms: "Not from Mumbai?" and their state.)
+const OPEN_CITIES = ["Mumbai", "Navi Mumbai", "Thane"];
 const CITIES = ["Mumbai", "Navi Mumbai", "Thane", "Pune", "Delhi", "New Delhi", "Gurugram", "Noida", "Bengaluru", "Hyderabad", "Chennai", "Kolkata", "Ahmedabad", "Jaipur", "Goa", "Chandigarh", "Lucknow", "Indore", "Kochi", "Surat", "Nagpur", "Nashik", "Vadodara", "Bhopal", "Coimbatore", "Mysuru", "Udaipur", "Dehradun", "Rishikesh"];
 const MAX_IMAGES = 10, MAX_MB = 20;
 
@@ -1095,26 +1101,30 @@ function stepDetails(host) {
   const subOutside = (e) => { if (!host.isConnected) { document.removeEventListener("click", subOutside); return; } if (!subPop.hidden && !e.composedPath().includes(subPop.parentElement)) setSub(false); };
   document.addEventListener("click", subOutside);
 
-  // City: type 3+ letters, then pick from the list
+  // City: tap the box to see the list, or type to narrow it. Mumbai can be picked; every other city says "Coming soon" and is locked.
   city.value = draft.city;
+  const isOpen = (c) => OPEN_CITIES.some((o) => o.toLowerCase() === c.toLowerCase());
   const closeList = () => { list.hidden = true; city.setAttribute("aria-expanded", "false"); };
-  city.addEventListener("input", () => {
-    draft.city = ""; // only a picked city counts
+  const showList = () => {
     const q = city.value.trim().toLowerCase();
-    if (q.length < 3) { closeList(); return; }
-    const hits = CITIES.filter((c) => c.toLowerCase().includes(q));
+    const hits = CITIES.filter((c) => !q || c.toLowerCase().includes(q)).sort((x, y) => isOpen(y) - isOpen(x));
     const typed = city.value.trim().replace(/\s+/g, " ").slice(0, 40);
-    const add = CITIES.some((c) => c.toLowerCase() === typed.toLowerCase()) ? "" : `<li role="option" class="addnew" data-city="${esc(typed)}" tabindex="-1"><span>+ Add “${esc(typed)}”</span></li>`;
-    list.innerHTML = hits.map((c) => `<li role="option" data-city="${c}" tabindex="-1">${c}</li>`).join("") + add;
+    const other = typed.length >= 3 && !hits.length ? `<li class="none soon" aria-disabled="true"><span>${esc(typed)}</span><small>Coming soon</small></li>` : "";
+    list.innerHTML = hits.map((c) => isOpen(c)
+      ? `<li role="option" data-city="${c}" tabindex="-1">${c}</li>`
+      : `<li class="none soon" aria-disabled="true"><span>${c}</span><small>Coming soon</small></li>`).join("") + other;
     list.hidden = false; city.setAttribute("aria-expanded", "true");
-  });
+  };
+  city.addEventListener("focus", showList);
+  city.addEventListener("click", () => { if (list.hidden) showList(); });
+  city.addEventListener("input", () => { draft.city = ""; showList(); }); // only a picked city counts
   const pick = (c) => { draft.city = c; city.value = c; closeList(); $("#f-city").classList.remove("bad"); };
-  list.addEventListener("mousedown", (e) => { const li = e.target.closest("[data-city]"); if (li) { e.preventDefault(); pick(li.dataset.city); } });
+  list.addEventListener("mousedown", (e) => { e.preventDefault(); const li = e.target.closest("[data-city]"); if (li) pick(li.dataset.city); });
   city.addEventListener("keydown", (e) => {
     if (e.key === "Enter") { const first = list.querySelector("[data-city]"); if (first && !list.hidden) { e.preventDefault(); pick(first.dataset.city); } }
     if (e.key === "Escape") closeList();
   });
-  city.addEventListener("blur", () => { closeList(); if (!draft.city) { const m = CITIES.find((c) => c.toLowerCase() === city.value.trim().toLowerCase()); if (m) pick(m); } });
+  city.addEventListener("blur", () => { closeList(); if (!draft.city) { const m = OPEN_CITIES.find((c) => c.toLowerCase() === city.value.trim().toLowerCase()); if (m) pick(m); } });
 
   // Venue status: same dropdown look as Category (no search box needed for two choices)
   const venueBtn = $("#venuebtn"), venuePop = $("#venuepop"), venueList = $("#venuelist");
@@ -2037,15 +2047,22 @@ function bankReminder(beforeGo, afterLater) {
 }
 
 /* ---------- Step 6: Organizer ---------- */
-// Format checks for Indian details (shape only: nothing is verified with a bank or the tax office)
+// Format checks for Indian details (shape only: nothing is verified with a bank or the tax office).
+// The email is checked for its shape and for common typos (gmial.com, gmail.co); that it really exists can only be proved by sending it a code, which needs the server.
+const EMAIL_TYPOS = /@(gmial|gmal|gmai|gnail|gamil|gmaill|gmali|yaho|yahooo|hotmial|hotmal|outlok|outlok)\.[a-z.]+$|@(gmail|yahoo|hotmail|outlook|rediffmail)\.(co|con|cm|om|comm|cmo|in\.com)$/i;
+const emailOk = (v) => /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}$/.test(v) && !/\.\./.test(v) && !/^\.|\.@/.test(v) && !EMAIL_TYPOS.test(v);
+// A full name: at least two words (first and last name), letters only (any language), with . ' - allowed inside
+const fullNameOk = (v) => { const w = v.trim().split(/\s+/); return w.length >= 2 && w.every((x) => /^[\p{L}\p{M}][\p{L}\p{M}.'’-]*$/u.test(x)) && v.replace(/[^\p{L}]/gu, "").length >= 3; };
 const ORG_FIELDS = [
-  { k: "email", label: "Email id", req: true, ph: "Enter email", type: "email", ok: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v), msg: "Enter a valid email address" },
+  { k: "email", label: "Email id", req: true, ph: "Enter email", type: "email", ok: emailOk, msg: "Enter a real email address, like name@gmail.com (check for typos)" },
   { k: "gst", pay: true, label: "GST no.", ph: "Enter GST no.", upper: true, ok: (v) => !v || /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(v), msg: "A GST number has 15 characters, like 27ABCDE1234F1Z5" },
-  { k: "holder", label: "Account holder name", req: true, ph: "Account holder name", ok: (v) => v.length >= 2, msg: "Enter the name on the bank account" },
+  { k: "holder", label: "Account holder name", req: true, ph: "Account holder name", ok: fullNameOk, msg: "Enter the full name (first and last name), letters only" },
   { k: "account", pay: true, label: "Account number", req: true, ph: "Account number", digits: true, ok: (v) => /^\d{9,18}$/.test(v), msg: "An account number has 9 to 18 digits" },
   { k: "ifsc", pay: true, label: "IFSC code", req: true, ph: "Enter IFSC code", upper: true, ok: (v) => /^[A-Z]{4}0[A-Z0-9]{6}$/.test(v), msg: "An IFSC code looks like HDFC0001234" },
   { k: "pan", pay: true, label: "PAN no.", req: true, ph: "Enter PAN no.", upper: true, ok: (v) => /^[A-Z]{5}\d{4}[A-Z]$/.test(v), msg: "A PAN looks like ABCDE1234F" },
-  { k: "phone", label: "Phone no.", req: true, ph: "Enter phone no.", type: "tel", digits: true, ok: (v) => /^[6-9]\d{9}$/.test(v), msg: "Enter a 10-digit mobile number" },
+  { k: "phone", label: "Phone no.", req: true, ph: "Enter phone no.", type: "tel", digits: true, ok: (v) => /^[6-9]\d{9}$/.test(v) && !/^(\d)\1{9}$/.test(v) && v !== "9876543210", msg: "Enter a real 10-digit mobile number" },
+  // Their PBJ account (optional for now, until the owner makes it required), so guests can tap the host's name on the event page. Filled in with your own for you.
+  { k: "pbj", label: "PBJ account", ph: "@username (optional)", handle: true, ok: (v) => !v || /^[A-Za-z0-9._]{3,30}$/.test(v), msg: "A PBJ username has 3 to 30 letters, numbers, dots or underscores, like @drish" },
 ];
 
 function stepOrganizer(host) {
@@ -2055,8 +2072,8 @@ function stepOrganizer(host) {
   const hasPaid = (draft.tickets || []).some((t) => t.paid), viaReminder = !!draft.wantsBank && !hasPaid; delete draft.wantsBank; // the reminder only opens the bank fields for this one visit
   const paid = hasPaid || viaReminder; // bank details are only needed to get paid for paid tickets
   const fields = ORG_FIELDS.filter((f) => paid || !f.pay);
-  const cell = (f) => `<div class="field" id="of-${f.k}"${!paid && f.pay ? " hidden" : ""}><label for="o-${f.k}">${f.k === "holder" && !paid ? "Organizer name" : f.label}${f.req ? " <span class=\"req\">*</span>" : ""}</label>
-      <input id="o-${f.k}" class="box ${f.upper ? "caps" : ""}" type="${f.type || "text"}" inputmode="${f.digits ? "numeric" : f.type === "email" ? "email" : "text"}" autocomplete="off" placeholder="${f.k === "holder" && !paid ? "Organizer name" : f.ph}" maxlength="${f.k === "gst" ? 15 : f.k === "ifsc" ? 11 : f.k === "pan" ? 10 : f.k === "phone" ? 10 : f.k === "account" ? 18 : 80}" />
+  const cell = (f) => `<div class="field" id="of-${f.k}"${!paid && f.pay ? " hidden" : ""}><label for="o-${f.k}">${f.k === "holder" && !paid ? "Organizer full name" : f.label}${f.req ? " <span class=\"req\">*</span>" : ""}</label>
+      <input id="o-${f.k}" class="box ${f.upper ? "caps" : ""}" type="${f.type || "text"}" inputmode="${f.digits ? "numeric" : f.type === "email" ? "email" : "text"}" autocomplete="off" placeholder="${f.k === "holder" && !paid ? "First and last name" : f.ph}" maxlength="${f.k === "gst" ? 15 : f.k === "ifsc" ? 11 : f.k === "pan" ? 10 : f.k === "phone" ? 10 : f.k === "account" ? 18 : 80}" />
       <p class="err">${f.msg}</p></div>`;
   host.innerHTML = `
     <h2 class="section-title cut">Organizer</h2>
@@ -2071,7 +2088,7 @@ function stepOrganizer(host) {
     ${paid ? (viaReminder ? `<p class="hc-note">Not selling paid tickets after all? <button type="button" class="hc-link" id="o-free">Hide bank details</button></p>` : "") : `<p class="hc-note">Bank details are asked only if you add a paid ticket.</p>`}
     <div class="add-row"><button type="button" class="btn small" id="o-add">Add organizer</button></div>
     <div id="o-list"></div>
-    <p class="notice info"><b>Private:</b> bank, PAN, GST, email and phone details are saved privately to your account. Only you and the PBJ team can see them; guests only see the organizer name.</p>
+    <p class="notice info"><b>Private:</b> bank, PAN, GST, email and phone details are saved privately to your account. Only you and the PBJ team can see them; guests only see the organizer name and their PBJ account.</p>
     <div class="nav three"><button class="btn dark prev" type="button" id="prev">Previous</button><button class="btn" type="button" id="next">Next</button><button class="btn" type="button" id="save">Save draft</button></div>`;
   const $ = (q) => host.querySelector(q);
   const list = $("#o-list"), next = $("#next");
@@ -2079,12 +2096,14 @@ function stepOrganizer(host) {
   const paintType = () => $("#o-atype").querySelectorAll("[data-atype]").forEach((b) => { const on = b.dataset.atype === atype; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
   paintType();
   $("#o-atype").addEventListener("click", (e) => { const b = e.target.closest("[data-atype]"); if (!b) return; atype = b.dataset.atype; draft.accountType = atype; paintType(); $("#of-atype").classList.remove("bad"); });
-  const val = (f) => { let v = $(`#o-${f.k}`).value.trim(); if (f.upper) v = v.toUpperCase(); if (f.digits) v = v.replace(/\D/g, ""); return v; };
+  const val = (f) => { let v = $(`#o-${f.k}`).value.trim(); if (f.upper) v = v.toUpperCase(); if (f.digits) v = v.replace(/\D/g, ""); if (f.handle) v = v.replace(/^@+/, ""); if (f.k === "holder") v = v.replace(/\s+/g, " "); return v; };
+  const myHandle = String(account.me?.handle || "").replace(/^@/, "");
+  if (myHandle && !draft.organizers.some((o) => o.pbj === myHandle)) $("#o-pbj").value = "@" + myHandle; // your own account, ready for the first organizer
   ORG_FIELDS.forEach((f) => { const el = $(`#o-${f.k}`); el.addEventListener("input", () => { if (f.upper) el.value = el.value.toUpperCase(); if (f.digits) el.value = el.value.replace(/\D/g, ""); $(`#of-${f.k}`).classList.remove("bad"); }); });
   $("#o-msme").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase(); $("#of-msme").classList.remove("bad"); });
   $("#o-msme-on").addEventListener("change", (e) => { form.msmeOn = e.target.checked; $("#of-msme").hidden = !form.msmeOn; });
   const paint = () => {
-    list.innerHTML = draft.organizers.length ? `<h3 class="made-h">Organizers</h3>` + draft.organizers.map((o, i) => `<div class="made-row"><div class="made-info"><b>${esc(o.holder)}</b><span class="made-meta">${esc(o.email)} · ${esc(o.phone)} · ${o.accountType === "current" ? "Current" : o.accountType === "savings" ? "Savings" : ""} ${o.account ? " A/c ••••" + esc(o.account.slice(-4)) : ""}${o.msme ? " · MSME" : ""}</span></div><div class="made-ctl"><button type="button" class="icon-btn danger" data-rm-o="${i}" aria-label="Remove ${esc(o.holder)}" title="Remove"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></div></div>`).join("") : "";
+    list.innerHTML = draft.organizers.length ? `<h3 class="made-h">Organizers</h3>` + draft.organizers.map((o, i) => `<div class="made-row"><div class="made-info"><b>${esc(o.holder)}</b><span class="made-meta">${o.pbj ? `@${esc(o.pbj)} · ` : ""}${esc(o.email)} · ${esc(o.phone)} · ${o.accountType === "current" ? "Current" : o.accountType === "savings" ? "Savings" : ""} ${o.account ? " A/c ••••" + esc(o.account.slice(-4)) : ""}${o.msme ? " · MSME" : ""}</span></div><div class="made-ctl"><button type="button" class="icon-btn danger" data-rm-o="${i}" aria-label="Remove ${esc(o.holder)}" title="Remove"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></div></div>`).join("") : "";
   };
   paint();
   $("#o-add").addEventListener("click", () => {
@@ -2845,7 +2864,7 @@ function route() {
   cutLetters.forEach((l) => l.dispose());
   cutLetters = [];
   // A person has one profile, in For You: old links to the dashboard's profile page go there
-  if (location.hash === "#/profile" && account.session) { location.replace("/spontys.html#/profile"); return; }
+  if (location.hash === "#/profile" && account.session) { location.replace("/account#/profile"); return; }
   const m = location.hash.match(/^#\/create\/(\d)$/);
   const ev = location.hash.match(/^#\/event\/([^/]+)\/(coupons|sales|chat|requests|checkin)$/);
   document.querySelector('[data-nav="list"]').classList.toggle("on", !m);

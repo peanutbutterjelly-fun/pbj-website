@@ -65,7 +65,18 @@ const folders = setupTabs({
     if (folders.current() === "list") listRoot.dispatchEvent(new CustomEvent("pbj-goto", { detail: i }));
     else { listRoot.dataset.startAt = i; folders.open("list"); }
   });
+  // Know More's buttons open that role's form straight away ("Book a call" lands on the call question)
+  document.addEventListener("pbj-form", (e) => {
+    const i = SLIDE[e.detail.role];
+    if (i === undefined) return;
+    if (folders.current() === "list") listRoot.dispatchEvent(new CustomEvent("pbj-form", { detail: { i, call: e.detail.call } }));
+    else { listRoot.dataset.startAt = i; listRoot.dataset.form = e.detail.call ? "call" : "1"; folders.open("list"); }
+  });
 }
+
+// Keyboard or touch? Focus rings show only while the keyboard is in use (see style.css)
+document.addEventListener("keydown", (e) => { if (e.key === "Tab" || e.key.startsWith("Arrow") || e.key === "Enter" || e.key === " ") document.documentElement.classList.add("kb"); }, true);
+document.addEventListener("pointerdown", () => document.documentElement.classList.remove("kb"), true);
 
 // Know More's "See events" opens a tab by name
 document.addEventListener("pbj-tab", (e) => folders.open(e.detail));

@@ -212,7 +212,7 @@ function renderProfile() {
     ${pview === "saved" ? "" : pview === "posts" ? ownPosts(mine) : screens.ev.ownTab(pview)}
     <div class="sp-tiles" role="tablist" ${pview === "saved" ? "" : "hidden"}>${TILES.map(([k, label, ico]) => `<button type="button" class="sp-tile ${tile === k ? "on" : ""}" data-tile="${k}" role="tab" aria-selected="${tile === k}">${svg(I[ico])}<b>${count(k)}</b><span>${label}</span></button>`).join("")}</div>
     <div class="sp-bar"><h2 class="cut">${esc(TILES.find((t) => t[0] === tile)[1])}</h2></div>
-    <div class="sp-posts">${shown.length ? shown.map((x) => `<article class="sp-post" data-id="${esc(x.id)}"><div class="pic">${esc(x.title.slice(0, 1).toUpperCase())}</div>
+    <div class="sp-posts">${shown.length ? shown.map((x) => screens.savedCard(x.src) || `<article class="sp-post" data-id="${esc(x.id)}"><div class="pic">${esc(x.title.slice(0, 1).toUpperCase())}</div>
       <div><h3>${esc(x.title)}</h3><p>${esc(x.area)}</p></div>
       <div class="side"><select aria-label="List">${TILES.filter((t) => t[0] !== "all").map(([k, l]) => `<option value="${k}" ${x.list === k ? "selected" : ""}>${l}</option>`).join("")}</select><button class="x" aria-label="Remove">×</button></div></article>`).join("")
       : `<div class="empty"><h2>Nothing here yet</h2><p>${tile === "all" ? "Save events with the bookmark and they will show up here, ready to sort into your lists." : "Nothing in this list yet. Move something here from another list."}</p></div>`}</div>`;
@@ -262,6 +262,8 @@ function renderProfile() {
   app.querySelector("#sp-verify")?.addEventListener("click", () => needVerified("profile").then((ok) => { if (ok) { renderProfile(); toast("You're verified"); } }));
   app.querySelector("[data-signin]")?.addEventListener("click", () => account.openSheet());
   app.querySelectorAll("[data-tile]").forEach((b) => b.addEventListener("click", () => { tile = b.dataset.tile; renderProfile(); }));
+  // a saved event opens like it does anywhere else: tap the card (the heart keeps its own job)
+  app.querySelectorAll(".sp-posts .fd-ev[data-t]").forEach((card) => card.addEventListener("click", (e) => { const go = card.querySelector("a.ev-go"); if (go && !e.target.closest("a, button")) location.hash = go.getAttribute("href"); }));
   app.querySelectorAll(".sp-post").forEach((row) => {
     // (a Love / Like / Curious pick is read from these lists, so moving or removing an event here changes or clears the pick too)
     row.querySelector("select").addEventListener("change", (e) => { write(PLACES, places().map((x) => (x.id === row.dataset.id ? { ...x, list: e.target.value } : x))); renderProfile(); });
@@ -274,7 +276,7 @@ function renderEdit() {
   document.title = "Edit profile — PeanutButterJelly.fun";
   const p = profile();
   const field = (name, label, ph = "", type = "text") => `<label>${label}<input name="${name}" type="${type}" value="${esc(p[name])}" placeholder="${ph}" autocomplete="off" /></label>`;
-  app.innerHTML = `<a class="back" href="#/profile">← Back to profile</a><div class="sp-bar"><h1 class="cut">Edit profile</h1></div>
+  app.innerHTML = `${subTop("Edit profile", "#/profile", "Back to profile")}
     <form class="sp-card sp-form" id="sp-edit" novalidate>
       <p class="sp-sub">Your name, photo, bio, areas, badge and socials show on your public profile.</p>
       <div class="sp-photo"><label>${bread(p, "sp-pre")}<span class="pen">${svg(I.pen)}</span><input type="file" accept="image/*" id="sp-file" /></label></div>
@@ -362,7 +364,7 @@ function hostingFields(box, go) {
     body.innerHTML = `<div class="hs-group"><fieldset class="hs-kinds"><legend>I'm hosting as</legend>${HOST_KINDS.map(([k]) => `<label class="hs-kind"><input type="radio" name="host_kind" value="${esc(k)}" ${d.host_kind === k ? "checked" : ""} /><svg viewBox="0 0 24 24" aria-hidden="true">${KIND_ICON[k] || ""}</svg><b>${esc(k)}</b><span class="hs-sr">: ${esc(aboutOf(k))}</span></label>`).join("")}</fieldset>
       <p class="hs-about" aria-hidden="true">${esc(aboutOf(d.host_kind))}</p></div>
       <div class="hs-fields">${phoneField}${field("host_link", "Instagram or website", d.link, 'type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300"', LINK)}</div>
-      <div class="hs-callbox"><div class="hs-call"><b id="hs-call-t">Book me a pilot host call</b><button type="button" class="sp-switch" role="switch" aria-checked="${Boolean(d.wants_call)}" aria-labelledby="hs-call-t" data-call></button></div>
+      <div class="hs-callbox"><div class="hs-call"><b id="hs-call-t">Book me a pilot host / sponsor call</b><button type="button" class="sp-switch" role="switch" aria-checked="${Boolean(d.wants_call)}" aria-labelledby="hs-call-t" data-call></button></div>
       <fieldset class="hs-when" data-call-only><legend>Best time <i>optional</i></legend>${[["evening", "Weekday evening"], ["weekend", "Weekend"]].map(([v, l]) => `<label class="hs-time"><input type="radio" name="host_when" value="${v}" ${d.call_when === v ? "checked" : ""} /><span>${l}</span></label>`).join("")}</fieldset>
       ${d.wants_call ? `<div class="hs-asked" data-asked><p role="status">${CALL_SAYS[d.call_status] || CALL_SAYS.new}</p><button type="button" class="fd-link" data-cancel-call>Cancel request</button></div>` : ""}</div>`;
     body.querySelectorAll("[name=host_kind]").forEach((r) => r.addEventListener("change", () => { body.querySelector(".hs-about").textContent = aboutOf(r.value); }));
@@ -372,7 +374,7 @@ function hostingFields(box, go) {
     const num = body.querySelector("[name=host_phone]"), err = body.querySelector("#hs-phone-err");
     const needs = () => {
       const on = call.getAttribute("aria-checked") === "true";
-      body.querySelector("[data-need]").textContent = on ? "needed for booking pilot host call" : "optional";
+      body.querySelector("[data-need]").textContent = on ? "needed for booking pilot host / sponsor call" : "optional";
       num.required = on;
       body.querySelectorAll("[data-call-only]").forEach((e) => { e.hidden = !on; });
       const wrong = phoneProblem();
@@ -473,7 +475,7 @@ function openFeedback() {
 
 function renderSettings() {
   document.title = "Settings — PeanutButterJelly.fun";
-  app.innerHTML = `<div class="sp-bar"><h1 class="cut">Settings</h1></div><div class="sp-list">
+  app.innerHTML = `<a class="back" href="#/profile">← Back to profile</a><div class="sp-bar"><h1 class="cut">Settings</h1></div><div class="sp-list">
     <a class="sp-link" href="#/edit">Edit profile</a>
     <a class="sp-link" href="/dashboard.html">Events dashboard</a>
     <a class="sp-link" href="#/settings/privacy">Privacy</a>
@@ -507,7 +509,7 @@ function renderPrivacy() {
   document.title = "Privacy — PeanutButterJelly.fun";
   const saved = profile().attendedVisibility;
   let kept = SEEN_BY.some(([v]) => v === saved) ? saved : "followers"; // the choice last saved; one that fails to save goes back to it
-  app.innerHTML = `<div class="pv-top"><a class="sp-ico" href="#/settings" aria-label="Back to settings">${svg('<path d="m15 5-7 7 7 7"/>')}</a><h1 class="cut">Privacy</h1></div>
+  app.innerHTML = `${subTop("Privacy")}
     <div class="sp-row pv-card"><b>Private account</b><button type="button" class="sp-switch" role="switch" aria-checked="${!prefs().publicProfile}" aria-label="Private account" data-private></button></div>
     <section class="pv-say"><h2>With a public account</h2><p>Anyone can see your profile: photo, bio, links, followers and who you follow.</p>
       <h2>With a private account</h2><p>Others see only your name, username and photo. Your current followers stay.</p>
@@ -548,7 +550,8 @@ function renderPrivacy() {
 }
 
 /* ---------- Notifications: one row for each kind of note PBJ really sends (backend notifier.py, events.py, comments.py) ---------- */
-const subTop = (title) => `<div class="pv-top"><a class="sp-ico" href="#/settings" aria-label="Back to settings">${svg('<path d="m15 5-7 7 7 7"/>')}</a><h1 class="cut">${title}</h1></div>`;
+// Back arrow on the left, heading centred (Privacy, Notifications, Birthday and Edit profile all share it)
+const subTop = (title, back = "#/settings", label = "Back to settings") => `<div class="pv-top"><a class="sp-ico" href="${back}" aria-label="${label}">${svg('<path d="m15 5-7 7 7 7"/>')}</a><h1 class="cut">${title}</h1></div>`;
 const NOTES = [
   ["pushes", "📣", "Event alerts", "New events in Mumbai"],
   ["reminders", "⏰", "Reminders", "Before events you're going to, and news on ones you saved"],
@@ -681,11 +684,28 @@ function cutHeadings(root = app) {
 // Whenever a screen replaces the page's content, the old letters are let go and the new headings are cut
 watchCounts(app);
 new MutationObserver(() => { cutLetters.forEach((l) => l.dispose()); cutLetters = []; cutHeadings(app); }).observe(app, { childList: true });
+// Pop-ups get the same paper-cut heading, whichever screen opens them (they sit outside the page, and some redraw themselves)
+const popups = new Map(); // pop-up -> its letters and its watcher
+const cutPopup = (back) => {
+  const mine = popups.get(back);
+  mine.letters = mine.letters.filter((l) => l.el.isConnected || (l.dispose(), false));
+  back.querySelectorAll(".wd-card h2:not(.cut)").forEach((h) => h.classList.add("cut"));
+  mine.letters.push(...cutHeadings(back));
+};
+new MutationObserver((changes) => changes.forEach((c) => {
+  c.addedNodes.forEach((n) => {
+    if (!n.classList?.contains("wd-back")) return;
+    const watch = new MutationObserver(() => cutPopup(n));
+    popups.set(n, { letters: [], watch });
+    cutPopup(n); watch.observe(n, { childList: true, subtree: true });
+  });
+  c.removedNodes.forEach((n) => { const mine = popups.get(n); if (!mine) return; mine.watch.disconnect(); mine.letters.forEach((l) => l.dispose()); popups.delete(n); });
+})).observe(document.body, { childList: true });
 
 // Edit profile is redrawn with the account's newer copy too (say, a badge just approved), but never once the person has started changing it
 let editTouched = false;
 const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); if ((/^#\/(profile|settings)/.test(location.hash) && !(location.hash.startsWith("#/settings/birthday") && birthdayTouched)) || (location.hash.startsWith("#/edit") && !editTouched)) route(); } });
-const screens = initScreens({ showPosts: () => { pview = "posts"; tile = "all"; if (location.hash === "#/" || location.hash === "" || location.hash === "#") { route(); window.scrollTo({ top: 0 }); } else location.hash = "#/"; }, account, cut: cutHeadings, app, esc, svg, toast, bread, places, writePlaces: (v) => write(PLACES, v), newId, enhanceSelects, profile, firstPage });
+const screens = initScreens({ showPosts: () => { pview = "posts"; tile = "all"; if (location.hash === "#/" || location.hash === "" || location.hash === "#") { route(); window.scrollTo({ top: 0 }); } else location.hash = "#/"; }, account, cut: cutHeadings, app, esc, svg, toast, bread, places, writePlaces: (v) => { const ok = write(PLACES, v); if (ok && /^#\/profile\/?$/.test(location.hash) && pview === "saved") setTimeout(renderProfile, 0); return ok; }, newId, enhanceSelects, profile, firstPage });
 
 /* ---------- Bottom bar (For you, Map, Messages, Search, Profile) and the round "+" button ---------- */
 const dock = document.createElement("nav");
@@ -715,9 +735,9 @@ function route() {
   app.classList.toggle("narrow", h.startsWith("#/edit") || h.startsWith("#/settings"));
   app.classList.toggle("col", col);
   app.classList.toggle("wide", h.startsWith("#/search"));
-  app.classList.toggle("pwide", h.startsWith("#/u/"));
+  app.classList.toggle("pwide", h.startsWith("#/u/")); app.classList.toggle("ewide", /^#\/(e|plan)\//.test(h));
   app.classList.toggle("msgwide", h.startsWith("#/messages")); app.classList.toggle("chwide", h.startsWith("#/chat/"));
-  app.classList.toggle("feedwide", !/^#\/(profile|edit|settings|messages|notifications|chat\/|search|u\/|e\/|recap|list\/)/.test(h));
+  app.classList.toggle("feedwide", !/^#\/(profile|edit|settings|messages|notifications|chat\/|search|u\/|e\/|plan\/|recap|list\/)/.test(h));
   if (h.startsWith("#/edit")) renderEdit();
   else if (h.startsWith("#/settings/privacy")) renderPrivacy();
   else if (h.startsWith("#/settings/notifications")) renderNotifications();
@@ -733,6 +753,7 @@ function route() {
   else if (h.startsWith("#/chat/")) screens.renderChat(decode(h.slice(7).split("?")[0]));
   else if (h.startsWith("#/e/")) screens.ev.renderEvent(decode(h.slice(4).split("?")[0]));
   else if (h.startsWith("#/recap")) screens.ev.renderRecapForm(h.split("/")[2]);
+  else if (h.startsWith("#/plan/")) screens.renderPlan(decode(h.slice(7).split("?")[0]));
   else if (h.startsWith("#/u/")) screens.renderPerson(decode(h.slice(4).split("?")[0]));
   else if (h.startsWith("#/search")) screens.renderSearch(decode(h.split("?q=")[1] || ""));
   else if (h.startsWith("#/list/")) screens.renderList(decode(h.slice(7).split("?")[0]));
@@ -746,7 +767,7 @@ window.addEventListener("hashchange", route);
 setHdr();
 route();
 // Hosts' published events arrive from the database a moment later: redraw the screens that list them (not Ask FUN, where someone may be typing)
-loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/profile.*|)$/.test(location.hash)) route(); }).finally(() => { startActivitySync(); startPosts(); }); // follows, picks and "I went" sync once the real events are known
+loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/profile.*|#\/messages\/?|)$/.test(location.hash)) route(); }).finally(() => { startActivitySync(); startPosts(); }); // follows, picks and "I went" sync once the real events are known
 // Real posts arrive from the server a moment after a screen asks for them (and posts kept in this browser move up to the account on the
 // first sign-in): redraw the screens that show posts, keeping the scroll place
 const postScreens = /^(#\/?(feed)?|#\/u\/.*|#\/profile.*|)$/;

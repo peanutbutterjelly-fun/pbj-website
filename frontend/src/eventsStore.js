@@ -34,7 +34,7 @@ export function splitEvent(e) {
       status: STATUSES.includes(e.status) ? e.status : "draft",
       starts_on: day(e.dateFrom),
       ends_on: day(e.dateTo) || day(e.dateFrom),
-      data: { ...rest, organizers: organizers.map((o) => ({ holder: o.holder || "" })) },
+      data: { ...rest, organizers: organizers.map((o) => ({ holder: o.holder || "", ...(o.pbj ? { pbj: o.pbj } : {}) })) },
     },
     priv: { event_id: e.id, data: { organizers, ...(coupons ? { coupons } : {}), ...(venue ? { venue } : {}) } },
   };
@@ -49,6 +49,7 @@ const list = (v) => (Array.isArray(v) ? v : []);
 function joinEvent(row, priv) {
   const e = { ...(row.data && typeof row.data === "object" ? row.data : {}), id: row.id, status: row.status };
   delete e.mine; // only fetchEvent decides that, from who's signed in
+  if (row.reviewed_at || row.created_at) Object.defineProperty(e, "listedAt", { value: row.reviewed_at || row.created_at, enumerable: false }); // when it went public; never saved back with the event
   e.images = list(e.images).map(safeImg);
   for (const k of ["artists", "partners"]) e[k] = list(e[k]).map((p) => ({ ...p, logo: safeImg(p?.logo) }));
   if (priv) {
@@ -125,7 +126,7 @@ async function rest(query) {
 // Published events whose last day hasn't passed, soonest first
 export async function fetchListedEvents() {
   if (!eventsOnline()) return [];
-  return rest(`select=id,status,data&status=in.(${LISTED.join(",")})&ends_on=gte.${isoToday()}&order=starts_on.asc&limit=200`);
+  return rest(`select=id,status,data,created_at,reviewed_at&status=in.(${LISTED.join(",")})&ends_on=gte.${isoToday()}&order=starts_on.asc&limit=200`);
 }
 
 // Several events by their ids, past ones too (for "I went" on another device). Same public read as one event below.

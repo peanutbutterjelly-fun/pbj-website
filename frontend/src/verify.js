@@ -1,4 +1,4 @@
-// "Verify your identity": one pop-up and one yes/no answer, shared by the member app (spontys.html) and the host dashboard.
+// "Verify your identity": one pop-up and one yes/no answer, shared by the member app (the PBJ account, /account) and the host dashboard.
 //   isVerified()                 -> true once the person has finished the check
 //   needVerified(reason)         -> Promise<boolean>. Resolves true straight away if verified; otherwise opens the pop-up and
 //                                   resolves true only if they finish, false if they tap "Not now" or close it.

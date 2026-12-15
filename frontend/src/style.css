@@ -1301,7 +1301,7 @@ html.intro .intro-swirl {
 .ev-win-form-body input, .ev-win-form-body textarea { text-transform: uppercase; }
 
 /* typed text and placeholders are the same size as the labels */
-.ev-win-form-body input, .ev-win-form-body textarea { font-size: 13px; }
+.ev-win-form-body input, .ev-win-form-body textarea { font-size: 15px; }
 
 .ev-win-form-body fieldset.pick .pick-other { flex: 1 1 100%; width: 100%; margin-top: 2px; }
 .ev-win-form-body fieldset.pick .pick-other[hidden] { display: none; }
@@ -1326,7 +1326,9 @@ html.intro .intro-swirl {
 .ev-win-form-body .region-list li.none:hover { background: none; }
 
 /* a small nudge on the link questions */
-.ev-win-form-body small.linkhint { display: inline-flex; align-items: center; gap: 4px; margin-left: 6px; padding: 2px 8px; border-radius: 999px; background: #fff6d4; font-size: 10px; opacity: 1; white-space: nowrap; vertical-align: 1px; }
+/* the question and its "paste a link" badge sit side by side; when the question is too long, the badge drops neatly under it, lined up with the left edge */
+.ev-win-form-body label > span:has(> .linkhint) { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.ev-win-form-body small.linkhint { display: inline-flex; align-items: center; gap: 4px; margin-left: 0; padding: 2px 8px; border-radius: 999px; background: #fff6d4; font-size: 10px; opacity: 1; white-space: nowrap; vertical-align: 1px; }
 
 .ev-win-form-body label small.note { font-size: 11px; opacity: 0.65; }
 
@@ -1475,3 +1477,25 @@ a.acct-btn { display: grid; place-items: center; text-align: center; text-decora
 .g-or { display: flex; align-items: center; gap: 0.8em; margin: 0.9em 0 0.6em; font-size: 0.85em; opacity: 0.7; }
 .g-or::before, .g-or::after { content: ""; flex: 1; height: 1px; background: currentColor; opacity: 0.35; }
 @media (prefers-reduced-motion: reduce) { .g-btn { transition: none; } .g-btn:hover:not(:disabled) { transform: none; } }
+
+/* the form scrolls without showing a scroll bar */
+.ev-win-form-body { scrollbar-width: none; }
+.ev-win-form-body::-webkit-scrollbar { display: none; }
+
+/* focus rings only show for people using the keyboard: a tap or click never leaves a dotted or yellow border on a button
+   (the "kb" class is set on <html> by a key press and removed by any tap or click, see main.js) */
+html:not(.kb) :is(.ev-win-wrap, .km) :focus-visible { outline: none !important; }
+
+/* on computers the form's questions, intro line and options are the same size as what people type (15px), with the little badges a step smaller */
+@media (min-width: 768px) {
+  .ev-win-form-body .hint, .ev-win-form-body label, .ev-win-form-body fieldset.pick legend, .ev-win-form-body fieldset.pick span, .ev-win-form-body .region-list li { font-size: 15px; }
+  .ev-win-form-body small.linkhint, .ev-win-form-body small.opt { font-size: 12px; }
+  .ev-win-form-body label small.note { font-size: 13px; }
+}
+
+/* "For you" sits at the bottom of the account card, signed in or not */
+.acct-fy { margin-top: 0.8em; }
+
+/* Scroll bars are hidden everywhere (owner, 11 Dec 2026). Pages and lists still scroll by wheel, trackpad, touch and keys. */
+* { scrollbar-width: none !important; }
+*::-webkit-scrollbar { display: none !important; }

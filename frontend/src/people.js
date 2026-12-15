@@ -84,7 +84,23 @@ export const POSTS = [
   { id: "t14", by: "@pbj", ago: "6d", kind: "vibe", text: "Welcome to the thread! Follow hosts, join plans, tell us what you loved." },
 ];
 
-export const personBy = (h) => PEOPLE.find((p) => p.handle === h);
+export const personBy = (h) => PEOPLE.find((p) => String(p.handle).toLowerCase() === String(h).toLowerCase());
+/** A real host from the server: adds them to the people we know and ties the event to them, so their name opens their page. Counts and bio fill in from the server when the page opens. */
+/** A real member (from the server) as one of PEOPLE, so their card and profile open like anyone else's. Returns them. */
+export function addPerson(h) {
+  if (!h?.handle) return null;
+  const handle = "@" + h.handle;
+  let pe = personBy(handle);
+  if (!pe) { pe = { handle, name: h.full_name || h.name || h.handle, badge: badgeOf(h.badge), area: h.city && h.city !== "Mumbai" ? h.city : "", joined: h.joined || "", followers: 0, following: 0, bio: h.about || "", attended: [], real: true }; PEOPLE.push(pe); }
+  return pe;
+}
+export function addHost(eventTitle, h) {
+  if (!h?.handle) return "";
+  const handle = "@" + h.handle;
+  if (!personBy(handle)) PEOPLE.push({ handle, name: h.name || h.handle, badge: badgeOf(h.badge), area: h.city && h.city !== "Mumbai" ? h.city : "", joined: h.joined || "", followers: 0, following: 0, bio: h.about || "", attended: [], real: true });
+  HOST_OF[eventTitle] = handle;
+  return handle;
+}
 export const isPast = (e) => (e.endDate || e.date) < today();
 /** Find an event by a PAST id or an Events lineup title. */
 export const byRef = (ref) => PAST.find((e) => e.id === ref) || EVENTS.find((e) => e.title === ref);

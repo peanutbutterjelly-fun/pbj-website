@@ -115,6 +115,10 @@ BACKER_WINDOW.qs = [
   { q: "What kind of night would you love your name on?", type: "area" },
 ];
 
+// "Book a call?" sits at the top of the hosts, venues, brands and backers forms: picking a call or a meeting opens a box for the number or the invite email
+const CALL_Q = { q: "Want to book a call with us?", type: "pick", call: true, opts: ["Phone call", "Online meeting", "Not now"], more: { "Phone call": "Phone number for the call", "Online meeting": "Email for the meeting invite" } };
+[ARTIST_WINDOW, EXCLUSIVE_WINDOW, VENUE_WINDOW, BRAND_WINDOW, BACKER_WINDOW].forEach((w) => w.qs.unshift(CALL_Q));
+
 // the colours of the paper-cut question in the windows
 ARTIST_WINDOW.look = EXCLUSIVE_WINDOW.look = QUICKWIT_WINDOW.look = VENUE_WINDOW.look = BRAND_WINDOW.look = BACKER_WINDOW.look = { fill: "var(--pop)", shadow: "var(--brown)" }; // all dark yellow with a dark brown shadow
 
@@ -489,7 +493,8 @@ function setupWindows(stage, sections, LOOP) {
     // ---- the sign-up and the longer form (saved to the database once it is connected, see src/leads.js) ----
     const formEl = $(".ev-win-form");
     let formMaxed = false; // true while the form's own Maximise is what made the window big
-    const closeForm = () => { formEl.hidden = true; formEl.innerHTML = ""; formEl.classList.remove("fmin", "fmax"); if (formMaxed) { formMaxed = false; wrap.classList.remove("max"); } };
+    let direct = false; // true when Know More opened the form straight away: closing the form then closes the whole window
+    const closeForm = () => { if (direct) { direct = false; document.dispatchEvent(new CustomEvent("pbj-form-closed")); if (open === entry) { shut(); return; } } formEl.hidden = true; formEl.innerHTML = ""; formEl.classList.remove("fmin", "fmax"); if (formMaxed) { formMaxed = false; wrap.classList.remove("max"); } };
     const openForm = (kind) => {
       closePop(); closeDlg();
       const signup = kind === "signup";
@@ -497,7 +502,7 @@ function setupWindows(stage, sections, LOOP) {
       const qs = def.win.qs || [];
       const isOther = (o) => /^(something else|another platform|other)$/i.test(o || ""); // these options open a small box to say what
       const fieldHtml = (x, i) => x.type === "pick"
-        ? `<fieldset class="pick" data-more="${esc(JSON.stringify(x.more || {}))}"><legend>${esc(x.q)}</legend>${x.opts.map((o) => `<label><input type="radio" name="q${i}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join("")}${x.opts.some(isOther) || x.more ? `<input class="pick-other" name="q${i}o" maxlength="${x.more ? 600 : 150}" placeholder="Tell us what" hidden>` : ""}</fieldset>`
+        ? `<fieldset class="pick${x.call ? " call" : ""}" data-more="${esc(JSON.stringify(x.more || {}))}"><legend>${esc(x.q)}</legend>${x.opts.map((o) => `<label><input type="radio" name="q${i}" value="${esc(o)}"><span>${esc(o)}</span></label>`).join("")}${x.opts.some(isOther) || x.more ? `<input class="pick-other" name="q${i}o" maxlength="${x.more ? 600 : 150}" placeholder="Tell us what" hidden>` : ""}</fieldset>`
         : x.type === "place"
           ? `<div class="place"><label><span data-q="${esc(x.q)}">${esc(x.q)}</span><input name="q${i}" maxlength="200" placeholder="${esc(x.ph || "")}"></label>
             <label class="notmum"><input type="checkbox" name="q${i}n"><span>Not in Mumbai?</span></label>
@@ -509,7 +514,7 @@ function setupWindows(stage, sections, LOOP) {
             : `<label>${esc(x.q)}<input name="q${i}" maxlength="200" placeholder="${esc(x.ph || "")}">${x.note ? `<small class="note">${esc(x.note)}</small>` : ""}</label>`;
       formEl.innerHTML = `<div class="ev-win-form-bar"><span>${esc(title)} \u00B7 ${esc(def.win.title)}</span><button type="button" class="ev-win-b ev-win-fmin" aria-label="Minimise form"><u></u></button><button type="button" class="ev-win-b ev-win-fmax" aria-label="Maximise form"><u></u></button><button type="button" class="ev-win-b ev-win-fx" aria-label="Close form"><u></u></button></div>
         <form class="ev-win-form-body" novalidate>
-          <p class="hint">${signup ? "Leave your details and we will tell you the moment we launch." : "Tell us a little about you. Only name and email are needed; the rest helps us get to know you before others in line."}</p>
+          <p class="hint">${signup ? "Leave your details and we will tell you the moment we launch." : "Tell us a little about you. This helps us get to know you before others in line."}</p>
           <label><span>Name <i class="req">*</i></span><input name="name" autocomplete="name" maxlength="120"></label>
           <label><span>Email <i class="req">*</i></span><input name="email" type="email" autocomplete="email" maxlength="200"></label>
           <label><span>Phone / WhatsApp <small class="opt">optional</small></span><input name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
@@ -572,6 +577,12 @@ function setupWindows(stage, sections, LOOP) {
         const more = JSON.parse(g.dataset.more || "{}")[e.target.value]; // some options (like "Yes") open the box with their own prompt
         box.hidden = !(more || isOther(e.target.value));
         box.placeholder = more || (/platform/i.test(e.target.value) ? "Tell us which" : "Tell us what");
+        if (g.classList.contains("call")) { // the call box asks for a phone number or an email, and starts with the one they already typed above
+          const ph = e.target.value === "Phone call", em = e.target.value === "Online meeting";
+          box.type = ph ? "tel" : em ? "email" : "text";
+          box.autocomplete = ph ? "tel" : em ? "email" : "off";
+          if (ph || em) box.value = (f.elements[ph ? "phone" : "email"].value || "").trim();
+        }
         if (!box.hidden) box.focus({ preventScroll: true });
       });
       f.addEventListener("submit", async (e) => {
@@ -889,6 +900,25 @@ function setupWindows(stage, sections, LOOP) {
       btn.focus({ preventScroll: true });
     };
     entry.shut = shut;
+    // Know More's buttons open the window straight on its form (no typing): the listing text is already in, the form on top
+    entry.formNow = (call) => {
+      if (open && open !== entry) open.shut?.();
+      entry.tl?.kill(); entry.just?.kill(); entry.closing?.kill(); askTl?.kill();
+      reset(); placeTop();
+      on.innerHTML = esc(text).replace(/\n/g, "<br>"); off.textContent = ""; body.style.textAlign = st.align;
+      wrap.classList.remove("typing"); wrap.hidden = false;
+      gsap.set(win, { clipPath: "inset(0% 0% 0% 0%)" });
+      entry.dot = "inset(50% 50% 50% 50%)"; entry.tl = gsap.timeline();
+      open = entry; btn.setAttribute("aria-expanded", "true");
+      openForm("form");
+      formEl.querySelector(".ev-win-fmax").click(); // the form fills the window
+      direct = true;
+      if (call) { // "Book a call" lands on the call question
+        const q = formEl.querySelector("fieldset.call");
+        q?.scrollIntoView({ block: "start" }); q?.querySelector("input")?.focus({ preventScroll: true });
+      }
+    };
+    entry.index = i;
     $(".ev-win-x").addEventListener("click", shut);
     $(".ev-ticket-backdrop").addEventListener("click", shut);
     $(".ev-win-min").addEventListener("click", () => { closePop(); wrap.classList.remove("max"); wrap.classList.toggle("min"); });
@@ -900,7 +930,9 @@ function setupWindows(stage, sections, LOOP) {
     open.tl.kill(); open.wrap.hidden = true; open = null;
   };
   document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") open?.shut?.(); });
-  return { isOpen: () => !!open, closeNow };
+  document.addEventListener("pbj-close-forms", () => open?.shut?.()); // the browser's Back button, from a form Know More opened
+  const formAt = (i, call) => entries.find((e) => e.index === i)?.formNow(call);
+  return { isOpen: () => !!open, closeNow, formAt };
 }
 
 function setupObserverLoop(root, LOOP, layered = false) {
@@ -1107,8 +1139,17 @@ function setupObserverLoop(root, LOOP, layered = false) {
     const at = Number(root.dataset.startAt);
     delete root.dataset.startAt;
     gotoSection(Number.isInteger(at) && at > 0 && at <= last ? at : 0, 1);
+    if (root.dataset.form) { const call = root.dataset.form === "call"; delete root.dataset.form; gsap.delayedCall(calm ? 0 : 1.3, () => tickets.formAt(at, call)); } // from Know More: open that role's form
   };
   // (already on this page and a role is chosen: glide to that section)
+  // (Know More's buttons: go to that role's section and open its form)
+  root.addEventListener("pbj-form", (e) => {
+    const { i, call } = e.detail;
+    if (!observer || !Number.isInteger(i)) return;
+    tickets.closeNow();
+    const wait = i === current ? 0 : (gotoSection(i, i > current ? 1 : -1), calm ? 0 : 1.3);
+    gsap.delayedCall(wait, () => tickets.formAt(i, call));
+  });
   root.addEventListener("pbj-goto", (e) => {
     const i = e.detail;
     if (!observer || animating || tickets.isOpen() || !Number.isInteger(i) || i < 0 || i > last || i === current) return;
