@@ -2239,3 +2239,5 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 .fs-chip { box-shadow: 0 2px 8px rgba(70, 55, 33, 0.05); }
 .fs-chip:hover { background: var(--bread); } /* hover stays as it was */
 .fs-chip:focus, .fs-chip:focus-visible, .fs-chip:active { outline: none; background: var(--bread); border-color: transparent; } /* tapped or picked: palette yellow, no border, like every other picked tile */
+/* the Ask FUN idea tiles: no shadow behind them, just the thin outline. */
+.fs .fd-idea { box-shadow: none; }
