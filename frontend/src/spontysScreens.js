@@ -924,6 +924,7 @@ export function initScreens(k) {
   /* ---------- "+" menu ---------- */
   function openPlus(done) {
     const rows = [["circlePlus", "add an event or gem", "post"]];
+    if (rows.length === 1) { done?.(); postSheet(); return null; } // one choice only: no menu to tap through (the menu below comes back when there are more rows)
     const back = document.createElement("div"); back.className = "pl-back";
     back.innerHTML = `<div class="pl-sheet" role="menu">${rows.map(([i, t, a], n) => `<button type="button" role="menuitem" data-a="${esc(a)}" style="--n:${n}">${ic(i, "1.6em")}<span>${esc(t)}</span></button>`).join("")}</div>`;
     const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 220); done?.(); };
