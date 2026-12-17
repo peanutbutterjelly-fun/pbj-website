@@ -230,7 +230,7 @@ function renderProfile() {
       <div>
         <div class="sp-name"><h1 class="cut">${esc(p.name || "Your name")}</h1>
           <div class="sp-icons"><a class="sp-ico" href="#/edit" aria-label="Edit profile">${svg(I.pen)}</a><a class="sp-ico" href="#/settings" aria-label="Settings">${svg(I.dots)}</a></div></div>
-        <div class="sp-idrow"><p class="sp-handle">@${esc(handle)}</p>${screens.typePill(p.accountType)}<span class="bd bd-${badgeOf(p.badge) || "vibes"}">${esc(BADGES[badgeOf(p.badge) || "vibes"].label)}</span>${handle ? screens.ownRate(handle, () => { if (location.hash.startsWith("#/profile")) renderProfile(); }) : ""}${isVerified() ? `<span class="sp-idok">ID verified ✓</span>` : ""}</div>
+        <div class="sp-idrow"><p class="sp-handle">@${esc(handle)}</p>${screens.typePill(p.accountType)}<span class="bd bd-${badgeOf(p.badge) || "vibes"}">${esc(BADGES[badgeOf(p.badge) || "vibes"].label)}</span>${handle ? screens.ownRate(p.handle, () => { if (location.hash.startsWith("#/profile")) renderProfile(); }) : ""}${isVerified() ? `<span class="sp-idok">ID verified ✓</span>` : ""}</div>
         <div class="sp-counts"><div role="button" tabindex="0" data-count="events"><b>${screens.ev.counts().attended}</b><span>events</span></div><div role="button" tabindex="0" data-count="following"><b>${read(PREFIX + "follow", []).length || 1}</b><span>following</span></div><div role="button" tabindex="0" data-count="followers"><b>0</b><span>followers</span></div></div>
         ${p.bio ? `<p class="sp-bio">${esc(p.bio)}</p>` : ""}<p class="sp-meta">${esc(p.cities)}</p>
         ${complete ? "" : `<div class="sp-nudge"><a class="btn" href="#/edit">Complete your profile</a></div>`}
@@ -800,7 +800,7 @@ window.addEventListener("hashchange", route);
 setHdr();
 route();
 // Hosts' published events arrive from the database a moment later: redraw the screens that list them (not Ask FUN, where someone may be typing)
-loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/u\/.*|#\/profile.*|#\/messages\/?|)$/.test(location.hash)) route(); }).finally(() => { startActivitySync(); startPosts(); }); // follows, picks and "I went" sync once the real events are known
+loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/u\/.*|#\/profile.*|#\/messages\/?|)$/.test(location.hash)) route(); }).finally(() => { startActivitySync(); startPosts(); screens.ev.catchUp(); }); // follows, picks and "I went" sync once the real events are known
 // Real posts arrive from the server a moment after a screen asks for them (and posts kept in this browser move up to the account on the
 // first sign-in): redraw the screens that show posts, keeping the scroll place
 const postScreens = /^(#\/?(feed)?|#\/u\/.*|#\/profile.*|)$/;

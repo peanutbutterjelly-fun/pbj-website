@@ -23,6 +23,15 @@ export const BADGES = {
   sponty: { label: "Sponty Planner", blurb: "Turns dull evenings into last-minute plans." },
   vibes: { label: "Here For The Vibes", blurb: "Here to browse, join and soak it all in." },
 };
+/** Sample reviews for the sample hosts (the real ones come from the server): [stars, what they said, who said it (a sample person), the event]. */
+export const SAMPLE_REVIEWS = {
+  "@pbj": [[5, "Found three new favourite spots in one evening.", "@nisha.out", "PBJ Meetup"], [5, "Friendly, well run, snacks were great.", "@dev.snacks", "PBJ Meetup"]],
+  "@clayandchai": [[5, "My mug is wobbly and I love it.", "@meera_here", "Clay & Chai Pottery Night"], [4, "Warm chai, patient teachers. Come hungry.", "@rohan.vibes", "Clay & Chai Pottery Night"], [5, "Best Saturday I've had in months.", "@zoya_walks", "Clay & Chai Pottery Night"]],
+  "@sunsetsessions": [[5, "Rooftop, music, cushions. Perfect.", "@aarav.plans", "Rooftop Jazz Sunset"], [4, "Bring a jacket, stay till the last song.", "@nisha.out", "Rooftop Jazz Sunset"]],
+  "@openmicmasala": [[4, "Ten comics, zero dull minutes.", "@rohan.vibes", "Open Mic Night"], [5, "I laughed so hard I cried.", "@meera_here", "Open Mic Night"]],
+  "@vinylspin": [[4, "Left with two records and a new friend.", "@dev.snacks", "Swap and Spin"]],
+  "@bunmaskawalks": [[5, "Old Mumbai, one bun maska at a time.", "@zoya_walks", "Fort Food Walk"], [4, "Comfortable shoes, like they said.", "@aarav.plans", "Fort Food Walk"]],
+};
 export const BADGE_ORDER = ["exclusive", "pro", "newbie", "sponty", "vibes"];
 /** A badge name that is safe to use as a class: one of the five, or "" when it is anything else. */
 export const badgeOf = (b) => (BADGE_ORDER.includes(b) ? b : "");

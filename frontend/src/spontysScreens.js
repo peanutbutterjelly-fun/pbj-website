@@ -7,7 +7,7 @@ import { openPost, myPosts, TYPES, shortDate, postsLive, postsFor, morePosts, po
 import { EVENTS } from "./eventsData.js";
 import { apiCall, currentSession } from "./auth.js";
 import { upcoming, priceNum, lookUp, searchPicks, words, stepOutside, STEPS } from "./assistant.js";
-import { PEOPLE, ACCOUNT_TYPES, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf, addPerson } from "./people.js";
+import { PEOPLE, SAMPLE_REVIEWS, ACCOUNT_TYPES, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf, addPerson } from "./people.js";
 import { initEvents } from "./spontysEvents.js";
 import { picksLoaded, livePicks } from "./featured.js";
 import { initChats } from "./spontysChats.js";
@@ -290,14 +290,14 @@ export function initScreens(k) {
       if (ev.target.closest("[data-signin-posts]")) { account.openSheet(); return; }
       const mp = ev.target.closest("[data-more-posts]"); if (mp) { mp.disabled = true; mp.textContent = "Loading…"; morePosts(mp.dataset.morePosts); return; }
       const so = ev.target.closest("[data-soon]"); if (so) { toast(so.dataset.soon); return; }
-      const bp = ev.target.closest("[data-back-people]"); if (bp) { ev.preventDefault(); const to = fromFind; fromFind = null; location.hash = to; setTimeout(openPeople, 60); return; }
+      const bp = ev.target.closest("[data-back-people]"); if (bp) { ev.preventDefault(); const to = fromFind; resumeQ = fromFindQ; fromFind = null; location.hash = to; setTimeout(openPeople, 60); return; }
       if (ev.target.closest("[data-people]")) { openPeople(); return; }
       if (ev.target.closest("[data-invite]")) invite();
     });
   };
 
   /* Opening a profile from Find people remembers where you were, so Back reopens the list instead of dropping you on the thread. */
-  let fromFind = null;
+  let fromFind = null, fromFindQ = "", resumeQ = "";
   window.addEventListener("hashchange", () => { if (fromFind && !location.hash.startsWith("#/u/")) fromFind = null; });
   const backLink = (fallback) => fromFind ? `<a class="back" href="${esc(fromFind)}" data-back-people>← Back to find people</a>` : `<a class="back" href="#/">${fallback}</a>`;
   /* ---------- Find people (the person+ button on Messages) ---------- */
@@ -316,9 +316,10 @@ export function initScreens(k) {
       list.innerHTML = hits.length ? hits.map((p) => { const on = fol.includes(p.handle); return `<div class="pp-row"><a class="pp-av" href="#/u/${esc(p.handle.slice(1))}" data-close>${bread({ name: p.name })}</a><a class="pp-who" href="#/u/${esc(p.handle.slice(1))}" data-close><b>${esc(p.name)}</b><small>${esc(p.handle)}</small>${badgeOf(p.badge) ? `<small class="pp-role">${esc(BADGES[badgeOf(p.badge)].label)}</small>` : ""}</a><button type="button" class="pp-follow ${on ? "on" : ""}" data-h="${esc(p.handle)}" aria-pressed="${on}">${on ? "Following" : "Follow"}</button></div>`; }).join("") : `<p class="pp-tag">No one found. Try a different name.</p>`;
     };
     paint("");
+    if (resumeQ) { input.value = resumeQ; resumeQ = ""; paint(input.value); } // coming back from a profile: your search is still there
     input.addEventListener("input", () => paint(input.value));
     list.addEventListener("click", (e) => {
-      if (e.target.closest("[data-close]")) { if (e.target.closest("a[href^=\"#/u/\"]")) fromFind = location.hash; close(); return; }
+      if (e.target.closest("[data-close]")) { if (e.target.closest("a[href^=\"#/u/\"]")) fromFind = location.hash; fromFindQ = input.value; close(); return; }
       const b = e.target.closest("[data-h]"); if (!b) return;
       const set = new Set(follows()); set.has(b.dataset.h) ? set.delete(b.dataset.h) : set.add(b.dataset.h); write(FOLLOW, [...set]);
       const on = set.has(b.dataset.h); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.textContent = on ? "Following" : "Follow";
@@ -343,7 +344,7 @@ export function initScreens(k) {
     const onKey = (e) => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
     back.querySelector(".pp-x").addEventListener("click", close);
-    list.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) { if (e.target.closest("a[href^=\"#/u/\"]")) fromFind = location.hash; close(); } });
+    list.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) { if (e.target.closest("a[href^=\"#/u/\"]")) fromFind = location.hash; fromFindQ = input.value; close(); } });
     requestAnimationFrame(() => back.classList.add("show"));
     const s = k.account.session();
     const row = (p) => { const h = "@" + p.handle, known = personBy(h.toLowerCase()), who = `<b>${esc(p.full_name || p.handle)}</b><small>@${esc(p.handle)}</small>`;
@@ -815,7 +816,7 @@ export function initScreens(k) {
     const hosted = hostedOf(pe), att = attendedOf(pe), up = hosted.filter((e) => !isPast(e)), past = hosted.filter(isPast);
     const posts = POSTS.filter((po) => po.by === h), view = ptab[h] || (posts.length ? "posts" : hosted.length ? "hosted" : "attended"), on = isF(h), plans = posts.filter((po) => po.plan);
     const hp = pe.real ? hostPage(slug.toLowerCase(), slug, () => { if (location.hash.toLowerCase().startsWith("#/u/" + slug.toLowerCase())) renderPerson(slug); })
-      : { card: { private: false, account_type: pe.type || "person", ratings: pe.rating ? 1 : 0, rating: pe.rating || null }, gallery: { photos: [] }, reviews: { reviews: [], ratings: 0 } }; // sample people: the same screen, with their sample type and rating and nothing to show in Gallery or Reviews
+      : { card: { private: false, account_type: pe.type || "person", ratings: pe.rating ? 1 : 0, rating: pe.rating || null }, gallery: { photos: [] }, reviews: { reviews: (SAMPLE_REVIEWS[h] || []).map(([st, note, by, ev]) => ({ stars: st, note, handle: by.slice(1), full_name: personBy(by)?.name, event_title: ev, event_id: null })), ratings: (SAMPLE_REVIEWS[h] || []).length } }; // sample people: the same screen, with their sample type and rating and nothing to show in Gallery or Reviews
     const sect = (t, rows) => rows.length ? `<h3 class="pe-h">${t}</h3><div class="fd-results">${rows.map(evRow).join("")}</div>` : "";
     app.innerHTML = `${backLink("← Back to the thread")}<div class="pe-cols"><div class="pe-left">
       <section class="sp-card sp-head pe-head"><div class="pe-av">${bread({ name: pe.name })}</div><div class="pe-info">
@@ -863,13 +864,13 @@ export function initScreens(k) {
   const stars = (n) => `<span class="rv-stars" role="img" aria-label="${n} out of 5">${"★".repeat(Math.round(n))}<i>${"★".repeat(5 - Math.round(n))}</i></span>`;
   const rateLine = (cd) => { const n = cd?.ratings ? cd.rating.toFixed(1) : "0"; return `<p class="pe-rate" role="img" aria-label="${cd?.ratings ? `Rated ${n} out of 5` : "No ratings yet"}"><b>${n}</b><svg class="pe-star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.2l2.9 6.6 7.1.7-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.5l7.1-.7z"/></svg></p>`; };
   /** The rating for the badge row on your own profile: "4.2 ★", or "0 ★" with no ratings yet (or while it loads). */
-  const ownRate = (handle, redo) => !account.isSignedIn() ? rateLine(null) : rateLine(hostPage(String(handle).toLowerCase(), handle, redo)?.card);
+  const ownRate = (handle, redo) => !account.isSignedIn() || !handle ? rateLine(null) : rateLine(hostPage(String(handle).toLowerCase(), handle, redo)?.card);
   const galleryView = (hp, name) => !hp?.gallery ? `<p class="sp-sub">Loading…</p>`
     : hp.gallery.photos.length ? `<div class="gl-grid">${hp.gallery.photos.map((ph) => `<a class="gl-pic" href="#/e/db-${esc(ph.event_id)}" title="${esc(ph.title || "")}"><img src="${esc(safeImg(ph.url))}" alt="${esc(ph.title ? "From " + ph.title : "Event photo")}" loading="lazy" /></a>`).join("")}</div>`
     : `<div class="empty"><h2>No photos yet</h2><p>Photos from ${esc(name)}'s events show up here.</p></div>`;
   const reviewsView = (hp, name) => !hp?.reviews ? `<p class="sp-sub">Loading…</p>`
     : hp.reviews.reviews.length ? `<div class="rv-list">${hp.reviews.reviews.map((r) => `<article class="sp-card rv-card">${stars(r.stars)}${r.note ? `<p class="rv-note">“${esc(r.note)}”</p>` : ""}
-        <div class="rv-by">${r.handle ? `<a class="th-name" href="#/u/${esc(r.handle)}">${esc(r.full_name || r.handle)}</a>` : `<b>A guest</b>`}<small>${r.event_title ? `at <a href="#/e/db-${esc(r.event_id)}">${esc(r.event_title)}</a>` : ""}</small></div></article>`).join("")}${hp.reviews.next ? `<button type="button" class="btn" data-more-reviews>Show more</button>` : ""}</div>`
+        <div class="rv-by">${r.handle ? `<a class="th-name" href="#/u/${esc(r.handle)}">${esc(r.full_name || r.handle)}</a>` : `<b>A guest</b>`}<small>${r.event_title ? `at ${r.event_id ? `<a href="#/e/db-${esc(r.event_id)}">${esc(r.event_title)}</a>` : esc(r.event_title)}` : ""}</small></div></article>`).join("")}${hp.reviews.next ? `<button type="button" class="btn" data-more-reviews>Show more</button>` : ""}</div>`
     : `<div class="empty"><h2>No reviews yet</h2><p>After guests go to ${esc(name)}'s events, what they say shows up here.</p></div>`;
 
   /** A real member's profile (opens from their name on a post or a comment): who they are, and their posts.

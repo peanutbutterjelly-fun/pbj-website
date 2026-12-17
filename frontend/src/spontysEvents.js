@@ -398,5 +398,14 @@ export function initEvents(k) {
   /** Counts for the tabs on your own profile. */
   const counts = () => ({ attended: attended().length, hosted: recaps().length });
 
-  return { renderEvent, renderRecapForm, ownTab, bindOwn, askCard, counts, evId };
+  /** Once per person and browser: write-ups made before they were shared with the server (from a real event) are sent now, so their photos reach the Gallery. */
+  async function catchUp() {
+    try {
+      const s = await currentSession(); if (!s) return;
+      const flag = PREFIX + "recaps-shared-" + s.user.id; if (localStorage.getItem(flag)) return;
+      let all = true; for (const r of recaps()) if (r.src && !(await shareRecap(r))) all = false;
+      if (all) localStorage.setItem(flag, "1");
+    } catch { /* tries again next time */ }
+  }
+  return { renderEvent, renderRecapForm, ownTab, bindOwn, askCard, counts, evId, catchUp };
 }
