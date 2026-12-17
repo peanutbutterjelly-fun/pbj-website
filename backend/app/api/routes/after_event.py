@@ -1,7 +1,7 @@
 """After an event is over, for its host: how it went (numbers only), the guest list to keep, and one thank-you message.
 
 The thank-you goes to the people who were ticked in at the door; if the host never used check-in, to everyone who had a
-spot. They get it in the bell (and in the event chat while it is still open). It can be sent once, in the 30 days after the event, and never for a cancelled event.
+spot. They get it in the bell (and in the event chat while it is still open, if nobody with a spot missed the event). It can be sent once, in the 30 days after the event, and never for a cancelled event.
 The guest list carries names, handles and door codes only: no phone numbers or emails.
 """
 
@@ -101,8 +101,9 @@ def send_thanks(event_id: EventId, body: ThanksIn, user: LoggedIn, db: Db) -> di
            select t.user_id, t.event_id, 'thanks', left(%s, 300) from public.tickets t
            where t.event_id = %s and t.status = 'going' and (not %s or t.checked_in_at is not null)""",
         (f"{title}: {body.body}", event_id, only_came))
+    # everyone in the chat would read it there, so it only goes in when it is meant for everyone who had a spot
     chat = db.execute("select id from public.chats where event_id = %s", (event_id,)).fetchone()
-    if chat:
+    if chat and (not only_came or state["came"] == state["had_spot"]):
         try:
             not_over(db, chat["id"])
         except HTTPException:

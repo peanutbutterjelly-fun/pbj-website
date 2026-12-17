@@ -44,6 +44,8 @@ def test_recap_list_and_one_thank_you(api):
     def told(who):
         return [n for n in c.get("/api/me/notifications", headers=token(who)).json()["notifications"] if "Thanks for coming" in n["body"]]
     assert len(told(ana)) == 1 and not told(ben)  # Ben didn't turn up
+    with psycopg.connect(pg) as conn:  # and can't read it in the chat either
+        assert conn.execute("select count(*) from public.messages m join public.chats c on c.id = m.chat_id where c.event_id = %s and m.body = 'Thanks for coming!'", (eid,)).fetchone()[0] == 0
 
 
 def ana_id(conn, name):
