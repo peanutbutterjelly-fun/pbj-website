@@ -2258,3 +2258,16 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 /* Search cities: the picked city is palette yellow with no border, like every other picked tile. */
 .ct-list button.live { border-color: transparent; background: var(--bread); }
 .ct-chip { border-color: transparent; background: var(--bread); }
+
+/* ---- Selected / keyboard-focus outlines: one thin orange line everywhere (the same as the search bars), never a thick pink or yellow ring. ---- */
+.sp-tile:focus-visible, .sp-ico:focus-visible, .sp-link:focus-visible, .sp-switch:focus-visible, .sp-zoom:focus-visible,
+.sp-dock a:focus-visible, .sp-dock button:focus-visible, .tk-card summary:focus-visible, .cv-frame:focus-visible,
+.ch-col :focus-visible, .ch-opt:focus-visible, .ch-dbox input:focus-visible, .ch-qnote input:focus-visible, .g-btn:focus-visible,
+.dp-day:focus-visible, .dp-arrow:focus-visible, .dp-clear:focus-visible, .sp-counts [data-count]:focus-visible,
+.pv-picks input:focus-visible, .bd-wheel:focus-visible, .cm-form textarea:focus-visible,
+.sp-form .hs-kind:has(input:focus-visible), .bd-opt:has(input:focus-visible), .sp-form .hs-time:has(input:focus-visible),
+.wd-card:has(.wd-moods) .wd-mood:has(input:focus-visible) { outline: 1px solid #F0A830; outline-offset: 2px; }
+.hs-code .dd-menu button:focus-visible { outline: 1px solid #F0A830; outline-offset: -2px; }
+/* text boxes and dropdown buttons: the border itself turns orange instead of a thick ring */
+.sp-in:focus, .sp-form input:focus, .sp-form textarea:focus, .dd-btn:focus-visible, .dp-btn:focus-visible, .dp.open .dp-btn,
+.sp-form .hs-field input:focus, .fb-form textarea:focus { outline: none; border-color: #F0A830; }

@@ -350,3 +350,7 @@ textarea.po-in { min-height: 7em; line-height: 1.35; }
 .po-find .po-search { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.05) 100%); -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 0 0 1px rgba(70, 55, 33, 0.1); position: relative; z-index: 1; }
 .po-find .po-search:focus-within { border-color: #F0A830; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1); }
 .po-find .po-list { margin-bottom: -68px; padding-bottom: 6.5em; position: relative; z-index: 0; -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em); mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em); }
+
+/* ---- Selected / keyboard-focus outlines: one thin orange line everywhere (the same as the search bars). ---- */
+.po-in:focus-visible, .po-link input:focus-visible, .po-back :focus-visible, .cr-back :focus-visible, .pv-back :focus-visible { outline: 1px solid #F0A830; outline-offset: 2px; }
+.po-search:focus-within, .po-chip.po-owntxt:focus { border-color: #F0A830; box-shadow: none; }
