@@ -116,6 +116,16 @@ def test_a_new_doubt_rings_the_hosts_bell_once_until_seen(api):
     assert len(bell()) == 2
 
 
+def test_a_finished_chat_takes_nothing_more(api):
+    c, pg, host, a, _, _, chat, event_id = setup(api, "f1")
+    assert c.post(f"/api/chats/{chat}/updates", json={"body": "Still open"}, headers=token(host)).status_code == 201
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.events set starts_on = current_date - 30, ends_on = current_date - 30 where id = %s", (event_id,))
+    assert c.post(f"/api/chats/{chat}/updates", json={"body": "Too late"}, headers=token(host)).status_code == 409
+    assert c.post(f"/api/chats/{chat}/doubts", json={"text": "Too late"}, headers=token(a)).status_code == 409
+    assert c.post(f"/api/chats/{chat}/questions", json={"text": "Late?", "options": ["a", "b"]}, headers=token(host)).status_code == 409
+
+
 def test_a_host_cannot_touch_another_chats_doubts_or_questions(api):
     c, _, host, a, _, _, chat, _ = setup(api, "d2")
     _, _, host2, _, _, _, chat2, _ = setup(api, "d3")

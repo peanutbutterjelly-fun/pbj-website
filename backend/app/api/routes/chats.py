@@ -8,7 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from psycopg import Connection
 from pydantic import BaseModel, Field, field_validator
 
-from app.api.routes.chat_talk import doubts_for, questions_for
+from app.api.routes.chat_talk import doubts_for, not_over, questions_for
 from app.auth import CurrentUser, LoggedIn
 from app.db import get_db
 from app.notifier import friend_planning
@@ -108,6 +108,7 @@ def post_update(chat_id: UUID, body: UpdateIn, user: LoggedIn, db: Db) -> dict:
     me = membership(db, chat_id, user)
     if me["role"] != "host":
         raise HTTPException(403, "Only the host can post updates here")
+    not_over(db, chat_id)
     answered = []
     if body.answers:
         answered = db.execute("update public.chat_doubts set status = 'answered' where chat_id = %s and id = any(%s) and status = 'sent' returning id",

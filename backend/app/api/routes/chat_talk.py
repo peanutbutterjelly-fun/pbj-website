@@ -67,15 +67,24 @@ def place(db: Connection, chat_id: UUID, user: CurrentUser, role: str) -> None:
         raise HTTPException(403, "Only the host can do this" if role == "host" else "This is for people going, not the host")
 
 
-def still_open(db: Connection, chat_id: UUID) -> None:
-    row = db.execute(
+def when(db: Connection, chat_id: UUID) -> dict:
+    return db.execute(
         """select e.status = 'cancelled' as cancelled,
                   coalesce(e.ends_on, e.starts_on) + %s < (now() at time zone 'Asia/Kolkata')::date as over
            from public.chats c join public.events e on e.id = c.event_id where c.id = %s""", (CHAT_LIFE_DAYS, chat_id)).fetchone()
-    if row["cancelled"]:
-        raise HTTPException(409, "This event was cancelled")
-    if row["over"]:
+
+
+def not_over(db: Connection, chat_id: UUID) -> None:
+    """A chat closes some days after its event. A cancelled event's host can still write to explain."""
+    row = when(db, chat_id)
+    if row and row["over"]:
         raise HTTPException(409, "This chat has closed")
+
+
+def still_open(db: Connection, chat_id: UUID) -> None:
+    if when(db, chat_id)["cancelled"]:
+        raise HTTPException(409, "This event was cancelled")
+    not_over(db, chat_id)
 
 
 def questions_for(db: Connection, chat_id: UUID, user_id: UUID, host: bool) -> list[dict]:
