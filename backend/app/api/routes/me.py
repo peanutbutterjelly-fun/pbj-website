@@ -18,7 +18,7 @@ MUMBAI = timezone(timedelta(hours=5, minutes=30))  # India has one time zone and
 
 COLUMNS = (
     "id, full_name, avatar_url, city, role, phone, host_kind, link, about, wants_call, onboarded_at,"
-    " handle, instagram, youtube, x_handle, badge, birthday, attended_visibility, created_at, updated_at, call_when,"
+    " handle, instagram, youtube, x_handle, badge, account_type, birthday, attended_visibility, created_at, updated_at, call_when,"
     " notify_event_alerts, notify_reminders, notify_friends, notify_comments, notify_requests, public_profile"
 )
 
@@ -48,6 +48,8 @@ class ProfileUpdate(BaseModel):
     x_handle: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_]{1,40}$")
     # People pick these themselves. "exclusive" is given by the PBJ team only.
     badge: Literal["vibes", "sponty", "newbie", "pro"] | None = None
+    # person, brand, venue or community. Free to pick, no approval needed
+    account_type: Literal["person", "brand", "venue", "community"] | None = None
     birthday: date | None = None
     # who can see the events this person went to ("I went"): everyone, only people they follow back... see activity.py
     attended_visibility: Literal["public", "followers", "private"] | None = None
@@ -57,7 +59,7 @@ class ProfileUpdate(BaseModel):
     def lower_handle(cls, value: str | None) -> str | None:
         return value.lower() if value else value
 
-    @field_validator("badge", "city", "attended_visibility")
+    @field_validator("badge", "account_type", "city", "attended_visibility")
     @classmethod
     def not_empty(cls, value: str | None) -> str:
         # these always have a value in the database (sending null is a mistake, not "clear it")
