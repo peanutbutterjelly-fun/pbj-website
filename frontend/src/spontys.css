@@ -2241,3 +2241,5 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 .fs-chip:focus, .fs-chip:focus-visible, .fs-chip:active { outline: none; background: var(--bread); border-color: transparent; } /* tapped or picked: palette yellow, no border, like every other picked tile */
 /* the Ask FUN idea tiles: no shadow behind them, just the thin outline. */
 .fs .fd-idea { box-shadow: none; }
+/* Ask FUN result cards: hovering (or flashing from a map pin) darkens the outline only, with no shadow. */
+.fs-ev:hover, .fs-ev.flash { box-shadow: none; }
