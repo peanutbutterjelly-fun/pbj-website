@@ -6,6 +6,9 @@
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
 import { qrSvg } from "./qr.js";
+import { EVENTS } from "./eventsData.js";
+import { fetchEventsByIds, isoToday } from "./eventsStore.js";
+import { asLineupEvent } from "./realEvents.js";
 import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, restoreCheckIn, setNotifications, setHidden, notifications, hooks } from "./chats.js";
 
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
@@ -89,14 +92,32 @@ export async function syncServerChats() {
     account = session.user.id;
     const [chats, tickets] = await Promise.all([apiCall(session, "/api/me/chats"), apiCall(session, "/api/me/tickets")]);
     const byEvent = new Map(tickets.map((t) => [t.event_id, t]));
+    const gotPast = await addPastTicketed(tickets);
     // a chat you run as the host is run from the dashboard, not read here
     const full = await Promise.all(chats.filter((c) => c.role !== "host").map((c) => apiCall(session, `/api/chats/${c.id}`).catch(() => null)));
     if (stale()) { again = true; return false; }
     mergeServerChats(full.filter(Boolean).map((c) => toLocalChat(c, byEvent.get(c.event_id))));
+    if (gotPast) window.dispatchEvent(new Event("pbj-past-events")); // the finished event and its chat are both here now: "Did you go?" can show
     apiCall(session, `/api/me/notifications?limit=${PAGE}`).then((n) => { if (!stale()) showNotifications(n); }).catch(() => {});
     if (started) listenLive();
     return true;
   } catch { return false; } finally { running = false; if (again) { again = false; setTimeout(syncServerChats, 0); } }
+}
+
+/** Events you hold a ticket for that have finished are no longer in the lineup (it only lists what is still to come). Load them, so "Did you go?" can ask about them. */
+const askedPast = new Set();
+async function addPastTicketed(tickets) {
+  try {
+    const known = new Set(EVENTS.filter((e) => e.real).map((e) => e.eventId));
+    const today = isoToday();
+    const missing = tickets.filter((t) => t.status === "going" && (t.ends_on || t.starts_on || "9") < today && !known.has(t.event_id) && !askedPast.has(t.event_id)).map((t) => t.event_id).slice(0, 50);
+    if (!missing.length) return 0;
+    missing.forEach((id) => askedPast.add(id));
+    const have = new Set(EVENTS.map((e) => e.title));
+    const add = (await fetchEventsByIds(missing)).filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.title));
+    EVENTS.push(...add);
+    return add.length;
+  } catch { return 0; /* the reminder just waits for next time */ }
 }
 
 /** Starts the refresh loop (once). Returns nothing; it stops itself being noisy when the page is hidden. */
