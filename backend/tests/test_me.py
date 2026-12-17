@@ -31,7 +31,7 @@ class FakeDb:
         self.profile = {"id": USER_ID, "full_name": None, "avatar_url": None, "city": "Mumbai", "role": "guest",
                         "phone": "+91 98200 00000", "host_kind": None, "link": None, "about": None, "wants_call": False,
                         "onboarded_at": None, "handle": None, "instagram": None, "youtube": None, "x_handle": None,
-                        "badge": "vibes", "birthday": "2002-09-21", "attended_visibility": "followers", "email": "private@example.com",
+                        "badge": "vibes", "account_type": "person", "birthday": "2002-09-21", "attended_visibility": "followers", "email": "private@example.com",
                         "created_at": None, "updated_at": None, "call_when": None, "call_status": None,
                         "notify_event_alerts": True, "notify_reminders": True, "notify_friends": True, "notify_comments": True, "notify_requests": True, "public_profile": True}
         self.last = None
@@ -183,7 +183,7 @@ def test_taken_handle_is_a_clear_conflict(client):
     assert r.status_code == 409 and "taken" in r.json()["detail"]
 
 
-PUBLIC = {"handle", "full_name", "avatar_url", "city", "badge", "about", "instagram", "youtube", "x_handle", "created_at"}
+PUBLIC = {"handle", "full_name", "avatar_url", "city", "badge", "account_type", "about", "instagram", "youtube", "x_handle", "created_at"}
 
 
 def test_public_profile_needs_no_login_and_hides_private_fields(client):

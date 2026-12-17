@@ -11,7 +11,7 @@ from app.db import get_db
 router = APIRouter(prefix="/people", tags=["people"])
 Db = Annotated[Connection, Depends(get_db)]
 
-PUBLIC_COLUMNS = "handle, full_name, avatar_url, city, badge, about, instagram, youtube, x_handle, created_at"
+PUBLIC_COLUMNS = "handle, full_name, avatar_url, city, badge, account_type, about, instagram, youtube, x_handle, created_at"
 
 
 @router.get("/{handle}")
