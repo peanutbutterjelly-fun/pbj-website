@@ -526,7 +526,7 @@ export function initScreens(k) {
       app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote ${fol.length ? "has-fol" : ""}"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PBJ is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button></section>
         <div class="fr-wrap" aria-live="polite">${friendsFeed === null ? "" : friendsBlock()}</div>
         <div class="fd-feed b">${body}</div></div>
-        <aside class="fd-side"><div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="sp-ico" data-people aria-label="Find people">${ic("userplus", "1.3em")}</button></div>${peopleStrip(suggest(6))}</aside></div>`;
+        <aside class="fd-side"><div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>${peopleStrip(suggest(6))}</aside></div>`;
     } else app.innerHTML = head + `
       <div class="fd-chips">${CHIPS.map(([n, c, label]) => `<button type="button" class="fd-chip ${chip === n ? "on" : ""}" data-chip="${n}" aria-pressed="${chip === n}"><i style="background:${c}"></i>${label || n}</button>`).join("")}</div>
       <div class="fd-cols"><div class="fd-main">
