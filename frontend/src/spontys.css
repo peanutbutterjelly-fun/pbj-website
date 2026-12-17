@@ -2228,3 +2228,6 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 /* the Find people search bar: the same clear glass as the Ask FUN bar, one thin orange line when selected. */
 .pp-bar { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.05) 100%); -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 0 0 1px rgba(70, 55, 33, 0.1); }
 .pp-bar:focus-within { border-color: #F0A830; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1); }
+/* Find people: the list runs underneath the glass search bar (the bar sits on top of its lower edge), with room at the end so the last person scrolls clear. */
+.pp-list { grid-row: 2 / 4; grid-column: 1; padding-bottom: 6.5em; }
+.pp-bar { grid-row: 3; grid-column: 1; position: relative; z-index: 1; }
