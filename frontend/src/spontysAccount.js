@@ -304,7 +304,7 @@ export function initAccount({ esc, toast, onProfile }) {
   function forget() { clearAll(); session = null; label(); onProfile?.(); }
 
   /** A card for the top of the profile when signed out. */
-  const nudge = () => (configured() && !session ? `<section class="sp-card si-nudge"><div><b>Sign in to keep your profile</b><p class="sp-sub">It's saved only on this device right now. Sign in and it follows you to any phone or computer.</p></div><button type="button" class="btn small" data-signin>Sign in</button></section>` : "");
+  const nudge = () => (configured() && !session ? `<section class="sp-card si-nudge"><div><b>Sign in to keep your profile</b><p class="sp-sub">Saved on this device only. Sign in to keep it everywhere.</p></div><button type="button" class="btn small" data-signin>Sign in</button></section>` : "");
 
   /* ---------- Wiring ---------- */
   let started = null;
