@@ -19,6 +19,7 @@ import { startChatSync } from "./chatSync.js";
 import { startActivitySync } from "./activitySync.js";
 import "./clampText.js";
 import { PREFIX, read, write as store, clearAll, esc, safeImg } from "./spontysStore.js";
+import { takeInvite } from "./invite.js";
 const app = document.getElementById("app");
 const PROFILE = PREFIX + "profile", PLACES = PREFIX + "places", PREFS = PREFIX + "prefs";
 /** Saves to this browser and says so when it couldn't (with a hint, where there is one). Returns true when it worked. */
@@ -800,6 +801,12 @@ window.addEventListener("hashchange", route);
 setHdr();
 route();
 // Hosts' published events arrive from the database a moment later: redraw the screens that list them (not Ask FUN, where someone may be typing)
+// Arriving on someone's invite link: remember who it was, show them in "People to follow", and open sign-in if you're new
+takeInvite().then((v) => {
+  if (!v) return;
+  if (/^(#\/?(feed)?|)$/.test(location.hash)) route();
+  if (!hasSavedSession()) account.openSheet();
+});
 window.addEventListener("pbj-past-events", () => setTimeout(() => { if (/^(#\/?(feed)?|#\/profile.*|)$/.test(location.hash)) route(); }, 400)); // a finished event you had a ticket for arrived: "Did you go?" can show
 loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/u\/.*|#\/profile.*|#\/messages\/?|)$/.test(location.hash)) route(); }).finally(() => { startActivitySync(); startPosts(); screens.ev.catchUp(); }); // follows, picks and "I went" sync once the real events are known
 // Real posts arrive from the server a moment after a screen asks for them (and posts kept in this browser move up to the account on the

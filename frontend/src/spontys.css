@@ -2271,3 +2271,5 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 /* text boxes and dropdown buttons: the border itself turns orange instead of a thick ring */
 .sp-in:focus, .sp-form input:focus, .sp-form textarea:focus, .dd-btn:focus-visible, .dp-btn:focus-visible, .dp.open .dp-btn,
 .sp-form .hs-field input:focus, .fb-form textarea:focus { outline: none; border-color: #F0A830; }
+/* "Riya invited you to PBJ." at the top of the sign-in card */
+.si-inv { margin: 0 0 0.6em; padding: 0.8em 1em; border-radius: 16px; background: var(--bread); color: var(--brown); line-height: 1.4; }
