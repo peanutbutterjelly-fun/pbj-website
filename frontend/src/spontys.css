@@ -2243,10 +2243,10 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 .fs .fd-idea { box-shadow: none; }
 /* Ask FUN result cards: hovering (or flashing from a map pin) darkens the outline only, with no shadow. */
 .fs-ev:hover, .fs-ev.flash { box-shadow: none; }
-/* Ask FUN result cards: hovering swells the card slightly, in place, with the same bounce the round buttons use. Skipped when motion is turned off. */
-.fs-ev { transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), border-color .15s; }
-.fs-ev:hover { transform: scale(1.015); }
-@media (prefers-reduced-motion: reduce) { .fs-ev { transition: none; } .fs-ev:hover { transform: none; } }
-/* keep text crisp while a result card swells: scale evenly from the centre, on its own layer, so words never stretch or shimmer */
-.fs-ev { transform-origin: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.fs-ev:hover { transform: scale(1.015) translateZ(0); }
+/* Ask FUN result cards: on hover the card's own shape (its fill and outline) swells a little, with the same bounce the round buttons use.
+   The words stay exactly as they are, so nothing blurs or stretches. Skipped when motion is turned off. */
+.fs-ev { isolation: isolate; background: transparent; border-color: transparent; transition: none; }
+.fs-ev::before { content: ""; position: absolute; inset: -1px; z-index: -1; border: 1px solid var(--line); border-radius: inherit; background: var(--page); pointer-events: none; transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), border-color .15s; }
+.fs-ev:hover, .fs-ev.flash { border-color: transparent; box-shadow: none; }
+.fs-ev:hover::before, .fs-ev.flash::before { transform: scale(1.025); border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
+@media (prefers-reduced-motion: reduce) { .fs-ev::before { transition: none; } .fs-ev:hover::before, .fs-ev.flash::before { transform: none; } }
