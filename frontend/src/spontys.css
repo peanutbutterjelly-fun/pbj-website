@@ -2247,3 +2247,6 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 .fs-ev { transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), border-color .15s; }
 .fs-ev:hover { transform: scale(1.015); }
 @media (prefers-reduced-motion: reduce) { .fs-ev { transition: none; } .fs-ev:hover { transform: none; } }
+/* keep text crisp while a result card swells: scale evenly from the centre, on its own layer, so words never stretch or shimmer */
+.fs-ev { transform-origin: center; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+.fs-ev:hover { transform: scale(1.015) translateZ(0); }
