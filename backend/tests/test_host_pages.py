@@ -13,8 +13,13 @@ from tests.test_events_chats import api, as_person, day, event, person, token  #
 PHOTO = "https://test.supabase.co/storage/v1/object/public/images/x/events/a.jpg"
 
 
-def went(pg, who, eid, mood, note=None):
+def went(pg, who, eid, mood, note=None, ticket=True):
+    """Says "I went", by default as a real guest holding a ticket."""
     with psycopg.connect(pg, autocommit=True) as conn:
+        if ticket:
+            # dated before the event, so these old tickets don't count as fresh activity in other tests (trending, people to follow)
+            conn.execute("insert into public.tickets (event_id, user_id, status, created_at) values (%s, %s, 'going', now() - interval '90 days')"
+                         " on conflict do nothing", (eid, who))
         conn.execute("insert into public.attendances (user_id, event_id, mood, note) values (%s, %s, %s, %s)", (who, eid, mood, note))
 
 
@@ -59,13 +64,25 @@ def test_reviews_show_who_said_it_only_when_they_allow_it(api):
     with psycopg.connect(pg, autocommit=True) as conn:
         conn.execute("update public.profiles set attended_visibility = 'public' where id = %s", (open_guest,))
     went(pg, open_guest, eid, "loved", "Best night out.")
-    went(pg, shy_guest, eid, "okay")
+    went(pg, shy_guest, eid, "okay", "Met my ex here, awkward.")
     r = c.get("/api/people/hp_host3/reviews").json()
     assert r["rating"] == 4.0 and r["ratings"] == 2 and r["next"] is None
     by = {x["stars"]: x for x in r["reviews"]}
     assert by[5]["handle"] == "hp_open3" and by[5]["note"] == "Best night out." and by[5]["event_title"] == "Clay and Chai Night"
     assert by[3]["handle"] is None and by[3]["full_name"] is None and by[3]["avatar_url"] is None  # "A guest"
     assert "hp_shy3" not in json.dumps(r)
+    assert by[3]["note"] is None and "awkward" not in json.dumps(r)  # a private attended list keeps its notes private
+
+
+def test_only_ticket_holders_move_the_rating(api):
+    c, pg = api
+    host, real, stranger = person(pg, "hp_host10"), person(pg, "hp_real10"), person(pg, "hp_troll10")
+    eid = past_event(pg, host)
+    went(pg, real, eid, "loved")
+    went(pg, stranger, eid, "meh", "Terrible.", ticket=False)  # "I went" is open to anyone, so this must not count
+    card = c.get("/api/people/hp_host10/card").json()
+    assert card["rating"] == 5.0 and card["ratings"] == 1
+    assert "Terrible" not in json.dumps(c.get("/api/people/hp_host10/reviews").json())
 
 
 def test_reviews_come_in_pages(api):
@@ -132,6 +149,7 @@ def test_hiding_a_photo_removes_it_from_the_public_gallery_only(api):
     assert {p["url"]: p["hidden"] for p in mine} == {"https://img.example/a.jpg": True, "https://img.example/b.jpg": False}  # you still see it, marked
     assert c.request("DELETE", "/api/me/gallery/hidden", json={"url": "https://img.example/a.jpg"}, headers=token(host)).status_code == 204
     assert len(c.get("/api/people/hp_host7/gallery").json()["photos"]) == 2
+
 
 
 def test_hiding_rules(api):

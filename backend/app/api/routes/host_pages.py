@@ -5,9 +5,11 @@
   - GET /api/people/{handle}/reviews   what guests said in "How was it?" after going to their events, newest first
 
 Reviews are the "I went" answers (public.attendances: a mood and an optional note) for events the person hosted. A mood is
-worth stars: loved 5, good 4, okay 3, meh 2. The host's own "I went" never counts. Only listed events count (not drafts, not
+worth stars: loved 5, good 4, okay 3, meh 2. The host's own "I went" never counts, and neither does anyone without a ticket
+("I went" is open to any account, so only real guests may move a host's rating). Only listed events count (not drafts, not
 taken down by staff). A guest's name and photo show only if their profile is public and they let everyone see what they
-went to; otherwise the review shows as "A guest". A person who turned "Public profile" off shows nothing here, except to
+went to; otherwise the review shows as "A guest" with the stars only: their note stays where they put it (a private
+attended list is promised to stay private). A person who turned "Public profile" off shows nothing here, except to
 themselves.
 """
 
@@ -29,6 +31,8 @@ Handle = Annotated[str, Path(pattern=r"^[A-Za-z0-9_.]{3,30}$")]
 STARS = "case a.mood when 'loved' then 5 when 'good' then 4 when 'okay' then 3 when 'meh' then 2 end"
 # events someone hosted that count: listed on the site (not a draft, not taken down by staff, not cancelled)
 HOSTED = "e.host_id = %s and e.status in ('published', 'coming', 'soldout') and e.hidden_at is null"
+# a real guest: they hold a ticket for it (tickets has one row per person per event, so this is a quick lookup)
+GUEST = "a.user_id <> e.host_id and exists (select 1 from public.tickets t where t.event_id = a.event_id and t.user_id = a.user_id and t.status = 'going')"
 STARTED = "coalesce(e.starts_on, e.ends_on) <= (now() at time zone 'Asia/Kolkata')::date"
 GALLERY_MAX = 60
 
@@ -45,7 +49,7 @@ def rating_of(db: Connection, host_id) -> tuple[float | None, int]:
     row = db.execute(
         f"""select round(avg({STARS}), 1) as stars, count(*) as n
             from public.attendances a join public.events e on e.id = a.event_id
-            where {HOSTED} and a.mood is not null and a.user_id <> e.host_id""", (host_id,)).fetchone()
+            where {HOSTED} and a.mood is not null and {GUEST}""", (host_id,)).fetchone()
     return (float(row["stars"]) if row["stars"] is not None else None), row["n"]
 
 
@@ -123,12 +127,13 @@ def reviews(handle: Handle, user: OptionalUser, db: Db, before: datetime | None 
         return {"private": True, "reviews": [], "next": None}
     stars, n = rating_of(db, who["id"])
     rows = db.execute(
-        f"""select a.event_id, e.data->>'title' as event_title, a.mood, {STARS} as stars, a.note, a.created_at,
+        f"""select a.event_id, e.data->>'title' as event_title, a.mood, {STARS} as stars,
+                   case when p.public_profile and p.attended_visibility = 'public' then a.note end as note, a.created_at,
                    case when p.public_profile and p.attended_visibility = 'public' then p.handle end as handle,
                    case when p.public_profile and p.attended_visibility = 'public' then p.full_name end as full_name,
                    case when p.public_profile and p.attended_visibility = 'public' then p.avatar_url end as avatar_url
             from public.attendances a join public.events e on e.id = a.event_id join public.profiles p on p.id = a.user_id
-            where {HOSTED} and a.mood is not null and a.user_id <> e.host_id
+            where {HOSTED} and a.mood is not null and {GUEST}
               and (%s::timestamptz is null or a.created_at < %s::timestamptz)
             order by a.created_at desc limit 21""", (who["id"], before, before)).fetchall()
     more = len(rows) > 20
