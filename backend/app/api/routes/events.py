@@ -37,7 +37,8 @@ LISTED = ("published", "coming", "soldout")  # on the Events page; the host can 
 TODAY = "(now() at time zone 'Asia/Kolkata')::date"
 
 FACTS = f"""select id, host_id, status, auto_approve, data->>'type' as type, data->'tickets' as tickets, left(coalesce(nullif(btrim(data->>'title'), ''), 'Event chat'), 120) as title,
-                   coalesce(coalesce(ends_on, starts_on) >= {TODAY}, false) as upcoming, hidden_at is not null as hidden
+                   coalesce(coalesce(ends_on, starts_on) >= {TODAY}, false) as upcoming,
+                   coalesce(coalesce(ends_on, starts_on) >= (now() at time zone 'Asia/Kolkata' - interval '6 hours')::date, true) as door_open, hidden_at is not null as hidden
             from public.events where id = %s"""
 
 
@@ -322,12 +323,19 @@ def set_auto_approve(event_id: EventId, body: AutoApproveIn, user: LoggedIn, db:
     """The planner switches "first come, first served" on or off for their Sponty plan. Switching it on lets in the
     people already waiting, oldest first, while spots last (the rest wait on the waiting list)."""
     ev = own_event(db, event_id, user, lock=True)
+    still_to_come(ev)
     if ev["type"] != "guestlist":
         raise HTTPException(409, "Only Sponty plans ask the planner to approve people")
     db.execute("update public.events set auto_approve = %s where id = %s", (body.on, event_id))
     if body.on and not ev["auto_approve"]:
         fill_spots(db, {**ev, "auto_approve": True})
     return {"auto_approve": body.on}
+
+
+def still_to_come(ev: dict) -> None:
+    """A finished event's guest list is a record: nobody is turned down or taken off it afterwards."""
+    if not ev["upcoming"]:
+        raise HTTPException(409, "This event has already happened")
 
 
 def ticket_of(db: Connection, event_id: str, ticket_id: UUID) -> dict:
@@ -361,6 +369,7 @@ def accept_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> 
 def decline_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> dict:
     """The host says no to a request (or to someone on the waiting list). They are told, and can't ask again."""
     ev = own_event(db, event_id, user, lock=True)
+    still_to_come(ev)
     t = ticket_of(db, event_id, ticket_id)
     if t["status"] not in ("requested", "waitlist"):
         raise HTTPException(404, "No request from that person")
@@ -374,6 +383,7 @@ def remove_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> 
     """The host takes back a spot from someone already going: it frees the spot (for the waiting list) and removes them
     from the chat. They are told."""
     ev = own_event(db, event_id, user, lock=True)
+    still_to_come(ev)
     t = ticket_of(db, event_id, ticket_id)
     if t["status"] != "going":
         raise HTTPException(404, "That person isn't going")
@@ -388,6 +398,8 @@ def door_event(db: Connection, event_id: str, user: CurrentUser) -> dict:
     ev = own_event(db, event_id, user, lock=True)
     if ev["status"] not in LISTED:
         raise HTTPException(409, "This event isn't listed" if ev["status"] == "draft" else "This event was cancelled")
+    if not ev["door_open"]:  # until 6am after the last day, for nights that run past midnight
+        raise HTTPException(409, "Check-in has closed for this event")
     return ev
 
 
