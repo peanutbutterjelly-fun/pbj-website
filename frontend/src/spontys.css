@@ -2221,3 +2221,7 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 /* the bottom bar and the + circle: clear glass, kept light. A little blur, a thin bright rim, a faint shine. No haze or shadow around it. Both together. */
 .sp-pill, .sp-plus:not(:hover):not(.open) { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.05) 100%); -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 0 0 1px rgba(70, 55, 33, 0.1); }
 .sp-plus:hover, .sp-plus.open { box-shadow: 0 0 0 1px rgba(70, 55, 33, 0.1); } /* same thin edge when tapped or pointed at */
+/* the Ask FUN bar: the same clear glass as the bottom bar, so the map and results show through. No cream fade behind it. */
+.fs-dock::before { display: none; }
+.fs-dock .fd-ask { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.05) 100%); -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 0 0 1px rgba(70, 55, 33, 0.1); }
+.fs-dock .fd-ask:focus-within { box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 0 0 3px var(--bread); }
