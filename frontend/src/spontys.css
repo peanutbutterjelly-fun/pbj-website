@@ -2219,5 +2219,5 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 /* the profile type label beside the handle (brand, venue, community): white with a thin border, so it reads apart from the filled badge */
 .bd-type { background: var(--card); color: var(--brown); border: 1px solid var(--brown); }
 /* the bottom bar and the + circle: clear glass. See-through, strong blur, a bright edge and a soft highlight along the top. Both together. */
-.sp-pill, .sp-plus:not(:hover):not(.open) { background: color-mix(in srgb, var(--page) 28%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); border: 1px solid rgba(255, 255, 255, 0.7); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(70, 55, 33, 0.08); }
-.sp-plus:hover, .sp-plus.open { box-shadow: none; } /* no haze around the + either, when tapped or pointed at */
+.sp-pill, .sp-plus:not(:hover):not(.open) { background: color-mix(in srgb, var(--page) 28%, transparent); -webkit-backdrop-filter: blur(18px) saturate(1.6); backdrop-filter: blur(18px) saturate(1.6); border: 1px solid rgba(255, 255, 255, 0.7); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), inset 0 -1px 0 rgba(70, 55, 33, 0.08), 0 6px 16px rgba(70, 55, 33, 0.08); }
+.sp-plus:hover, .sp-plus.open { box-shadow: 0 6px 16px rgba(70, 55, 33, 0.08); } /* the same light haze when tapped or pointed at */
