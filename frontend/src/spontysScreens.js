@@ -72,7 +72,7 @@ export function initScreens(k) {
 
   const invite = async () => {
     const url = inviteLink(account.session() ? k.profile().handle : ""); // your own link when you're signed in
-    try { if (navigator.share) await navigator.share({ title: "PBJ", text: "Hidden gems around Mumbai", url }); else { await navigator.clipboard.writeText(url); toast("Link copied"); } } catch {}
+    try { if (navigator.share) await navigator.share({ title: "PBJ", text: "Join me on PBJ: hidden gems around Mumbai", url }); else { await navigator.clipboard.writeText(url); toast("Link copied"); } } catch {}
   };
 
   // The one reaction button every event card has: shows your pick, opens the Love / Like / Curious tray
