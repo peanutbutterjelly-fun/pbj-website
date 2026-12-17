@@ -169,8 +169,21 @@ def send_doubt(chat_id: UUID, body: DoubtIn, user: LoggedIn, db: Db) -> dict:
     sent = db.execute("select count(*) as n from public.chat_doubts where chat_id = %s and user_id = %s", (chat_id, user.id)).fetchone()["n"]
     if sent >= DOUBT_LIMIT:
         raise HTTPException(429, f"You can ask {DOUBT_LIMIT} questions in one chat")
-    return db.execute("insert into public.chat_doubts (chat_id, user_id, body) values (%s, %s, %s) returning id",
-                      (chat_id, user.id, body.text)).fetchone()
+    doubt = db.execute("insert into public.chat_doubts (chat_id, user_id, body) values (%s, %s, %s) returning id",
+                       (chat_id, user.id, body.text)).fetchone()
+    tell_host(db, chat_id)
+    return doubt
+
+
+def tell_host(db: Connection, chat_id: UUID) -> None:
+    """Rings the host's bell, once until they have seen it: fifty guests with doubts shouldn't mean fifty alerts.
+    The doubt's words stay in the chat."""
+    chat = db.execute("select host_id, event_id, title from public.chats where id = %s for update", (chat_id,)).fetchone()
+    waiting = db.execute("select 1 from public.notifications where user_id = %s and event_id = %s and kind = 'doubt' and read_at is null",
+                         (chat["host_id"], chat["event_id"])).fetchone()
+    if waiting is None:
+        db.execute("insert into public.notifications (user_id, event_id, kind, body) values (%s, %s, 'doubt', %s)",
+                   (chat["host_id"], chat["event_id"], f"Someone going has a private question about {chat['title']}."[:300]))
 
 
 @router.post("/{chat_id}/doubts/{doubt_id}/dismiss", status_code=204)

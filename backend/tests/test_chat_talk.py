@@ -99,6 +99,23 @@ def test_a_doubt_is_private_and_answering_it_posts_an_update(api):
     assert c.post(url, json={"text": "Fourth"}, headers=token(a)).status_code == 429
 
 
+def test_a_new_doubt_rings_the_hosts_bell_once_until_seen(api):
+    c, pg, host, a, b, _, chat, _ = setup(api, "n1")
+    url = f"/api/chats/{chat}/doubts"
+
+    def bell():
+        return [n for n in c.get("/api/me/notifications", headers=token(host)).json()["notifications"] if n["kind"] == "doubt"]
+
+    c.post(url, json={"text": "Secret question"}, headers=token(a))
+    c.post(url, json={"text": "Another"}, headers=token(b))
+    assert len(bell()) == 1 and "Secret question" not in str(bell())
+    assert [n for n in c.get("/api/me/notifications", headers=token(a)).json()["notifications"] if n["kind"] == "doubt"] == []
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.notifications set read_at = now() where user_id = %s", (host,))
+    c.post(url, json={"text": "Later one"}, headers=token(a))
+    assert len(bell()) == 2
+
+
 def test_a_host_cannot_touch_another_chats_doubts_or_questions(api):
     c, _, host, a, _, _, chat, _ = setup(api, "d2")
     _, _, host2, _, _, _, chat2, _ = setup(api, "d3")

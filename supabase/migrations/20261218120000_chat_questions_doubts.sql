@@ -45,3 +45,9 @@ alter table public.messages
   add column question_id bigint references public.chat_questions (id) on delete cascade,
   add column from_doubts boolean not null default false;
 create index messages_question_id_idx on public.messages (question_id) where question_id is not null;
+
+-- A new doubt also rings the host's bell. The note never carries the doubt's words.
+alter table public.notifications drop constraint if exists notifications_kind_check;
+alter table public.notifications add constraint notifications_kind_check
+  check (kind in ('requested', 'joined', 'accepted', 'declined', 'removed', 'waitlisted', 'spot_open', 'event_alert', 'reminder',
+                  'friend_activity', 'comment', 'changed', 'cancelled', 'saved_low', 'saved_soldout', 'saved_ended', 'doubt'));
