@@ -734,11 +734,12 @@ export function initScreens(k) {
       const ans = document.createElement("div"); ans.className = "as-answer fs-card"; ans.dataset.q = q; box.append(ans);
       if (events.length) {
         const main = events.length > 4 ? events.slice(0, 3) : events, rest = events.slice(main.length); shown = events.slice();
-        ans.innerHTML = `<h2 class="fs-h">${esc(q)}</h2>${main.map((e, i) => evBig(e, i + 1)).join("")}
+        ans.innerHTML = `<h2 class="fs-h cut">${esc(q)}</h2>${main.map((e, i) => evBig(e, i + 1)).join("")}
           <div class="fs-help"><span>Was this helpful?</span><button type="button" class="fs-th" data-th="up" aria-label="Yes">${ic("thumb", "1.4em")}</button><button type="button" class="fs-th dn" data-th="down" aria-label="No">${ic("thumb", "1.4em")}</button></div>
           ${rest.length ? `<details class="fs-more"><summary>${plural(rest.length, "more event")} we considered</summary><div class="fd-results">${rest.map((e, i) => evBig(e, main.length + i + 1)).join("")}</div></details>` : ""}
           <button type="button" class="btn fs-find" data-find>find more</button>`;
         addPins(main); flyTo(fitView(pins.map((p) => [p.x, p.y]))); setChips(events, q);
+        k.cut?.(ans); // the question at the top is cut like the site headlines
         // the map only pins the events listed: opening "more events we considered" adds theirs, closing it takes them away
         ans.querySelector(".fs-more")?.addEventListener("toggle", () => {
           if (ans !== [...res.querySelectorAll(".as-answer.fs-card")].at(-1)) return; // an older answer: the map has moved on
