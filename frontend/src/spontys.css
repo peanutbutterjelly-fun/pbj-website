@@ -398,7 +398,7 @@ a.sp-zoom { cursor: pointer; }
 .fd-top { position: sticky; top: 0; z-index: 30; margin: 0 calc(var(--padx) * -1) 0.6em; padding: 0.9em var(--padx) 0.7em; background: color-mix(in srgb, var(--page) 86%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .fd-top.msg { position: static; background: none; backdrop-filter: none; margin-bottom: 1.6em; }
 /* soft fade where content slides under the bottom bar */
-body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--dock) * 12); z-index: 45; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--page) 72%); }
+/* (the cream fade across the bottom of the page is gone: the glass bar needs the page to show through, not a haze) */
 .sp-pill, .sp-plus { background: color-mix(in srgb, var(--page) 80%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .sp-plus:hover, .sp-plus.open { background: var(--bread); }
 .pl-back { z-index: 55; } .sp-dock { z-index: 60; }
