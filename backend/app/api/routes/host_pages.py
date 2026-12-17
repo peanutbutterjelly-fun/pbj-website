@@ -34,7 +34,8 @@ HOSTED = "e.host_id = %s and e.status in ('published', 'coming', 'soldout') and 
 # a real guest: they hold a ticket for it (tickets has one row per person per event, so this is a quick lookup)
 GUEST = "a.user_id <> e.host_id and exists (select 1 from public.tickets t where t.event_id = a.event_id and t.user_id = a.user_id and t.status = 'going')"
 STARTED = "coalesce(e.starts_on, e.ends_on) <= (now() at time zone 'Asia/Kolkata')::date"
-GALLERY_MAX = 60
+GALLERY_MAX = 60  # what everyone sees
+MY_GALLERY_MAX = 300  # what the host can curate (hidden ones included)
 
 
 def person(db: Connection, handle: str, user) -> dict | None:
@@ -63,8 +64,9 @@ def card(handle: Handle, user: OptionalUser, db: Db) -> dict:
     return {"private": False, "account_type": who["account_type"], "rating": stars, "ratings": n, "events_hosted": hosted}
 
 
-def gallery_photos(db: Connection, host_id) -> list[dict]:
-    """Every photo this host's Gallery could show, hidden ones included: recap photos first, then the events' own pictures."""
+def gallery_photos(db: Connection, host_id, limit: int = MY_GALLERY_MAX, skip: frozenset = frozenset()) -> list[dict]:
+    """The photos this host's Gallery could show, recap photos first, then the events' own pictures. `skip` leaves out hidden
+    ones before counting, so hiding a photo lets the next one in."""
     rows = db.execute(
         f"""select e.id as event_id, e.data->>'title' as title, coalesce(e.starts_on, e.ends_on) as day,
                    coalesce(r.photos, '{{}}') as recap, coalesce(
@@ -76,7 +78,7 @@ def gallery_photos(db: Connection, host_id) -> list[dict]:
     for first in ("recap", "pictures"):  # their recap photos lead, the events' own pictures follow
         for row in rows:
             for url in row[first]:
-                if url and url not in seen and len(photos) < GALLERY_MAX:
+                if url and url not in seen and url not in skip and len(photos) < limit:
                     seen.add(url)
                     photos.append({"url": url, "event_id": row["event_id"], "title": row["title"]})
     return photos
@@ -92,7 +94,7 @@ def gallery(handle: Handle, user: OptionalUser, db: Db) -> dict:
     if who is None:
         return {"private": True, "photos": []}
     hidden = hidden_urls(db, who["id"])  # photos the host chose to hide are left out for everyone
-    return {"private": False, "photos": [p for p in gallery_photos(db, who["id"]) if p["url"] not in hidden]}
+    return {"private": False, "photos": gallery_photos(db, who["id"], GALLERY_MAX, frozenset(hidden))}
 
 
 class PhotoIn(BaseModel):

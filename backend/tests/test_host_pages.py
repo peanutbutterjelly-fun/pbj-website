@@ -151,6 +151,18 @@ def test_hiding_a_photo_removes_it_from_the_public_gallery_only(api):
     assert len(c.get("/api/people/hp_host7/gallery").json()["photos"]) == 2
 
 
+def test_hiding_a_photo_lets_the_next_one_in(api):
+    c, pg = api
+    host = person(pg, "hp_host11")
+    eid = past_event(pg, host)
+    many = [f"https://img.example/p{i}.jpg" for i in range(62)]
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.events set data = jsonb_set(data, '{images}', %s::jsonb) where id = %s", (json.dumps(many), eid))
+    assert [p["url"] for p in c.get("/api/people/hp_host11/gallery").json()["photos"]] == many[:60]
+    assert c.put("/api/me/gallery/hidden", json={"url": many[0]}, headers=token(host)).status_code == 204
+    assert c.put("/api/me/gallery/hidden", json={"url": many[61]}, headers=token(host)).status_code == 204  # past the first 60: still yours to hide
+    assert [p["url"] for p in c.get("/api/people/hp_host11/gallery").json()["photos"]] == many[1:61]
+
 
 def test_hiding_rules(api):
     c, pg = api
