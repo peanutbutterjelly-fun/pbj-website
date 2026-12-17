@@ -2233,3 +2233,5 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 .pp-bar { grid-row: 3; grid-column: 1; position: relative; z-index: 1; }
 /* Find people: rows fade out softly as they reach the title, instead of being cut off flat. */
 .pp-list { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em); mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em); }
+/* Ask FUN results on phones and tablets: the sheet ends in rounded corners at the bottom too, not a flat cut. */
+@media (max-width: 991px) { .fs-sheet { border-bottom: 1px solid var(--line); border-radius: 30px; margin-bottom: 1em; } }
