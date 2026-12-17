@@ -7,11 +7,20 @@
 import { EVENTS } from "./eventsData.js";
 import { today } from "./assistant.js";
 
+/** What a profile is. Free to pick: no approval. (Only the PBJ Exclusive Host badge is checked by the team.) */
+export const ACCOUNT_TYPES = {
+  person: { label: "Person", blurb: "Just you." },
+  venue: { label: "Venue", blurb: "A place that hosts events." },
+  brand: { label: "Brand", blurb: "A business, label or studio." },
+  community: { label: "Community", blurb: "A group that meets up often." },
+};
+export const TYPE_ORDER = ["person", "venue", "brand", "community"];
+
 export const BADGES = {
   exclusive: { label: "PBJ Exclusive Host", blurb: "Hand-picked by PBJ. A paid host at the top of the lineup." },
   pro: { label: "Professional Host", blurb: "Runs events for a living." },
-  newbie: { label: "Newbie Host", blurb: "Just started hosting. Come and cheer them on." },
-  sponty: { label: "Sponty Planner", blurb: "Throws together spontaneous plans. Free to join." },
+  newbie: { label: "Newbie Host", blurb: "Just started hosting." },
+  sponty: { label: "Sponty Planner", blurb: "Turns dull evenings into last-minute plans." },
   vibes: { label: "Here For The Vibes", blurb: "Here to browse, join and soak it all in." },
 };
 export const BADGE_ORDER = ["exclusive", "pro", "newbie", "sponty", "vibes"];
@@ -49,13 +58,13 @@ export const PAST = [
 
 // Each account. attended = ids from PAST (or titles from the Events lineup) they went to.
 export const PEOPLE = [
-  { handle: "@pbj", name: "PBJ HQ", badge: "exclusive", area: "Bandra West", joined: "Mar 2026", followers: 1280, following: 12, bio: "The team behind PeanutButterJelly.fun. We mine hidden gems around Mumbai and throw a few of our own.", attended: ["p4", "p6", "p9"] },
-  { handle: "@clayandchai", name: "Clay & Chai Studio", badge: "exclusive", area: "Kala Ghoda", joined: "Apr 2026", followers: 640, following: 31, bio: "A courtyard studio in Kala Ghoda. Wobbly mugs, warm chai, no experience needed.", attended: ["p10", "p5"] },
-  { handle: "@sunsetsessions", name: "Sunset Sessions", badge: "exclusive", area: "Bandra West", joined: "Apr 2026", followers: 920, following: 20, bio: "Live music on a rooftop above a bookshop. Grab a cushion, stay till the last song.", attended: ["p6", "p8"] },
-  { handle: "@openmicmasala", name: "Open Mic Masala", badge: "pro", area: "Andheri West", joined: "May 2026", followers: 410, following: 44, bio: "Ten fresh comics, five minutes each, zero mercy. Every other Saturday.", attended: ["p5", "p17"] },
-  { handle: "@vinylspin", name: "Vinyl Swap & Spin", badge: "pro", area: "Lower Parel", joined: "May 2026", followers: 230, following: 18, bio: "Bring a record, swap a record. Crate diggers and slow-dance people welcome.", attended: ["p5", "p15"] },
-  { handle: "@bunmaskawalks", name: "Bun Maska Walks", badge: "pro", area: "Fort", joined: "Jun 2026", followers: 260, following: 27, bio: "Heritage food walks through old Mumbai. Comfortable shoes, empty stomach.", attended: ["p2", "p11"] },
-  { handle: "@midnightshorts", name: "Midnight Shorts", badge: "newbie", area: "Versova", joined: "Sep 2026", followers: 85, following: 52, bio: "Short films from Mumbai makers, projected on a bedsheet. Just getting started.", attended: ["p17", "p9"] },
+  { handle: "@pbj", type: "brand", rating: 4.9, name: "PBJ HQ", badge: "exclusive", area: "Bandra West", joined: "Mar 2026", followers: 1280, following: 12, bio: "The team behind PeanutButterJelly.fun. We mine hidden gems around Mumbai and throw a few of our own.", attended: ["p4", "p6", "p9"] },
+  { handle: "@clayandchai", type: "venue", rating: 4.8, name: "Clay & Chai Studio", badge: "exclusive", area: "Kala Ghoda", joined: "Apr 2026", followers: 640, following: 31, bio: "A courtyard studio in Kala Ghoda. Wobbly mugs, warm chai, no experience needed.", attended: ["p10", "p5"] },
+  { handle: "@sunsetsessions", type: "venue", rating: 4.7, name: "Sunset Sessions", badge: "exclusive", area: "Bandra West", joined: "Apr 2026", followers: 920, following: 20, bio: "Live music on a rooftop above a bookshop. Grab a cushion, stay till the last song.", attended: ["p6", "p8"] },
+  { handle: "@openmicmasala", type: "community", rating: 4.5, name: "Open Mic Masala", badge: "pro", area: "Andheri West", joined: "May 2026", followers: 410, following: 44, bio: "Ten fresh comics, five minutes each, zero mercy. Every other Saturday.", attended: ["p5", "p17"] },
+  { handle: "@vinylspin", type: "community", rating: 4.4, name: "Vinyl Swap & Spin", badge: "pro", area: "Lower Parel", joined: "May 2026", followers: 230, following: 18, bio: "Bring a record, swap a record. Crate diggers and slow-dance people welcome.", attended: ["p5", "p15"] },
+  { handle: "@bunmaskawalks", type: "brand", rating: 4.6, name: "Bun Maska Walks", badge: "pro", area: "Fort", joined: "Jun 2026", followers: 260, following: 27, bio: "Heritage food walks through old Mumbai. Comfortable shoes, empty stomach.", attended: ["p2", "p11"] },
+  { handle: "@midnightshorts", type: "community", name: "Midnight Shorts", badge: "newbie", area: "Versova", joined: "Sep 2026", followers: 85, following: 52, bio: "Short films from Mumbai makers, projected on a bedsheet. Just getting started.", attended: ["p17", "p9"] },
   { handle: "@sketchandsip", name: "Priya · Sketch & Sip", badge: "newbie", area: "Bandra West", joined: "Sep 2026", followers: 60, following: 70, bio: "Sketchbook in one hand, drink in the other. My first time hosting, be gentle!", attended: ["p2", "p3", "p5"] },
   { handle: "@boardgamekabir", name: "Kabir Shah", badge: "newbie", area: "Khar", joined: "Oct 2026", followers: 38, following: 61, bio: "Board game nerd learning to host. Snacks are on me.", attended: ["p7", "p8"] },
   { handle: "@aarav.plans", name: "Aarav Mehta", badge: "sponty", area: "Colaba", joined: "Jun 2026", followers: 150, following: 98, bio: "Plans made at 9pm, happening at 6am. Cycling, football, anything outdoors.", attended: ["p13", "p9", "p5"] },
