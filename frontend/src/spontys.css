@@ -2266,8 +2266,8 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 .dp-day:focus-visible, .dp-arrow:focus-visible, .dp-clear:focus-visible, .sp-counts [data-count]:focus-visible,
 .pv-picks input:focus-visible, .bd-wheel:focus-visible, .cm-form textarea:focus-visible,
 .sp-form .hs-kind:has(input:focus-visible), .bd-opt:has(input:focus-visible), .sp-form .hs-time:has(input:focus-visible),
-.wd-card:has(.wd-moods) .wd-mood:has(input:focus-visible) { outline: 1px solid #F0A830; outline-offset: 2px; }
-.hs-code .dd-menu button:focus-visible { outline: 1px solid #F0A830; outline-offset: -2px; }
+.wd-card:has(.wd-moods) .wd-mood:has(input:focus-visible) { outline: 1.5px solid #F0A830; outline-offset: 2px; }
+.hs-code .dd-menu button:focus-visible { outline: 1.5px solid #F0A830; outline-offset: -2px; }
 /* text boxes and dropdown buttons: the border itself turns orange instead of a thick ring */
 .sp-in:focus, .sp-form input:focus, .sp-form textarea:focus, .dd-btn:focus-visible, .dp-btn:focus-visible, .dp.open .dp-btn,
 .sp-form .hs-field input:focus, .fb-form textarea:focus { outline: none; border-color: #F0A830; }

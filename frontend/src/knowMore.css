@@ -181,4 +181,4 @@
 }
 
 /* keyboard-focus outlines: one thin orange line, like the search bars */
-.km-next:focus-visible, .km-card:focus-visible, .km-btn:focus-visible { outline: 1px solid #F0A830; outline-offset: 3px; }
+.km-next:focus-visible, .km-card:focus-visible, .km-btn:focus-visible { outline: 1.5px solid #F0A830; outline-offset: 3px; }
