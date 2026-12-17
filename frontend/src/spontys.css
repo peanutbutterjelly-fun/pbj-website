@@ -2237,4 +2237,5 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 @media (max-width: 991px) { .fs-sheet { border-bottom: 1px solid var(--line); border-radius: 30px; margin-bottom: 1em; } }
 /* the follow-up pills under the Ask FUN results: no ring or coloured border when tapped or selected (a faint yellow fill shows it instead), and a lighter shadow. */
 .fs-chip { box-shadow: 0 2px 8px rgba(70, 55, 33, 0.05); }
-.fs-chip:hover, .fs-chip:focus, .fs-chip:focus-visible, .fs-chip:active { outline: none; border-color: transparent; background: color-mix(in srgb, var(--bread) 45%, var(--page)); } /* light yellow, no border: the same rule as everywhere else */
+.fs-chip:hover { background: var(--bread); } /* hover stays as it was */
+.fs-chip:focus, .fs-chip:focus-visible, .fs-chip:active { outline: none; background: var(--bread); border-color: transparent; } /* tapped or picked: palette yellow, no border, like every other picked tile */
