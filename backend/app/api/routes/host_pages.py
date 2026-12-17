@@ -110,7 +110,7 @@ def my_gallery(user: LoggedIn, db: Db) -> dict:
 
 @me_router.put("/gallery/hidden", status_code=204)
 def hide_photo(body: PhotoIn, user: LoggedIn, db: Db) -> Response:
-    if body.url not in {p["url"] for p in gallery_photos(db, user.id)}:
+    if body.url not in {p["url"] for p in gallery_photos(db, user.id, limit=100_000)}:  # any of your photos, not only the first 300
         raise HTTPException(404, "That photo isn't in your Gallery")
     db.execute("insert into public.hidden_gallery_photos (user_id, url) values (%s, %s) on conflict do nothing", (user.id, body.url))
     return Response(status_code=204)
