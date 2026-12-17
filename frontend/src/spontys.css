@@ -2235,3 +2235,7 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 .pp-list { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em); mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em); }
 /* Ask FUN results on phones and tablets: the sheet ends in rounded corners at the bottom too, not a flat cut. */
 @media (max-width: 991px) { .fs-sheet { border-bottom: 1px solid var(--line); border-radius: 30px; margin-bottom: 1em; } }
+/* the follow-up pills under the Ask FUN results: no ring or coloured border when tapped or selected (a faint yellow fill shows it instead), and a lighter shadow. */
+.fs-chip { box-shadow: 0 2px 8px rgba(70, 55, 33, 0.05); }
+.fs-chip:focus, .fs-chip:focus-visible, .fs-chip:active { outline: none; border-color: var(--line); background: color-mix(in srgb, var(--bread) 45%, var(--card)); }
+.fs-chip:hover { background: var(--bread); }
