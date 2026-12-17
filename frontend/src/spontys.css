@@ -2218,5 +2218,5 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 .mp-list:has(> .gl-note) { padding-top: 1em; }
 /* the profile type label beside the handle (brand, venue, community): white with a thin border, so it reads apart from the filled badge */
 .bd-type { background: var(--card); color: var(--brown); border: 1px solid var(--brown); }
-/* the bottom bar and the + circle: slightly see-through, with a soft blur, so the page peeks through. Both together. */
-.sp-pill, .sp-plus:not(:hover):not(.open) { background: color-mix(in srgb, var(--page) 85%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+/* the bottom bar and the + circle: see-through (about half), with a soft blur, so the page peeks through. Both together. */
+.sp-pill, .sp-plus:not(:hover):not(.open) { background: color-mix(in srgb, var(--page) 55%, transparent); -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2); }
