@@ -1378,7 +1378,8 @@ html.intro .intro-swirl {
 .ev-win-wrap .ev-win, .ev-win-wrap .ev-win-in { min-width: 0; }
 
 /* An event published in the host dashboard (preview): its cover on the poster */
-.ev-poster.ev-cover { background-size: cover; background-position: center; background-color: var(--bread); box-shadow: none; transition: none; }
+.ev-poster.ev-cover { background-color: var(--bread); box-shadow: none; transition: none; }
+.ev-poster.ev-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 
 /* Sign in card (top bar): email box, one big button, a status line. Same rounded, bouncy look as the other cards */
 .tb-pop[data-menu="account"] { width: 19em; }

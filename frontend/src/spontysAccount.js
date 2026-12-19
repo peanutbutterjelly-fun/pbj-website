@@ -8,6 +8,7 @@
 //   - a change that hasn't reached the server yet is marked "dirty", and is never overwritten by what the server says (it is sent again)
 //   - the copy remembers whose account it belongs to; signing out clears it (and the rest of this browser's Spontys data)
 import { authReady, apiReady, client, hasSavedSession, cameFromLink, sendLink, signOut, takeNext, fetchMe, saveMe, onAuthChange, deleteAccount, googleButtonHtml, wireGoogle } from "./auth.js";
+import { openSigninCard } from "./signinCard.js";
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { PREFIX, read, write, clearAll } from "./spontysStore.js";
 import { currentKind } from "./hostKinds.js";
@@ -224,6 +225,8 @@ export function initAccount({ esc, toast, onProfile }) {
   function openSheet(msg = "") {
     if (!configured()) { toast("Sign-in isn't connected yet"); return; }
     start();
+    // Signed out, the one shared sign-in card opens (the same card as the home page's top nav)
+    if (!session) { openSigninCard({ message: msg }); return; }
     document.querySelector(".wd-back.si")?.remove();
     const back = document.createElement("div"); back.className = "wd-back si";
     const draw = () => {
