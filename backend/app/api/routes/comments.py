@@ -1,6 +1,8 @@
 """Comments on events.
   - GET    /api/events/{id}/comments   the comments on an event, newest first (anyone who may see the event)
   - POST   /api/events/{id}/comments   write one (signed in); the event's host gets a note in the bell
+                                        with parent_id: the host's answer to a comment (host only, one level
+                                        deep); the comment's writer gets a note in the bell instead
   - DELETE /api/comments/{id}          the writer, or the event's host, takes one down
   - GET/POST /api/posts/{key}/comments   the same for a post (key: "post:<post id>" for a real post, "post:t3" for a shared sample
                                           post, "mine:<your id>:<post id>" for one kept on your device)
@@ -34,6 +36,7 @@ EVENT_ID = re.compile(r"^[a-z0-9-]{3,40}$")
 
 class CommentIn(BaseModel):
     body: str = Field(min_length=1, max_length=500)
+    parent_id: int | None = Field(default=None, ge=1)  # set when this is the host's answer to a comment
 
 
 def _event(db: Connection, event_id: str, viewer) -> dict:
@@ -72,16 +75,30 @@ def _post(db: Connection, key: str, viewer, writing: bool = False):
 
 
 def _shape(r: dict, viewer_id, host_id) -> dict:
-    return {"id": r["id"], "body": r["body"], "at": r["created_at"],
+    return {"id": r["id"], "body": r["body"], "at": r["created_at"], "parent_id": r["parent_id"],
             "by": {"handle": r["handle"], "full_name": r["full_name"], "avatar_url": r["avatar_url"]},
-            "mine": r["user_id"] == viewer_id, "can_delete": viewer_id is not None and viewer_id in (r["user_id"], host_id)}
+            "mine": r["user_id"] == viewer_id, "by_host": host_id is not None and r["user_id"] == host_id,
+            "can_delete": viewer_id is not None and viewer_id in (r["user_id"], host_id),
+            "can_reply": viewer_id is not None and viewer_id == host_id and r["parent_id"] is None}
+
+
+def _parent(db: Connection, parent_id: int, user, host_id, where: str, subject) -> dict:
+    """The comment being answered. Only the host (or a post's writer) replies, and only to a top-level comment."""
+    if host_id is None or user.id != host_id:
+        raise HTTPException(403, "Only the host can reply to a comment")
+    row = db.execute(f"select user_id, parent_id from public.event_comments where id = %s and {where} = %s", (parent_id, subject)).fetchone()
+    if row is None:
+        raise HTTPException(404, "Comment not found")
+    if row["parent_id"] is not None:
+        raise HTTPException(409, "You can reply to a comment, but not to a reply")
+    return row
 
 
 @router.get("/events/{event_id}/comments")
 def list_comments(event_id: EventId, viewer: OptionalUser, db: Db) -> dict:
     ev = _event(db, event_id, viewer)
     rows = db.execute(
-        """select c.id, c.body, c.created_at, c.user_id, p.handle, p.full_name, p.avatar_url
+        """select c.id, c.body, c.created_at, c.user_id, c.parent_id, p.handle, p.full_name, p.avatar_url
            from public.event_comments c join public.profiles p on p.id = c.user_id
            where c.event_id = %s order by c.id desc limit %s""", (event_id, SHOWN)).fetchall()
     n = db.execute("select count(*) as n from public.event_comments where event_id = %s", (event_id,)).fetchone()["n"]
@@ -91,6 +108,7 @@ def list_comments(event_id: EventId, viewer: OptionalUser, db: Db) -> dict:
 @router.post("/events/{event_id}/comments", status_code=201)
 def add_comment(event_id: EventId, body: CommentIn, user: LoggedIn, db: Db) -> dict:
     ev = _event(db, event_id, user)
+    parent = _parent(db, body.parent_id, user, ev["host_id"], "event_id", event_id) if body.parent_id is not None else None
     text = body.body.strip()
     if not text:
         raise HTTPException(422, "Write something first")
@@ -100,35 +118,44 @@ def add_comment(event_id: EventId, body: CommentIn, user: LoggedIn, db: Db) -> d
     me = db.execute("select handle, full_name, avatar_url from public.profiles where id = %s", (user.id,)).fetchone()
     if me is None or not me["handle"]:
         raise HTTPException(409, "Finish setting up your profile first")
-    row = db.execute("insert into public.event_comments (event_id, user_id, body) values (%s, %s, %s) returning id, created_at", (event_id, user.id, text)).fetchone()
+    row = db.execute("insert into public.event_comments (event_id, user_id, body, parent_id) values (%s, %s, %s, %s) returning id, created_at, parent_id",
+                     (event_id, user.id, text, body.parent_id)).fetchone()
+    who = (me["full_name"] or "").strip() or me["handle"]
     # the host hears about it (not about their own comments), unless they switched "Comments" off in Settings
     if ev["host_id"] != user.id and db.execute("select 1 from public.profiles where id = %s and notify_comments", (ev["host_id"],)).fetchone():
-        who = (me["full_name"] or "").strip() or me["handle"]
         db.execute(
             """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
                values (%s, %s, 'comment', left(%s, 300), %s) on conflict do nothing""",
             (ev["host_id"], event_id, f"{who} commented on {ev['title'] or 'your event'}: {text}", f"comment:{row['id']}"),
+        )
+    # a host's answer: the person who asked hears about it (not about answers to their own), with the same Settings switch
+    if parent is not None and parent["user_id"] != user.id and db.execute("select 1 from public.profiles where id = %s and notify_comments", (parent["user_id"],)).fetchone():
+        db.execute(
+            """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
+               values (%s, %s, 'comment', left(%s, 300), %s) on conflict do nothing""",
+            (parent["user_id"], event_id, f"{who} (the host) replied to your comment on {ev['title'] or 'an event'}: {text}", f"comment:{row['id']}"),
         )
     return _shape({**row, "body": text, "user_id": user.id, **me}, user.id, ev["host_id"])
 
 
 def _list(db: Connection, where: str, arg, viewer, host_id) -> dict:
     rows = db.execute(
-        f"""select c.id, c.body, c.created_at, c.user_id, p.handle, p.full_name, p.avatar_url
+        f"""select c.id, c.body, c.created_at, c.user_id, c.parent_id, p.handle, p.full_name, p.avatar_url
             from public.event_comments c join public.profiles p on p.id = c.user_id
             where {where} order by c.id desc limit %s""", (arg, SHOWN)).fetchall()
     n = db.execute(f"select count(*) as n from public.event_comments c where {where}", (arg,)).fetchone()["n"]
     return {"count": n, "comments": [_shape(r, viewer.id if viewer else None, host_id) for r in rows]}
 
 
-def _write(db: Connection, user, where_col: str, subject, text: str) -> tuple[dict, dict]:
+def _write(db: Connection, user, where_col: str, subject, text: str, parent_id: int | None = None) -> tuple[dict, dict]:
     recent = db.execute("select count(*) as n from public.event_comments where user_id = %s and created_at > now() - interval '1 hour'", (user.id,)).fetchone()["n"]
     if recent >= HOURLY:
         raise HTTPException(429, "That's a lot of comments in an hour. Try again a little later.")
     me = db.execute("select handle, full_name, avatar_url from public.profiles where id = %s", (user.id,)).fetchone()
     if me is None or not me["handle"]:
         raise HTTPException(409, "Finish setting up your profile first")
-    row = db.execute(f"insert into public.event_comments ({where_col}, user_id, body) values (%s, %s, %s) returning id, created_at", (subject, user.id, text)).fetchone()
+    row = db.execute(f"insert into public.event_comments ({where_col}, user_id, body, parent_id) values (%s, %s, %s, %s) returning id, created_at, parent_id",
+                     (subject, user.id, text, parent_id)).fetchone()
     return row, me
 
 
@@ -141,10 +168,12 @@ def list_post_comments(key: PostKey, viewer: OptionalUser, db: Db) -> dict:
 @router.post("/posts/{key}/comments", status_code=201)
 def add_post_comment(key: PostKey, body: CommentIn, user: LoggedIn, db: Db) -> dict:
     author = _post(db, key, user, writing=True)
+    if body.parent_id is not None:
+        _parent(db, body.parent_id, user, author, "post_key", key)
     text = body.body.strip()
     if not text:
         raise HTTPException(422, "Write something first")
-    row, me = _write(db, user, "post_key", key, text)
+    row, me = _write(db, user, "post_key", key, text, body.parent_id)
     return _shape({**row, "body": text, "user_id": user.id, **me}, user.id, author)
 
 
