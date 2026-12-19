@@ -806,18 +806,35 @@ export function initScreens(k) {
     if (!pe) { document.title = "Not found — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that person</h2><p class="sp-sub">They may have changed their handle.</p><a class="btn" href="#/">Back to the thread</a></section>`; return; }
     document.title = `${pe.name} — PeanutButterJelly.fun`;
     const hosted = hostedOf(pe), att = attendedOf(pe), up = hosted.filter((e) => !isPast(e)), past = hosted.filter(isPast);
-    const posts = POSTS.filter((po) => po.by === h), view = ptab[h] || (posts.length ? "posts" : hosted.length ? "hosted" : "attended"), on = isF(h), plans = posts.filter((po) => po.plan);
+    // A real member who also hosts events keeps their photo and posts on the server (the same reads renderMember uses),
+    // so the host view must not paint the placeholder avatar or an empty posts tab over them.
+    const key = slug.toLowerCase(), mem = pe.real ? members.get(key) : null;
+    if (pe.real && mem === undefined && !memberTried.has(key) && /^[A-Za-z0-9_.]{3,30}$/.test(slug)) {
+      memberTried.add(key);
+      const API = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+      fetch(`${API}/api/people/${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : null))
+        .then((p) => { members.set(key, p); if (p && app.isConnected && location.hash.toLowerCase().startsWith("#/u/" + key)) renderPerson(slug); }).catch(() => {});
+    }
+    const avatar = mem ? safeImg(mem.avatar_url) : "";
+    const srv = pe.real ? (account.session() ? postsFor(h) : false) : null; // their server posts (false = signed out, null = still loading)
+    const posts = pe.real ? (srv && !srv.private ? srv.posts : []) : POSTS.filter((po) => po.by === h);
+    const view = ptab[h] || (posts.length ? "posts" : hosted.length ? "hosted" : "attended"), on = isF(h), plans = POSTS.filter((po) => po.by === h && po.plan);
     const sect = (t, rows) => rows.length ? `<h3 class="pe-h">${t}</h3><div class="fd-results">${rows.map(evRow).join("")}</div>` : "";
     app.innerHTML = `<a class="back" href="#/">← Back to the thread</a><div class="pe-cols"><div class="pe-left">
-      <section class="sp-card sp-head pe-head"><div class="pe-av">${bread({ name: pe.name })}</div><div class="pe-info">
+      <section class="sp-card sp-head pe-head"><div class="pe-av">${avatar ? `<img class="th-pic" src="${esc(avatar)}" alt="" />` : bread({ name: pe.name })}</div><div class="pe-info">
         <div class="sp-name"><h1 class="cut">${esc(pe.name)}</h1></div>
         <div class="sp-idrow"><p class="sp-handle">${esc(pe.handle)}</p>${bdg(pe.badge)}</div>
         <div class="sp-counts pe-counts"><div role="button" tabindex="0" data-count="hosted"><b>${hosted.length}</b><span>hosted</span></div><div role="button" tabindex="0" data-count="attended"><b>${att.length}</b><span>attended</span></div><div role="button" tabindex="0" data-count="followers"><b data-fc="${esc(h)}">${pe.followers + (on ? 1 : 0)}</b><span>followers</span></div><div role="button" tabindex="0" data-count="following"><b>${pe.following}</b><span>following</span></div></div>
         <p class="sp-bio">${esc(pe.bio)}</p><p class="sp-meta">${pe.area ? esc(pe.area) + ", " : ""}Mumbai · joined ${esc(pe.joined)}</p>
         <div class="pe-btns">${fBtn(h, "big")}</div></div></section></div><div class="pe-right">
-      <div class="pe-seg" role="tablist"><button type="button" role="tab" class="${view === "posts" ? "on" : ""}" data-pt="posts" aria-selected="${view === "posts"}">Posts <b>${posts.length}</b></button><button type="button" role="tab" class="${view === "hosted" ? "on" : ""}" data-pt="hosted" aria-selected="${view === "hosted"}">Hosted <b>${hosted.length}</b></button><button type="button" role="tab" class="${view === "attended" ? "on" : ""}" data-pt="attended" aria-selected="${view === "attended"}">Attended <b>${att.length}</b></button></div>
+      <div class="pe-seg" role="tablist"><button type="button" role="tab" class="${view === "posts" ? "on" : ""}" data-pt="posts" aria-selected="${view === "posts"}">Posts ${pe.real && !(srv && !srv.private) ? "" : `<b>${posts.length}</b>`}</button><button type="button" role="tab" class="${view === "hosted" ? "on" : ""}" data-pt="hosted" aria-selected="${view === "hosted"}">Hosted <b>${hosted.length}</b></button><button type="button" role="tab" class="${view === "attended" ? "on" : ""}" data-pt="attended" aria-selected="${view === "attended"}">Attended <b>${att.length}</b></button></div>
       <div class="pe-list">${view === "posts"
-        ? (posts.length ? `<div class="pe-posts">${thread(posts)}</div>` : `<div class="empty"><h2>No posts yet</h2><p>${esc(pe.name)} hasn't posted anything yet.</p></div>`)
+        ? (pe.real
+          ? (srv === false ? signInCard(`See ${pe.name}'s posts`)
+            : srv?.private ? `<div class="empty"><h2>This profile is private</h2><p>${esc(pe.name)} shares their posts with nobody for now.</p></div>`
+            : !srv ? `<p class="sp-sub">Loading posts…</p>`
+            : srv.posts.length ? `<div class="pe-posts">${srv.posts.map(ownPost).join("")}${moreBtn(h, srv)}</div>` : `<div class="empty"><h2>No posts yet</h2><p>${esc(pe.name)} hasn't posted anything yet.</p></div>`)
+          : posts.length ? `<div class="pe-posts">${thread(posts)}</div>` : `<div class="empty"><h2>No posts yet</h2><p>${esc(pe.name)} hasn't posted anything yet.</p></div>`)
         : view === "hosted"
         ? (hosted.length ? sect("Coming up", up) + sect("Past events", past) : `<div class="empty"><h2>No events hosted yet</h2><p>${esc(pe.name)} hasn't hosted anything yet. Check out what they went to.</p></div>`) + (plans.length ? `<h3 class="pe-h">Open plans</h3>${plans.map((po) => planCard(po)).join("")}` : "")
         : (att.length ? `<div class="fd-results">${att.map(evRow).join("")}</div>` : `<div class="empty"><h2>Nothing attended yet</h2><p>Events ${esc(pe.name)} goes to will show up here.</p></div>`)}</div></div></div>`;
@@ -838,6 +855,7 @@ export function initScreens(k) {
   /** A real member's profile (opens from their name on a post or a comment): who they are, and their posts.
    *  A private profile shows only the name and photo, as on the website, and no posts. */
   const members = new Map(); // handle -> their public profile, as last read
+  const memberTried = new Set(); // handles renderPerson already asked the server about (so a missing profile is fetched once)
   let shownPost = ""; // the post a note opened, brought into view once
   function renderMember(slug) {
     const key = slug.toLowerCase(), me = members.get(key), here = () => location.hash.startsWith("#/u/") && decodeURIComponent(location.hash.slice(4).split("?")[0]).toLowerCase() === key;
