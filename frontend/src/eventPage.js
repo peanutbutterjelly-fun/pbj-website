@@ -1,7 +1,8 @@
 // One event's own page (/e/<name>-<id>; the older /event.html?id=<id> still works). Reads the event from the database (src/eventsStore.js): anyone can open a listed event,
 // and the host can also preview their own drafts. Everything the host typed is escaped or cleaned before it goes on the page.
 import { fetchEvent, fetchVenue, fetchListedEvents, safeImg as remoteImg, LISTED, eventPath, eventIdFromUrl, locationHidden } from "./eventsStore.js";
-import { currentSession, authReady, apiReady, apiCall, sendLink, googleButtonHtml, wireGoogle } from "./auth.js";
+import { currentSession, authReady, apiReady, apiCall } from "./auth.js";
+import { openSigninCard } from "./signinCard.js";
 import { qrSvg } from "./qr.js";
 const app = document.getElementById("app");
 import { guestPays, rupees, hasGst, gstParts } from "./gst.js";
@@ -463,35 +464,8 @@ function show(e, others = []) {
         if (["going", "requested", "waitlist"].includes(t)) paintMine(t, t === "going" ? await myCode(s) : "", st.me.waitlist_position);
       } catch { /* the picker stays as it is */ }
     });
-    /** A small sign-in card: we email a link that brings them back to this event, or Google when it's switched on. */
-    const openSignIn = () => {
-      const here = location.pathname + location.search;
-      const back = document.createElement("div"); back.className = "tk-modal-back";
-      back.innerHTML = `<div class="tk-modal ep-signin" role="dialog" aria-modal="true" aria-label="Sign in to RSVP"><button type="button" class="tk-x" aria-label="Close">×</button>
-        <h3>Sign in to RSVP</h3><p class="tk-note">Your ticket saves to your account. We'll email you a link: tap it and you're back here, signed in.</p>
-        <form novalidate>${googleButtonHtml()}<input type="email" name="email" placeholder="you@example.com" autocomplete="email" inputmode="email" aria-label="Email" required />
-        <button class="btn" type="submit">Send link</button><p class="ep-si-msg" role="status" hidden></p></form></div>`;
-      document.body.append(back);
-      const say = (text, tone = "bad") => { const m = back.querySelector(".ep-si-msg"); m.textContent = text; m.dataset.tone = tone; m.hidden = !text; };
-      const close = () => { document.removeEventListener("keydown", onKey); back.remove(); };
-      const onKey = (k) => { if (k.key === "Escape") close(); };
-      document.addEventListener("keydown", onKey);
-      back.addEventListener("click", (k) => { if (k.target === back || k.target.closest(".tk-x")) close(); });
-      wireGoogle(back, here, say);
-      back.querySelector("form").addEventListener("submit", async (ev2) => {
-        ev2.preventDefault();
-        const input = back.querySelector("input[name=email]"), address = input.value.trim();
-        if (!input.checkValidity() || !address) { say("Type a valid email address."); input.focus(); return; }
-        const b = back.querySelector("[type=submit]"); b.disabled = true;
-        try {
-          const { error } = await sendLink(address, here);
-          if (error) say(error.status === 429 ? "Too many links asked for. Try again in a few minutes." : error.message);
-          else say(`Check ${address} for your sign-in link.`, "good");
-        } catch { say("Couldn't reach the sign-in service. Check your connection and try again."); }
-        b.disabled = false;
-      });
-      back.querySelector("input[name=email]").focus();
-    };
+    // The one shared sign-in card (the same card as the home page's top nav), landing back on this event
+    const openSignIn = () => openSigninCard({ message: "Your ticket saves to your account. Tap the emailed link and you're back here, signed in.", next: location.pathname + location.search });
     buy.addEventListener("click", () => {
       msg.hidden = false;
       const miss = count() ? unanswered() : null;
