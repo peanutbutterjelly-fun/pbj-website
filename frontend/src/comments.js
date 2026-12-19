@@ -31,9 +31,19 @@ export async function commentCounts(ids) {
 
 const avatar = (b) => (safeImg(b.avatar_url) ? `<img class="cm-av" src="${esc(safeImg(b.avatar_url))}" alt="" loading="lazy">` : `<span class="cm-av">${esc((b.full_name || b.handle || "?").slice(0, 1).toUpperCase())}</span>`);
 
-/** The comments box on an event page: the list, a box to write in, and delete for your own (or anything, if it is your event). */
-export function commentsSection(slot, eventId, account, { popup = false, onCount } = {}) {
+/** The comments box on an event page: the list, a box to write in, and delete for your own (or anything, if it is your event).
+ *  focus: a comment's id (from a bell note): the server sends that one along even when it's past the newest 100, and once
+ *  drawn the page scrolls to it and lights it up for a moment, so the host spots it in a long list. */
+export function commentsSection(slot, eventId, account, { popup = false, onCount, focus = 0 } = {}) {
   let data = null, busy = false;
+  const reveal = () => { // once, after the first answer from the server
+    if (!focus) return;
+    const el = slot.querySelector(`.cm-item[data-id="${focus}"]`);
+    focus = 0;
+    if (!el) return; // the comment was taken down meanwhile: the page already sits at the comments
+    el.classList.add("cm-hit");
+    el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
   const paint = () => {
     if (!slot.isConnected) return;
     const signed = account.isSignedIn();
@@ -68,7 +78,12 @@ export function commentsSection(slot, eventId, account, { popup = false, onCount
       try { await call(`/api/comments/${b.dataset.del}`, { method: "DELETE" }); await load(); } catch { b.disabled = false; }
     }));
   };
-  const load = async () => { data = (await call(`${base(eventId)}/comments`).catch(() => null)) || data || { count: 0, comments: [] }; paint(); };
+  const load = async () => {
+    const got = await call(`${base(eventId)}/comments${focus ? `?focus=${focus}` : ""}`).catch(() => null);
+    data = got || data || { count: 0, comments: [] };
+    paint();
+    if (got) reveal();
+  };
   paint(); load();
 }
 
