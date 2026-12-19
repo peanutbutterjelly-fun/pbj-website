@@ -6,7 +6,7 @@ import { createCutLetter } from "./cutword.js";
 import { saveLead } from "./leads.js";
 import { guestPays, rupees } from "./gst.js";
 import { currentSession, fetchMe } from "./auth.js";
-import { fetchListedEvents, safeImg, LISTED, eventPath } from "./eventsStore.js";
+import { fetchListedEvents, safeImg, LISTED, eventPath, lastDayOf } from "./eventsStore.js";
 import { EVENTS } from "./eventsData.js";
 
 gsap.registerPlugin(Flip, ScrollTrigger, Observer);
@@ -1434,8 +1434,8 @@ function coverCard(ev, onBelt = false) {
 // Events hosts have published in the dashboard, from the database (src/eventsStore.js), as cards
 function publishedEvents(today, saved) {
   const hm = (t) => { const h = Number(t?.h), m = String(t?.m ?? "00").padStart(2, "0"); return Number.isFinite(h) ? `${h % 12 || 12}:${m} ${h >= 12 ? "PM" : "AM"}` : ""; };
-  return saved.filter((e) => LISTED.includes(e.status) && /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "") && (e.images || []).some(safeImg)).map((e) => {
-    const [y, mo, d] = (e.dateTo || e.dateFrom).split("-").map(Number);
+  return saved.filter((e) => LISTED.includes(e.status) && !e.postponed && /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "") && (e.images || []).some(safeImg)).map((e) => {
+    const [y, mo, d] = lastDayOf(e).split("-").map(Number);
     if (new Date(y, mo - 1, d) < today) return null; // an event hides itself once its last day has passed
     const prices = (e.tickets || []).filter((t) => t.enabled !== false).map(guestPays);
     const low = prices.length ? Math.min(...prices) : 0;

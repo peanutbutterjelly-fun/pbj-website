@@ -1,6 +1,6 @@
 // One event's own page (/e/<name>-<id>; the older /event.html?id=<id> still works). Reads the event from the database (src/eventsStore.js): anyone can open a listed event,
 // and the host can also preview their own drafts. Everything the host typed is escaped or cleaned before it goes on the page.
-import { fetchEvent, fetchVenue, fetchListedEvents, safeImg as remoteImg, LISTED, eventPath, eventIdFromUrl, locationHidden } from "./eventsStore.js";
+import { fetchEvent, fetchVenue, fetchListedEvents, safeImg as remoteImg, LISTED, eventPath, eventIdFromUrl, locationHidden, isoToday, lastDayOf } from "./eventsStore.js";
 import { currentSession, authReady, apiReady, apiCall, sendLink, googleButtonHtml, wireGoogle } from "./auth.js";
 import { qrSvg } from "./qr.js";
 const app = document.getElementById("app");
@@ -205,7 +205,7 @@ function mapSection(e) {
 // ---- More like this: other published events, same category first ----
 function similar(e, all = []) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
-  const rest = all.filter((x) => x.id !== e.id && LISTED.includes(x.status) && x.dateFrom && (x.images || []).some(Boolean) && new Date(...(x.dateTo || x.dateFrom).split("-").map((n, i) => (i === 1 ? n - 1 : n))) >= today);
+  const rest = all.filter((x) => x.id !== e.id && LISTED.includes(x.status) && x.dateFrom && (x.images || []).some(Boolean) && new Date(...lastDayOf(x).split("-").map((n, i) => (i === 1 ? n - 1 : n))) >= today);
   rest.sort((a, b) => (b.category === e.category) - (a.category === e.category) || a.dateFrom.localeCompare(b.dateFrom));
   if (!rest.length) return "";
   const card = (x) => {
@@ -313,7 +313,7 @@ function show(e, others = []) {
           <p class="ep-tags">${e.womenOnly ? '<i class="ep-wo">Women only</i>' : ""}${[e.category].filter(Boolean).map((t) => `<i>${esc(t)}</i>`).join("")}</p>
           <div class="ep-acts"><button type="button" class="ep-ic" id="ep-save" aria-pressed="false" aria-label="Save this event">${svg(ICON.heart, "1.5em")}</button><button type="button" class="ep-ic" id="ep-share" aria-label="Share this event">${svg(ICON.share, "1.5em")}</button></div>
         </div>
-        <h1>${esc(e.title || "Untitled event")}</h1>
+        <h1 class="cut">${esc(e.title || "Untitled event")}</h1>
         <dl class="ep-facts">
           <div><dt>When</dt><dd>${slotList || `${e.dateFrom ? dateText(e) : "Date to be announced"}${time ? `<small>${esc(time)}</small>` : ""}`}${e.dateFrom ? `<span class="ep-cal"><button type="button" class="ep-link" id="ep-calbtn" aria-expanded="false">${svg(ICON.cal, "1.1em")}Add to calendar</button><span class="ep-calmenu" id="ep-calmenu" hidden><a href="${esc(googleCalendarUrl(e))}" target="_blank" rel="noopener noreferrer">Google Calendar</a><button type="button" id="ep-ics">Apple, Outlook and phone (.ics)</button></span></span>` : ""}</dd></div>
           <div><dt>Where</dt><dd>${where}</dd></div>
@@ -346,6 +346,18 @@ function show(e, others = []) {
     ${people(e.artists, "Artists")}${people(e.partners, "Partners")}${orgs}
     ${(e.terms || "").replace(/<[^>]*>/g, "").trim() ? `<section class="ep-sec ep-wide"><h2>Terms &amp; conditions</h2><div class="ep-rich ep-terms">${rich(e.terms)}</div></section>` : ""}
     <div id="ep-similar">${similar(e, others)}</div>`;
+
+  // the title gets the same hand-cut lettering as the site's other headlines
+  const h1 = app.querySelector(".ep-info h1.cut"), titleText = h1.textContent.replace(/\s+/g, " ").trim();
+  h1.setAttribute("aria-label", titleText); h1.textContent = "";
+  titleText.split(" ").forEach((word, i, all) => {
+    const w = document.createElement("span"); w.className = "w"; w.setAttribute("aria-hidden", "true");
+    [...word].forEach((ch) => { const l = createCutLetter(ch, { fill: "var(--pop)", shadow: "var(--brown)" }); if (l) w.append(l.el); else w.append(document.createTextNode(ch)); });
+    h1.append(w); if (i < all.length - 1) h1.append(" ");
+  });
+  // words stay whole, so one that is wider than the screen makes the title a little smaller instead of running off the page
+  const fitTitle = () => { h1.style.fontSize = ""; for (let k = 0; k < 8 && h1.scrollWidth > h1.clientWidth + 1; k++) h1.style.fontSize = `${(parseFloat(getComputedStyle(h1).fontSize) * 0.88).toFixed(1)}px`; };
+  fitTitle(); let fitW = innerWidth; addEventListener("resize", () => { if (innerWidth !== fitW) { fitW = innerWidth; fitTitle(); } });
 
   // gallery
   const main = app.querySelector("#ep-main");
@@ -534,6 +546,62 @@ function show(e, others = []) {
     onSlot = paint;
     paint();
   }
+  // A finished event still opens by its link, as a record: nothing on it can be picked or booked
+  const lastDay = lastDayOf(e), over = Boolean(lastDay) && lastDay < isoToday(), cancelled = e.status === "cancelled";
+  const postponed = Boolean(e.postponed) && !cancelled;
+  if ((over || cancelled || postponed) && list) {
+    app.querySelectorAll("#ep-total, #ep-savings, #ep-qs, #ep-msg").forEach((el) => el.remove());
+    // A worn rubber stamp: rounded frame and two heavy lines, with speckles eaten out of the ink
+    const stamp = (n) => `<svg class="tk-stamp" viewBox="0 0 300 132" role="img" aria-label="${postponed ? "Event postponed" : "Event ended successfully"}">
+      <filter id="tk-ink${n}" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB"><feTurbulence type="fractalNoise" baseFrequency="0.11" numOctaves="3" seed="${7 + n}" result="grain"/><feColorMatrix in="grain" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -16 0 0 0 11.2" result="wear"/><feComposite in="SourceGraphic" in2="wear" operator="in"/></filter>
+      <g filter="url(#tk-ink${n})"><rect x="5" y="5" width="290" height="122" rx="14" fill="none" stroke="currentColor" stroke-width="9"/>
+      <text x="150" y="66" text-anchor="middle" textLength="256" lengthAdjust="spacingAndGlyphs" font-size="50">${postponed ? "EVENT" : "EVENT ENDED"}</text>
+      <text x="150" y="108" text-anchor="middle" textLength="256" lengthAdjust="spacingAndGlyphs" font-size="38">${postponed ? "POSTPONED" : "SUCCESSFULLY"}</text></g></svg>`;
+    list.querySelectorAll("li").forEach((li, n) => { li.classList.remove("off", "noslot"); li.classList.add("ended"); li.querySelectorAll(".tc-step button").forEach((b) => { b.disabled = true; }); if (!cancelled) li.insertAdjacentHTML("beforeend", stamp(n)); }); // a cancelled event never ran, so no stamp
+  }
+  if (postponed) {
+    const when = [...app.querySelectorAll(".ep-facts dt")].find((dt) => dt.textContent === "When")?.nextElementSibling;
+    if (when) when.textContent = "Date to be announced";
+  }
+  if (over || cancelled || postponed) {
+    // nothing is "to be announced" for an event that's over
+    const entry = [...app.querySelectorAll(".ep-facts dt")].find((dt) => dt.textContent === "Entry")?.nextElementSibling;
+    if (entry && !(e.tickets || []).length) entry.textContent = cancelled ? "Event cancelled" : postponed ? "Event postponed" : "Event ended";
+    // an event with no tickets has no button yet, so it gets one under its details
+    if (!app.querySelector("#ep-buy")) app.querySelector(".ep-facts")?.insertAdjacentHTML("afterend", `<button class="btn" type="button" id="ep-buy"></button>`);
+    const ended = app.querySelector("#ep-buy");
+    if (ended) { ended.textContent = cancelled ? "Event cancelled" : postponed ? "New date coming soon" : "Event ended"; ended.disabled = true; ended.classList.add("ep-ended"); }
+  }
+}
+
+// The date moved after this person booked: ask whether they can still make it
+async function askAboutNewDate(e) {
+  if (!apiReady() || !e.moved || e.postponed || e.status === "cancelled") return;
+  const session = await currentSession().catch(() => null);
+  if (!session) return;
+  const url = `/api/events/${encodeURIComponent(e.id)}`;
+  const state = await apiCall(session, `${url}/rsvp`).catch(() => null);
+  const facts = app.querySelector(".ep-facts");
+  if (!state?.me?.ask_date || !facts) return;
+  facts.insertAdjacentHTML("beforebegin", `<div class="ep-moved" role="region" aria-label="The date changed">
+    <b>This event has moved</b><p>Now ${esc(dateText(e))}. Can you still come?</p>
+    <div><button type="button" class="btn" data-moved="yes">I can still come</button><button type="button" class="btn ghost" data-moved="no">Give up my spot</button></div>
+    ${app.querySelector("#ep-calbtn") ? `<button type="button" class="ep-link" data-moved="cal">Add the new date to calendar</button><small>Remember to delete the old entry.</small>` : ""}</div>`);
+  const box = app.querySelector(".ep-moved");
+  box.addEventListener("click", async (ev) => {
+    const what = ev.target.closest("[data-moved]")?.dataset.moved;
+    if (!what) return;
+    if (what === "cal") { ev.stopPropagation(); app.querySelector("#ep-calbtn")?.click(); return; }
+    if (what === "no" && !window.confirm("Give up your spot? Someone else may take it.")) return;
+    box.querySelectorAll("button").forEach((b) => { b.disabled = true; });
+    try {
+      await apiCall(session, what === "yes" ? `${url}/still-coming` : `${url}/ticket`, { method: what === "yes" ? "POST" : "DELETE" });
+      box.innerHTML = `<b>${what === "yes" ? "Great, your spot is kept." : "You've given up your spot."}</b>`;
+    } catch {
+      box.querySelectorAll("button").forEach((b) => { b.disabled = false; });
+      window.alert("That didn't save. Check your connection and try again.");
+    }
+  });
 }
 
 // The event shows as soon as it arrives; "More like this" fills in afterwards, whenever the other events come in
@@ -545,6 +613,7 @@ const othersP = NO_DB ? Promise.resolve(localListed()) : fetchListedEvents().cat
     // show the event's own tidy address (its current name), whichever link was used to get here
     if (location.pathname !== eventPath(ev)) history.replaceState(null, "", eventPath(ev) + location.hash);
     show(ev);
+    askAboutNewDate(ev);
     othersP.then((others) => { const box = app.querySelector("#ep-similar"); if (box) box.innerHTML = similar(ev, others); });
   })
   .catch(() => missing("Couldn't load this event. Check your connection and try again."));

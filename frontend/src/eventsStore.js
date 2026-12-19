@@ -13,6 +13,10 @@ export const LISTED = ["published", "coming", "soldout"]; // shown on the Events
 const day = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || "") ? v : null);
 export const isoToday = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
+// The last day anything happens: the event's own last date, or its latest repeat slot
+// (a postponed event with no new date yet has no last day, so it never counts as over)
+export const lastDayOf = (e) => e.postponed ? "" : [e.dateTo || e.dateFrom, ...(e.repeat?.on ? e.repeat.slots || [] : []).filter((t) => t && t.from).map((t) => t.to || t.from)].filter(Boolean).sort().pop() || "";
+
 export const eventsOnline = () => Boolean(SB_URL && KEY);
 
 // The exact place of an event whose host chose "share the location after booking" (and every women-only event).
@@ -32,8 +36,8 @@ export function splitEvent(e) {
     row: {
       id: e.id,
       status: STATUSES.includes(e.status) ? e.status : "draft",
-      starts_on: day(e.dateFrom),
-      ends_on: day(e.dateTo) || day(e.dateFrom),
+      starts_on: e.postponed ? null : day(e.dateFrom),
+      ends_on: day(lastDayOf(e)),
       data: { ...rest, organizers: organizers.map((o) => ({ holder: o.holder || "", ...(o.pbj ? { pbj: o.pbj } : {}) })) },
     },
     priv: { event_id: e.id, data: { organizers, ...(coupons ? { coupons } : {}), ...(venue ? { venue } : {}) } },
@@ -171,4 +175,18 @@ export async function fetchVenue(id, session) {
   const out = {};
   for (const k of VENUE_FIELDS) if (v && v[k] != null && v[k] !== "") out[k] = v[k];
   return Object.keys(out).length ? out : null;
+}
+
+// Every date that moves with an event when its host picks a new first day: its range, repeat slots and fixed sales cut-offs
+export function moveEvent(e, newFrom) {
+  const days = Math.round((Date.parse(`${newFrom}T00:00:00Z`) - Date.parse(`${e.dateFrom}T00:00:00Z`)) / 864e5);
+  const by = (v) => (day(v) ? new Date(Date.parse(`${v}T00:00:00Z`) + days * 864e5).toISOString().slice(0, 10) : v);
+  e.dateFrom = newFrom;
+  e.dateTo = by(e.dateTo) || newFrom;
+  (e.repeat?.slots || []).forEach((t) => { t.from = by(t.from); t.to = by(t.to); });
+  (e.tickets || []).forEach((t) => {
+    if (t.saleEnd?.mode !== "custom") return; // the others are counted from the start time, so they follow by themselves
+    t.saleEnd.date = by(t.saleEnd.date);
+    if (t.saleEndAt) t.saleEndAt = by(t.saleEndAt.slice(0, 10)) + t.saleEndAt.slice(10);
+  });
 }

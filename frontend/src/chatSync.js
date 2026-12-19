@@ -6,6 +6,9 @@
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
 import { qrSvg } from "./qr.js";
+import { EVENTS } from "./eventsData.js";
+import { fetchEventsByIds, isoToday } from "./eventsStore.js";
+import { asLineupEvent } from "./realEvents.js";
 import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, restoreCheckIn, setNotifications, setHidden, notifications, hooks } from "./chats.js";
 
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
@@ -13,6 +16,29 @@ const at = (h) => (h ? "@" + String(h).replace(/^@/, "") : "@host");
 
 /** The code for the door: only for an event you're going to. A Sponty plan has no ticket; the planner ticks people off by name. */
 const doorCode = (t) => (t?.status === "going" && t.event_type && t.event_type !== "guestlist" && t.event_status !== "cancelled" ? t.code || "" : "");
+
+/** The server's messages, quick questions and doubts, in the shape chats.js keeps. The server has already left out
+ *  whatever this person may not see; counts arrive as numbers, so they become nameless answers the screens can count. */
+export function toLocalTalk(c) {
+  const host = at(c.host_handle);
+  const questions = (c.questions || []).map((q) => {
+    const answers = {};
+    if (q.answers) q.answers.forEach((a) => { answers[at(a.handle)] = { option: "o" + a.choice, note: a.note || "" }; });
+    else {
+      if (q.mine) answers.me = { option: "o" + q.mine.choice, note: q.mine.note || "" };
+      (q.counts || []).forEach((n, i) => { for (let k = q.mine?.choice === i ? 1 : 0; k < n; k++) answers[`x${i}-${k}`] = { option: "o" + i, note: "" }; });
+    }
+    return { id: "sq" + q.id, text: q.text, options: q.options.map((label, i) => ({ id: "o" + i, label })), allowNote: q.allow_note, status: q.open ? "open" : "closed", at: ms(q.created_at), answers };
+  });
+  const doubts = (c.doubts || []).map((d) => ({ id: "sd" + d.id, from: d.mine ? "me" : at(d.handle), text: d.text, at: ms(d.created_at), status: d.status }));
+  const text = new Map((c.questions || []).map((q) => [q.id, q.text]));
+  const messages = (c.messages || []).map((m) => ({
+    id: "s" + m.id, serverId: m.id, at: ms(m.created_at), from: m.sender_handle ? at(m.sender_handle) : host,
+    ...(m.question_id ? { role: "question", qid: "sq" + m.question_id, text: text.get(m.question_id) || m.body }
+      : { role: m.kind === "system" ? "system" : "update", text: m.body, ...(m.from_doubts ? { fromDoubts: true } : {}) }),
+  }));
+  return { questions, doubts, messages };
+}
 
 /** One chat from the server (GET /api/chats/<id>), plus its event's dates and city (from /api/me/tickets), in the shape chats.js keeps. */
 export function toLocalChat(c, ticket = {}) {
@@ -24,11 +50,7 @@ export function toLocalChat(c, ticket = {}) {
     cancelled: c.event_status === "cancelled", readAt: ms(c.last_read_at), code: doorCode(ticket),
     host, hidden: c.hidden !== false, count: Math.max(1, (Number(c.members) || 0) - 1), // the server counts the host too
     members: [{ handle: "me", name: "You" }, ...(c.people || []).map((p, i) => ({ handle: "going" + i, name: p.name }))],
-    audience: [{ type: "member" }], questions: [], doubts: [],
-    messages: (c.messages || []).map((m) => ({
-      id: "s" + m.id, serverId: m.id, at: ms(m.created_at),
-      from: at(m.sender_handle), role: m.kind === "system" ? "system" : "update", text: m.body,
-    })),
+    audience: [{ type: "member" }], ...toLocalTalk(c),
   };
 }
 
@@ -42,6 +64,7 @@ export function toLocalNotifications(n) {
     items: list.map((x) => ({
       id: x.id, kind: x.kind, title: x.body, body: x.event_title || "", read_at: x.read_at, created_at: x.created_at, event_id: x.event_id || null,
       link: x.post_id && x.post_handle ? `#/u/${encodeURIComponent(x.post_handle)}?post=${encodeURIComponent(x.post_id)}`
+        : x.kind === "doubt" && x.event_id ? `/dashboard.html#/event/${x.event_id}/doubts`
         : x.kind === "requested" || x.kind === "joined" ? (x.event_id ? `/dashboard.html#/event/${x.event_id}/requests` : "/dashboard.html") : x.event_id && x.kind !== "cancelled" ? `#/e/db-${x.event_id}` : "#/notifications", // a cancelled event has no page to open
     })),
   };
@@ -90,14 +113,32 @@ export async function syncServerChats() {
     account = session.user.id;
     const [chats, tickets] = await Promise.all([apiCall(session, "/api/me/chats"), apiCall(session, "/api/me/tickets")]);
     const byEvent = new Map(tickets.map((t) => [t.event_id, t]));
+    const gotPast = await addPastTicketed(tickets);
     // a chat you run as the host is run from the dashboard, not read here
     const full = await Promise.all(chats.filter((c) => c.role !== "host").map((c) => apiCall(session, `/api/chats/${c.id}`).catch(() => null)));
     if (stale()) { again = true; return false; }
     mergeServerChats(full.filter(Boolean).map((c) => toLocalChat(c, byEvent.get(c.event_id))));
+    if (gotPast) window.dispatchEvent(new Event("pbj-past-events")); // the finished event and its chat are both here now: "Did you go?" can show
     apiCall(session, `/api/me/notifications?limit=${PAGE}`).then((n) => { if (!stale()) showNotifications(n); }).catch(() => {});
     if (started) listenLive();
     return true;
   } catch { return false; } finally { running = false; if (again) { again = false; setTimeout(syncServerChats, 0); } }
+}
+
+/** Events you hold a ticket for that have finished are no longer in the lineup (it only lists what is still to come). Load them, so "Did you go?" can ask about them. */
+const askedPast = new Set();
+async function addPastTicketed(tickets) {
+  try {
+    const known = new Set(EVENTS.filter((e) => e.real).map((e) => e.eventId));
+    const today = isoToday();
+    const missing = tickets.filter((t) => t.status === "going" && (t.ends_on || t.starts_on || "9") < today && !known.has(t.event_id) && !askedPast.has(t.event_id)).map((t) => t.event_id).slice(0, 50);
+    if (!missing.length) return 0;
+    missing.forEach((id) => askedPast.add(id));
+    const have = new Set(EVENTS.map((e) => e.title));
+    const add = (await fetchEventsByIds(missing)).filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.title));
+    EVENTS.push(...add);
+    return add.length;
+  } catch { return 0; /* the reminder just waits for next time */ }
 }
 
 /** Starts the refresh loop (once). Returns nothing; it stops itself being noisy when the page is hidden. */
@@ -204,18 +245,38 @@ export async function giveBackTicket(eventId) {
 }
 
 /* ---------- Host updates ---------- */
-/** The host posts an update to the event's real chat. Resolves { ok } or { ok: false, message }. The chat opens when the first guest gets in. */
-export async function postServerUpdate(eventId, text) {
+const failed = (err) => ({ ok: false, message: typeof err.detail === "string" ? err.detail : "We couldn't send that just now. Try again in a bit." });
+/** Does something in the chat of an event you host. The chat opens when the first guest gets in. */
+async function inHostChat(eventId, path, options) {
   const s = await currentSession().catch(() => null);
   if (!s) return { ok: false, message: "Sign in to send updates." };
   try {
     const mine = await apiCall(s, "/api/me/chats");
     const chat = mine.find((c) => c.event_id === eventId && c.role === "host");
     if (!chat) return { ok: false, message: "Nobody has a ticket yet, so there's no chat to send to. It opens when the first guest gets in." };
-    await apiCall(s, `/api/chats/${chat.id}/updates`, { method: "POST", body: { body: text } });
+    await apiCall(s, `/api/chats/${chat.id}${path}`, options);
     return { ok: true };
-  } catch (err) { return { ok: false, message: typeof err.detail === "string" ? err.detail : "We couldn't send that just now. Try again in a bit." }; }
+  } catch (err) { return failed(err); }
 }
+const num = (id) => Number(String(id).replace(/^s[qd]/, "")); // "sq12" / "sd12" -> 12
+/** The host posts an update to the event's real chat; `answers` are the doubts it answers. Resolves { ok } or { ok: false, message }. */
+export const postServerUpdate = (eventId, text, answers = []) => inHostChat(eventId, "/updates", { method: "POST", body: { body: text, ...(answers.length ? { answers: answers.map(num) } : {}) } });
+export const askServerQuestion = (eventId, { text, options, allowNote }) => inHostChat(eventId, "/questions", { method: "POST", body: { text, options, allow_note: allowNote } });
+export const closeServerQuestion = (eventId, qid) => inHostChat(eventId, `/questions/${num(qid)}/close`, { method: "POST" });
+export const dismissServerDoubt = (eventId, did) => inHostChat(eventId, `/doubts/${num(did)}/dismiss`, { method: "POST" });
+
+/* ---------- A member's answers and doubts ---------- */
+async function asMember(c, path, options) {
+  const s = await currentSession().catch(() => null);
+  if (!s) return { ok: false, message: "Sign in to send this." };
+  try {
+    await apiCall(s, `/api/chats/${c.serverId}${path}`, options);
+    await syncServerChats();
+    return { ok: true };
+  } catch (err) { syncServerChats(); return failed(err); }
+}
+export const sendServerDoubt = (c, text) => asMember(c, "/doubts", { method: "POST", body: { text } });
+export const answerServerQuestion = (c, qid, optionId, note = "") => asMember(c, `/questions/${num(qid)}/answer`, { method: "PUT", body: { choice: Number(String(optionId).slice(1)), note } });
 
 /* ---------- The host's guest list (a Sponty plan's requests) ---------- */
 // Each read gets a number; an older read that finishes after a newer one has started is dropped, so it can't put back an old list
@@ -231,7 +292,7 @@ export async function loadGuests(eventId) {
     if (stale()) return null;
     mergeServerRequests(eventId, g.guests, g.auto_approve);
     mergeServerGuests("h:" + eventId, g.guests);
-    if (g.chat_id) await apiCall(s, `/api/chats/${g.chat_id}`).then((c) => { if (!stale()) mergeServerHistory("h:" + eventId, c.messages); }).catch(() => {});
+    if (g.chat_id) await apiCall(s, `/api/chats/${g.chat_id}`).then((c) => { if (!stale()) mergeServerHistory("h:" + eventId, toLocalTalk(c)); }).catch(() => {});
     return { spotsLeft: g.spots_left, capacity: g.capacity, auto: g.auto_approve };
   } catch { return null; }
 }
