@@ -648,12 +648,17 @@ function youtubeEmbed(url) {
 // Photos are shrunk before they go in, so a draft stays small
 // Shrinks a picked photo and uploads it to Supabase Storage, then hands back its web link (src/images.js).
 // Without sign-in set up (a local copy), the photo is kept inline instead, as before.
-function readImage(file, done, maxWidth = 1200, kind = "events") {
-  toast("Adding image…");
+// With a preview callback, the shrunk photo is shown at once and the upload finishes in the
+// background; done then gets the web link, or null if the photo couldn't be added.
+function readImage(file, done, maxWidth = 1200, kind = "events", preview) {
+  if (!preview) toast("Adding image…");
   shrinkImage(file, maxWidth)
-    .then((blob) => (account.session ? uploadImage(account.session, blob, kind) : blobToDataUrl(blob)))
+    .then((blob) => {
+      preview?.(URL.createObjectURL(blob));
+      return account.session ? uploadImage(account.session, blob, kind) : blobToDataUrl(blob);
+    })
     .then(done)
-    .catch((err) => toast(imageMessage(err)));
+    .catch((err) => { toast(imageMessage(err)); if (preview) done(null); });
 }
 
 function editor({ html, placeholder, tall }) {
@@ -1203,7 +1208,11 @@ function stepDetails(host) {
   // Images: drag and drop or click; shrunk before saving so a draft stays small
   const drop = $("#drop"), files = $("#files"), thumbs = $("#thumbs");
   const paintThumbs = () => {
-    thumbs.innerHTML = draft.images.map((src, i) => `<figure class="thumb"><img src="${src}" alt="Event image ${i + 1}" /><button type="button" data-rm="${i}" aria-label="Remove image ${i + 1}">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button>${src ? `<button type="button" class="crop" data-crop="${i}" aria-label="Crop image ${i + 1}" title="Crop and adjust">${ico('<path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/>')}</button>` : ""}${i === 0 ? "<figcaption>Cover</figcaption>" : src ? `<button type="button" class="mk" data-cover="${i}">Make cover</button>` : ""}</figure>`).join("");
+    // An entry that is still uploading is an object { preview } rather than a web link: its thumbnail shows at once, dimmed, and firms up when the upload lands
+    thumbs.innerHTML = draft.images.map((entry, i) => {
+      const busy = typeof entry !== "string", src = busy ? entry?.preview : entry;
+      return `<figure class="thumb${busy ? " busy" : ""}">${src ? `<img src="${esc(src)}" alt="Event image ${i + 1}" />` : ""}<button type="button" data-rm="${i}" aria-label="Remove image ${i + 1}">${ico('<path d="M6 6l12 12M18 6L6 18"/>')}</button>${!busy && src ? `<button type="button" class="crop" data-crop="${i}" aria-label="Crop image ${i + 1}" title="Crop and adjust">${ico('<path d="M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2"/>')}</button>` : ""}${i === 0 ? "<figcaption>Cover</figcaption>" : !busy && src ? `<button type="button" class="mk" data-cover="${i}">Make cover</button>` : ""}</figure>`;
+    }).join("");
   };
   paintThumbs();
   const add = (fileList) => {
@@ -1211,14 +1220,18 @@ function stepDetails(host) {
       if (!/^image\/(png|jpe?g|webp)$/.test(f.type)) { toast(`${f.name} isn't a PNG, JPEG or WEBP`); return; }
       if (f.size > MAX_MB * 1024 * 1024) { toast(`${f.name} is over ${MAX_MB}MB`); return; }
       if (draft.images.length >= MAX_IMAGES) { toast(`Up to ${MAX_IMAGES} images`); return; }
-      draft.images.push(null); // keeps the order while it loads
-      const slot = draft.images.length - 1;
+      const mark = { preview: "" }; // keeps the order, and shows the photo before its upload finishes
+      draft.images.push(mark);
       const target = draft; // a slow upload finishing after you've moved on mustn't land on another event
       readImage(f, (data) => {
-        if (draft !== target || !host.isConnected) { removeImages(account.session, [data]); return; }
-        draft.images[slot] = data; paintThumbs(); $("#f-media").classList.remove("bad");
-      });
+        const i = draft.images.indexOf(mark); // found by identity: removing or reordering other photos meanwhile can't misplace it
+        if (mark.preview) URL.revokeObjectURL(mark.preview);
+        if (draft !== target || !host.isConnected || i < 0) { if (data) removeImages(account.session, [data]); return; }
+        if (data) { draft.images[i] = data; $("#f-media").classList.remove("bad"); } else draft.images.splice(i, 1); // couldn't be added: its thumbnail goes again
+        paintThumbs();
+      }, 1200, "events", (url) => { mark.preview = url; if (draft === target && host.isConnected) paintThumbs(); });
     });
+    paintThumbs();
   };
   files.addEventListener("change", () => { add(files.files); files.value = ""; });
   drop.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); files.click(); } });
@@ -1230,7 +1243,7 @@ function stepDetails(host) {
     if (c) { const [img] = draft.images.splice(+c.dataset.cover, 1); draft.images.unshift(img); paintThumbs(); return; }
     const k = e.target.closest("[data-crop]");
     if (k) { const i = +k.dataset.crop; openCropModal(draft.images[i], (data, focus) => { draft.images[i] = data; (draft.focus ??= {})[imgKey(data)] = focus; paintThumbs(); }); return; }
-    const b = e.target.closest("[data-rm]"); if (b) { draft.images.splice(+b.dataset.rm, 1); paintThumbs(); }
+    const b = e.target.closest("[data-rm]"); if (b) { const [gone] = draft.images.splice(+b.dataset.rm, 1); if (typeof gone !== "string" && gone?.preview) URL.revokeObjectURL(gone.preview); paintThumbs(); }
   });
 
   // Women only / hide location pills
@@ -1259,10 +1272,10 @@ function stepDetails(host) {
   yt.value = draft.youtube;
   yt.addEventListener("input", () => { draft.youtube = yt.value.trim(); $("#yt-err").style.display = "none"; });
 
-  saveCurrent = () => { draft.images = draft.images.filter(Boolean); persist(2); };
+  saveCurrent = () => { draft.images = draft.images.filter((x) => typeof x === "string"); persist(2); }; // a photo still uploading can't be saved yet
   $("#prev").addEventListener("click", () => { saveCurrent(); location.hash = "#/create/1"; });
   $("#next").addEventListener("click", () => {
-    draft.images = draft.images.filter(Boolean);
+    if (draft.images.some((x) => typeof x !== "string")) { toast("Wait a moment, a photo is still uploading."); return; }
     const checks = [["#f-cat", !!draft.category], ["#f-subs", draft.subs.length > 0], ["#f-city", !!draft.city], ["#f-media", draft.images.length > 0], ["#f-pick", draft.venueStatus !== "Decided" || !!draft.venue]];
     checks.forEach(([q, ok]) => $(q).classList.toggle("bad", !ok));
     const slugMsg = slugProblem(draft.slug || "");
