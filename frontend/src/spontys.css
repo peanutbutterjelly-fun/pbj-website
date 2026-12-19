@@ -1886,7 +1886,15 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .cm-who { margin: 0 0 0.3em; } .cm-who a { color: inherit; font-weight: 700; text-decoration: none; } .cm-who small { opacity: 0.6; }
 .cm-text { margin: 0; overflow-wrap: anywhere; text-align: left; }
 .cm-del { border: 0; background: none; cursor: pointer; font: inherit; font-size: 0.85em; color: var(--strawberry); text-decoration: underline; padding: 0.2em; }
-@media (max-width: 767px) { .cm-item { grid-template-columns: 2.2em minmax(0, 1fr) auto; gap: 0.7em; } .cm-av { width: 2.2em; height: 2.2em; } }
+/* The host's answers: a "Host" tag on their comments, a Reply link for them, and replies tucked under the comment they answer */
+.cm-host { display: inline-block; margin-left: 0.5em; padding: 0.05em 0.6em 0.1em; border-radius: 999px; background: var(--strawberry); color: var(--cream); font-size: 0.7em; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; vertical-align: 0.15em; }
+.cm-rbtn { border: 0; background: none; cursor: pointer; font: inherit; font-size: 0.85em; color: var(--ink); text-decoration: underline; padding: 0.2em 0; margin-top: 0.4em; }
+.cm-replies { grid-column: 1 / -1; list-style: none; margin: 0.2em 0 0; padding: 0 0 0 1.8em; display: grid; gap: 0.6em; border-left: 2px solid var(--line); }
+.cm-replies .cm-item { background: var(--page); }
+.cm-rform { grid-column: 1 / -1; margin-top: 0.4em; }
+.cm-rrow { display: flex; align-items: center; gap: 1em; }
+.cm-rrow .cm-rbtn { margin-top: 0; }
+@media (max-width: 767px) { .cm-item { grid-template-columns: 2.2em minmax(0, 1fr) auto; gap: 0.7em; } .cm-av { width: 2.2em; height: 2.2em; } .cm-replies { padding-left: 0.9em; } }
 
 /* The comments window (src/comments.js openComments) */
 .cm-back { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1em; background: color-mix(in srgb, var(--page) 80%, transparent); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); opacity: 0; transition: opacity .2s; }
