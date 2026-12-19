@@ -37,10 +37,15 @@ export function commentsSection(slot, eventId, account, { popup = false, onCount
   const paint = () => {
     if (!slot.isConnected) return;
     const signed = account.isSignedIn();
-    const list = (data?.comments || []).map((c) => `<li class="cm-item" data-id="${c.id}">
+    // Replies sit under the comment they answer (one level: you reply to a comment, never to a reply)
+    const all = data?.comments || [], ids = new Set(all.map((c) => c.id)), kids = {}, tops = [];
+    for (const c of all) { if (c.parent_id && ids.has(c.parent_id)) (kids[c.parent_id] ??= []).unshift(c); else tops.push(c); }
+    const item = (c, replies = "") => `<li class="cm-item" data-id="${c.id}">
       ${c.by.handle ? `<a href="#/u/${esc(c.by.handle)}" aria-label="${esc(c.by.full_name || c.by.handle)}'s profile">${avatar(c.by)}</a>` : avatar(c.by)}
-      <div><p class="cm-who"><a href="#/u/${esc(c.by.handle)}">${esc(c.by.full_name || c.by.handle)}</a> <small>${ago(c.at)}</small></p><p class="cm-text">${esc(c.body)}</p></div>
-      ${c.can_delete ? `<button type="button" class="cm-del" data-del="${c.id}" aria-label="Delete this comment">Delete</button>` : ""}</li>`).join("");
+      <div><p class="cm-who"><a href="#/u/${esc(c.by.handle)}">${esc(c.by.full_name || c.by.handle)}</a>${c.by_host ? `<span class="cm-host">Host</span>` : ""} <small>${ago(c.at)}</small></p><p class="cm-text">${esc(c.body)}</p>
+      ${signed && c.can_reply ? `<button type="button" class="cm-rbtn" data-reply="${c.id}">Reply</button>` : ""}</div>
+      ${c.can_delete ? `<button type="button" class="cm-del" data-del="${c.id}" aria-label="Delete this comment">Delete</button>` : ""}${replies}</li>`;
+    const list = tops.map((c) => item(c, kids[c.id] ? `<ul class="cm-replies">${kids[c.id].map((r) => item(r)).join("")}</ul>` : "")).join("");
     if (data) onCount?.(data.count);
     slot.innerHTML = `${popup ? "" : `<h2 class="ep-h" data-ic="chat" id="comments">Comments${data?.count ? ` · ${data.count}` : ""}</h2>`}
       ${signed ? `<form class="cm-form"><label class="hs-sr" for="cm-box">Write a comment</label><textarea id="cm-box" maxlength="${MAX}" rows="2" placeholder="Ask a question or say hi"></textarea>
@@ -63,6 +68,26 @@ export function commentsSection(slot, eventId, account, { popup = false, onCount
       }
       busy = false; paint();
     });
+    // The host's Reply opens a small box right under the comment (one per comment; Cancel closes it)
+    slot.querySelectorAll("[data-reply]").forEach((b) => b.addEventListener("click", () => {
+      const li = b.closest(".cm-item");
+      const open = li.querySelector(".cm-rform");
+      if (open) { open.querySelector("textarea").focus(); return; }
+      const f = document.createElement("form"); f.className = "cm-form cm-rform";
+      f.innerHTML = `<label class="hs-sr" for="cm-r${b.dataset.reply}">Write a reply</label><textarea id="cm-r${b.dataset.reply}" maxlength="${MAX}" rows="2" placeholder="Reply as the host"></textarea>
+        <div class="cm-row"><small class="cm-count">0/${MAX}</small><span class="cm-rrow"><button type="button" class="cm-rbtn" data-cancel>Cancel</button><button type="submit" class="btn small" disabled>Reply</button></span></div>`;
+      const sub = li.querySelector(".cm-replies"); sub ? li.insertBefore(f, sub) : li.append(f);
+      const rbox = f.querySelector("textarea"), rbtn = f.querySelector('button[type="submit"]');
+      rbox.focus();
+      rbox.addEventListener("input", () => { f.querySelector(".cm-count").textContent = `${rbox.value.length}/${MAX}`; rbtn.disabled = busy || !rbox.value.trim(); });
+      f.querySelector("[data-cancel]").addEventListener("click", () => f.remove());
+      f.addEventListener("submit", async (ev) => {
+        ev.preventDefault(); const text = rbox.value.trim(); if (!text || busy) return;
+        busy = true; rbtn.disabled = true;
+        try { await call(`${base(eventId)}/comments`, { method: "POST", body: { body: text, parent_id: Number(b.dataset.reply) } }); busy = false; await load(); }
+        catch (e) { busy = false; rbtn.disabled = false; f.querySelector(".cm-count").textContent = e.status === 429 ? "That's a lot of comments for now. Try again a little later." : "That didn't send. Try again."; }
+      });
+    }));
     slot.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
       try { await call(`/api/comments/${b.dataset.del}`, { method: "DELETE" }); await load(); } catch { b.disabled = false; }
