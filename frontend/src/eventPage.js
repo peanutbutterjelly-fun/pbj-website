@@ -142,10 +142,15 @@ function toast(msg) {
   setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 400); }, 2200);
 }
 
-// ---- Saved events (a heart): kept in this browser for now ----
+// ---- Saved events (a heart): signed-in people only; the list itself is kept in this browser for now ----
 const SAVED = "pbj-saved-events";
 const savedList = () => { try { return JSON.parse(localStorage.getItem(SAVED)) || []; } catch { return []; } };
 const setSaved = (id, on) => { try { const l = savedList().filter((x) => x !== id); if (on) l.push(id); localStorage.setItem(SAVED, JSON.stringify(l)); } catch { /* private mode: the heart just won't stick */ } };
+// When a signed-out tap on the heart sends someone through sign-in, the wish is remembered here and finished when they're back (goes stale after two days).
+const SAVE_LATER = "pbj-save-after-signin";
+const rememberSave = (id) => { try { localStorage.setItem(SAVE_LATER, JSON.stringify({ id, at: Date.now() })); } catch { /* private mode: they tap the heart again */ } };
+const pendingSave = (id) => { try { const v = JSON.parse(localStorage.getItem(SAVE_LATER) || "null"); return Boolean(v && v.id === id && Date.now() - (v.at || 0) < 48 * 3600 * 1000); } catch { return false; } };
+const clearPendingSave = () => { try { localStorage.removeItem(SAVE_LATER); } catch { /* nothing was kept */ } };
 
 // ---- Add to calendar: a Google Calendar link and a downloadable .ics file (Apple, Outlook and phones) ----
 const pad = (n) => String(n).padStart(2, "0");
@@ -361,7 +366,19 @@ function show(e, others = []) {
   const save = app.querySelector("#ep-save");
   const paintSave = (on) => { save.setAttribute("aria-pressed", on); save.classList.toggle("on", on); save.setAttribute("aria-label", on ? "Remove from saved events" : "Save this event"); };
   paintSave(savedList().includes(e.id));
-  save.addEventListener("click", () => { const on = save.getAttribute("aria-pressed") !== "true"; setSaved(e.id, on); paintSave(on); toast(on ? "Saved" : "Removed from saved"); });
+  const finishSave = (on) => { setSaved(e.id, on); paintSave(on); toast(on ? "Saved" : "Removed from saved"); };
+  save.addEventListener("click", async () => {
+    const on = save.getAttribute("aria-pressed") !== "true";
+    // Saving asks for sign-in first (a local copy with no sign-in set up keeps the heart working as before)
+    if (on && authReady() && !(await currentSession().catch(() => null))) {
+      rememberSave(e.id);
+      openSigninCard({ message: "Saved events stay with your account. Tap the emailed link and you're back here, signed in.", next: location.pathname + location.search });
+      return;
+    }
+    finishSave(on);
+  });
+  // Back from the sign-in link with a save still waiting: finish it for them
+  if (pendingSave(e.id) && authReady()) currentSession().catch(() => null).then((s) => { if (!s) return; clearPendingSave(); if (!savedList().includes(e.id)) finishSave(true); });
   app.querySelector("#ep-share").addEventListener("click", async () => {
     const data = { title: e.title || "Event", text: `${e.title || "Event"} on PeanutButterJelly.fun`, url: location.href };
     if (navigator.share) { try { await navigator.share(data); } catch { /* closed the share sheet */ } return; }
