@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from psycopg import Connection
 from pydantic import BaseModel, Field, field_validator
 
+from app.api.routes.chat_talk import doubts_for, not_over, questions_for
 from app.auth import CurrentUser, LoggedIn
 from app.db import get_db
 from app.notifier import friend_planning
@@ -22,6 +23,7 @@ class HiddenIn(BaseModel):
 
 class UpdateIn(BaseModel):
     body: str = Field(min_length=1, max_length=600)
+    answers: list[int] = Field(default_factory=list, max_length=100)  # doubts this update answers
 
     @field_validator("body")
     @classmethod
@@ -53,7 +55,7 @@ def read_chat(chat_id: UUID, user: LoggedIn, db: Db, after: int | None = None) -
            where c.id = %s""",
         (chat_id,),
     ).fetchone()
-    base = """select m.id, m.kind, m.body, m.created_at, m.retracted_at, p.full_name as sender_name, p.handle as sender_handle, p.avatar_url as sender_avatar
+    base = """select m.id, m.kind, m.body, m.created_at, m.retracted_at, m.question_id, m.from_doubts, p.full_name as sender_name, p.handle as sender_handle, p.avatar_url as sender_avatar
               from public.messages m join public.profiles p on p.id = m.sender_id where m.chat_id = %s"""
     if after is None:
         rows = list(reversed(db.execute(base + " order by m.id desc limit 100", (chat_id,)).fetchall()))
@@ -71,7 +73,9 @@ def read_chat(chat_id: UUID, user: LoggedIn, db: Db, after: int | None = None) -
     people = [{"name": next(iter((p["full_name"] or "").split()), "Someone")} for p in people]
     mine = db.execute("select hidden_from_going from public.tickets where event_id = %s and user_id = %s", (chat["event_id"], user.id)).fetchone()
     return {**chat, "role": me["role"], "last_read_at": me["last_read_at"], "messages": rows,
-            "people": people, "hidden": bool(mine and mine["hidden_from_going"])}
+            "people": people, "hidden": bool(mine and mine["hidden_from_going"]),
+            "questions": questions_for(db, chat_id, user.id, me["role"] == "host"),
+            "doubts": doubts_for(db, chat_id, user.id, me["role"] == "host")}
 
 
 @router.put("/{chat_id}/hidden")
@@ -104,9 +108,15 @@ def post_update(chat_id: UUID, body: UpdateIn, user: LoggedIn, db: Db) -> dict:
     me = membership(db, chat_id, user)
     if me["role"] != "host":
         raise HTTPException(403, "Only the host can post updates here")
+    not_over(db, chat_id)
+    answered = []
+    if body.answers:
+        answered = db.execute("update public.chat_doubts set status = 'answered' where chat_id = %s and id = any(%s) and status = 'sent' returning id",
+                              (chat_id, body.answers)).fetchall()
     return db.execute(
-        "insert into public.messages (chat_id, sender_id, kind, body) values (%s, %s, 'update', %s) returning id, kind, body, created_at",
-        (chat_id, user.id, body.body),
+        """insert into public.messages (chat_id, sender_id, kind, body, from_doubts) values (%s, %s, 'update', %s, %s)
+           returning id, kind, body, created_at""",
+        (chat_id, user.id, body.body, bool(answered)),
     ).fetchone()
 
 

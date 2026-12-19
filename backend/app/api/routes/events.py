@@ -37,7 +37,9 @@ LISTED = ("published", "coming", "soldout")  # on the Events page; the host can 
 TODAY = "(now() at time zone 'Asia/Kolkata')::date"
 
 FACTS = f"""select id, host_id, status, auto_approve, data->>'type' as type, data->'tickets' as tickets, left(coalesce(nullif(btrim(data->>'title'), ''), 'Event chat'), 120) as title,
-                   coalesce(coalesce(ends_on, starts_on) >= {TODAY}, false) as upcoming, hidden_at is not null as hidden
+                   coalesce(coalesce(ends_on, starts_on) >= {TODAY}, false) or coalesce(data->>'postponed', '') = 'true' as upcoming,
+                   coalesce(data->>'postponed', '') = 'true' as postponed,
+                   coalesce(coalesce(ends_on, starts_on) >= (now() at time zone 'Asia/Kolkata' - interval '6 hours')::date, true) as door_open, hidden_at is not null as hidden
             from public.events where id = %s"""
 
 
@@ -183,14 +185,20 @@ def rsvp_state(event_id: EventId, db: Db, user: OptionalUser) -> dict:
         "select count(*) as n from public.attendances where event_id = %s", (event_id,)).fetchone()["n"]
     me = None
     if user is not None:
-        t = db.execute("select status, created_at from public.tickets where event_id = %s and user_id = %s", (event_id, user.id)).fetchone()
-        me = {"is_host": user.id == ev["host_id"], "ticket": t["status"] if t else None, "chat_id": my_chat(db, event_id, user.id)}
+        t = db.execute("select status, created_at, date_reply from public.tickets where event_id = %s and user_id = %s", (event_id, user.id)).fetchone()
+        me = {"is_host": user.id == ev["host_id"], "ticket": t["status"] if t else None, "chat_id": my_chat(db, event_id, user.id),
+              # the date moved since they booked, and they haven't said whether they can still come
+              "ask_date": bool(t) and t["status"] in ("going", "requested", "waitlist") and t["date_reply"] == "asked" and not ev["postponed"]}
+        if user.id == ev["host_id"]:
+            me["date_replies"] = db.execute(
+                "select count(*) filter (where date_reply = 'yes') as yes, count(*) filter (where date_reply = 'asked') as waiting "
+                "from public.tickets where event_id = %s and status in ('going', 'requested', 'waitlist')", (event_id,)).fetchone()
         if t and t["status"] == "waitlist":  # 1 = next in line
             me["waitlist_position"] = db.execute(
                 "select count(*) as n from public.tickets where event_id = %s and status = 'waitlist' and created_at <= %s",
                 (event_id, t["created_at"])).fetchone()["n"]
     return {
-        "open": ev["status"] in OPEN and ev["upcoming"] and cap is not None,
+        "open": ev["status"] in OPEN and ev["upcoming"] and not ev["postponed"] and cap is not None,
         "approval": sponty and not ev["auto_approve"],  # the planner approves each person
         "auto_approve": sponty and ev["auto_approve"],  # first come, first served
         "waitlist": sponty,  # a full plan still takes asks, onto its waiting list
@@ -244,6 +252,8 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
                                   "coming": "Bookings for this event aren't open yet"}.get(ev["status"], "Bookings are closed"))
     if not ev["upcoming"]:
         raise HTTPException(409, "This event has already happened")
+    if ev["postponed"]:
+        raise HTTPException(409, "This event is postponed")
     cap = free_spots(ev["tickets"])
     if cap is None:
         raise HTTPException(409, "This event has no free tickets to RSVP for")
@@ -258,7 +268,7 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
     db.execute(  # asking again after leaving goes to the back of the line
         """insert into public.tickets (event_id, user_id, status, note) values (%s, %s, %s, %s)
            on conflict (event_id, user_id) do update set status = excluded.status, note = excluded.note, decided_at = null,
-             checked_in_at = null, created_at = now()""",
+             checked_in_at = null, date_reply = null, created_at = now()""",
         (event_id, user.id, status, note),
     )
     if status == "going":
@@ -270,6 +280,17 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
         else:
             notify(db, ev["host_id"], "joined", event_id, f"{who} joined {ev['title']}.")
     return {"status": status, "chat_id": join_chat(db, ev, user.id) if status == "going" else None}
+
+
+@router.post("/{event_id}/still-coming")
+def still_coming(event_id: EventId, user: LoggedIn, db: Db) -> dict:
+    """The date moved and this person can still make it. (If they can't, they give their spot back instead.)"""
+    kept = db.execute(
+        "update public.tickets set date_reply = 'yes' where event_id = %s and user_id = %s and status in ('requested', 'waitlist', 'going') returning status",
+        (event_id, user.id)).fetchone()
+    if kept is None:
+        raise HTTPException(404, "You don't have a spot for this one")
+    return {"status": kept["status"]}
 
 
 @router.delete("/{event_id}/ticket")
@@ -322,12 +343,19 @@ def set_auto_approve(event_id: EventId, body: AutoApproveIn, user: LoggedIn, db:
     """The planner switches "first come, first served" on or off for their Sponty plan. Switching it on lets in the
     people already waiting, oldest first, while spots last (the rest wait on the waiting list)."""
     ev = own_event(db, event_id, user, lock=True)
+    still_to_come(ev)
     if ev["type"] != "guestlist":
         raise HTTPException(409, "Only Sponty plans ask the planner to approve people")
     db.execute("update public.events set auto_approve = %s where id = %s", (body.on, event_id))
     if body.on and not ev["auto_approve"]:
         fill_spots(db, {**ev, "auto_approve": True})
     return {"auto_approve": body.on}
+
+
+def still_to_come(ev: dict) -> None:
+    """A finished event's guest list is a record: nobody is turned down or taken off it afterwards."""
+    if not ev["upcoming"]:
+        raise HTTPException(409, "This event has already happened")
 
 
 def ticket_of(db: Connection, event_id: str, ticket_id: UUID) -> dict:
@@ -361,6 +389,7 @@ def accept_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> 
 def decline_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> dict:
     """The host says no to a request (or to someone on the waiting list). They are told, and can't ask again."""
     ev = own_event(db, event_id, user, lock=True)
+    still_to_come(ev)
     t = ticket_of(db, event_id, ticket_id)
     if t["status"] not in ("requested", "waitlist"):
         raise HTTPException(404, "No request from that person")
@@ -374,6 +403,7 @@ def remove_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> 
     """The host takes back a spot from someone already going: it frees the spot (for the waiting list) and removes them
     from the chat. They are told."""
     ev = own_event(db, event_id, user, lock=True)
+    still_to_come(ev)
     t = ticket_of(db, event_id, ticket_id)
     if t["status"] != "going":
         raise HTTPException(404, "That person isn't going")
@@ -388,6 +418,8 @@ def door_event(db: Connection, event_id: str, user: CurrentUser) -> dict:
     ev = own_event(db, event_id, user, lock=True)
     if ev["status"] not in LISTED:
         raise HTTPException(409, "This event isn't listed" if ev["status"] == "draft" else "This event was cancelled")
+    if not ev["door_open"]:  # until 6am after the last day, for nights that run past midnight
+        raise HTTPException(409, "Check-in has closed for this event")
     return ev
 
 
