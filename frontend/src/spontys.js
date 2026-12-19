@@ -9,7 +9,9 @@ import { initScreens, ICONS } from "./spontysScreens.js";
 import { BADGES, BADGE_ORDER, badgeOf, personBy } from "./people.js";
 import { createCutLetter } from "./cutword.js";
 import { watchCounts } from "./comments.js";
-import { unreadCount } from "./chats.js";
+import { unreadCount, requestPlan } from "./chats.js";
+import { pendingJoin, clearJoin } from "./joinFlow.js";
+import { takeTicket } from "./chatSync.js";
 import { myPosts, removePost, postCard, openPhotos, postsLive, postsFor, deleteServerPost, moveLocalPosts, forgetPosts } from "./spontysPost.js";
 import { needVerified, isVerified, checkOff, ICON as SHIELD } from "./verify.js";
 import { initAccount } from "./spontysAccount.js";
@@ -278,6 +280,7 @@ function renderEdit() {
   const field = (name, label, ph = "", type = "text") => `<label>${label}<input name="${name}" type="${type}" value="${esc(p[name])}" placeholder="${ph}" autocomplete="off" /></label>`;
   app.innerHTML = `${subTop("Edit profile", "#/profile", "Back to profile")}
     <form class="sp-card sp-form" id="sp-edit" novalidate>
+      ${pendingJoin() ? `<p class="sp-resume">🎟️ One quick step: add your name and save, and you'll go straight back to the plan you're joining.</p>` : ""}
       <p class="sp-sub">Your name, photo, bio, areas, badge and socials show on your public profile.</p>
       <div class="sp-photo"><label>${bread(p, "sp-pre")}<span class="pen">${svg(I.pen)}</span><input type="file" accept="image/*" id="sp-file" /></label></div>
       ${field("name", "Name", "Your name")}${field("handle", "@", "handle")}${field("cities", "Areas", "Mumbai, Bandra…")}
@@ -332,7 +335,9 @@ function renderEdit() {
     if (r.ok && hosting) r = await account.saveHosting(hosting);
     btn.disabled = false;
     if (!r.ok) { err.textContent = r.message; err.hidden = false; err.scrollIntoView({ block: "center" }); return; }
-    toast(asking ? "Saved. We'll be in touch." : "Saved"); location.hash = "#/profile";
+    toast(asking ? "Saved. We'll be in touch." : "Saved");
+    if (pendingJoin()) resumeJoin(); // back to the plan they were joining, RSVP finished for them
+    else location.hash = "#/profile";
   });
 }
 
@@ -704,7 +709,30 @@ new MutationObserver((changes) => changes.forEach((c) => {
 
 // Edit profile is redrawn with the account's newer copy too (say, a badge just approved), but never once the person has started changing it
 let editTouched = false;
-const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); if ((/^#\/(profile|settings)/.test(location.hash) && !(location.hash.startsWith("#/settings/birthday") && birthdayTouched)) || (location.hash.startsWith("#/edit") && !editTouched)) route(); } });
+const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); resumeJoin(); if ((/^#\/(profile|settings)/.test(location.hash) && !(location.hash.startsWith("#/settings/birthday") && birthdayTouched)) || (location.hash.startsWith("#/edit") && !editTouched)) route(); } });
+
+/** Finishes a join that was waiting on sign-in or a name: brings the person back to the plan and completes the RSVP.
+ *  Runs whenever the profile settles (after the email link signs them in, and after Edit profile saves); does nothing
+ *  when there is nothing waiting. A missing name sends them to the basic-info step first. */
+let resuming = false;
+async function resumeJoin() {
+  const want = pendingJoin();
+  if (!want || resuming || !account.isSignedIn()) return;
+  if (!profile().name) { if (!location.hash.startsWith("#/edit")) location.hash = "#/edit"; return; }
+  resuming = true; clearJoin();
+  try {
+    if (want.hash && location.hash !== want.hash) location.hash = want.hash; // routes to the plan's screen
+    if (want.ev) {
+      const r = await takeTicket(want.ev);
+      toast(r.ok ? (r.status === "requested" ? "Request sent! The host will let you know." : r.status === "waitlist" ? "You're on the list. We'll tell you if a spot opens" : "You're in! 🎉") : r.message || "We couldn't finish the join. Tap the button to try again.");
+      route(); // repaint with the fresh state
+    } else if (want.post) {
+      const now = requestPlan(want.post);
+      toast(now === "requested" ? "Request sent!" : "Request withdrawn");
+      route();
+    }
+  } finally { resuming = false; }
+}
 const screens = initScreens({ showPosts: () => { pview = "posts"; tile = "all"; if (location.hash === "#/" || location.hash === "" || location.hash === "#") { route(); window.scrollTo({ top: 0 }); } else location.hash = "#/"; }, account, cut: cutHeadings, app, esc, svg, toast, bread, places, writePlaces: (v) => { const ok = write(PLACES, v); if (ok && /^#\/profile\/?$/.test(location.hash) && pview === "saved") setTimeout(renderProfile, 0); return ok; }, newId, enhanceSelects, profile, firstPage });
 
 /* ---------- Bottom bar (For you, Map, Messages, Search, Profile) and the round "+" button ---------- */

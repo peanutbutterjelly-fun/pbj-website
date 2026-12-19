@@ -7,6 +7,7 @@ import { EVENTS } from "./eventsData.js";
 import { PAST, PEOPLE, BADGES, personBy, isPast, hostOfEvent } from "./people.js";
 import { hasTicket, chatIdForEvent } from "./chats.js";
 import { rsvpState, takeTicket, giveBackTicket, ticketCard } from "./chatSync.js";
+import { rememberJoin } from "./joinFlow.js";
 import { commentsSection } from "./comments.js";
 import { today } from "./assistant.js";
 import { enhanceDates } from "./datepick.js";
@@ -162,6 +163,10 @@ export function initEvents(k) {
         else if (st.open) slot.innerHTML = `<button type="button" class="btn" data-take>${st.waitlist ? (st.spots_left === 0 ? "Join the waiting list" : "I'm in") : "Reserve a spot"}</button>${st.spots_left != null && !(st.waitlist && st.spots_left === 0) ? `<span class="ep-left">${st.spots_left} spot${st.spots_left === 1 ? "" : "s"} left</span>` : ""}${link}`;
         else return;
         slot.querySelector("[data-take]")?.addEventListener("click", async (b) => {
+          // joining needs an account with a name: remember this plan, walk them through sign-in and the
+          // basic-info step, and the join finishes by itself when they're done (resumeJoin in spontys.js)
+          if (account.configured() && !account.isSignedIn()) { rememberJoin({ ev: e.eventId, hash: "#/e/" + evId(e) }); account.openSheet("Sign in to grab your spot. We'll bring you right back."); return; }
+          if (account.isSignedIn() && !profile().name) { rememberJoin({ ev: e.eventId, hash: "#/e/" + evId(e) }); toast("First, tell people who you are"); location.hash = "#/edit"; return; }
           b.currentTarget.disabled = true;
           const r = await takeTicket(e.eventId);
           toast(r.ok ? (r.status === "requested" ? "Request sent!" : r.status === "waitlist" ? "You're on the list" : "You're in!") : r.message);
