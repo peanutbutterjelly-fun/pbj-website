@@ -74,11 +74,35 @@ def test_the_host_is_told_once_per_comment_but_not_about_their_own(api):
     host, asha = person(pg, "host_c4"), person(pg, "asha_c4")
     eid = event(pg, host)
     say(c, eid, host, "Doors at 7")
-    say(c, eid, asha, "What should I bring?")
+    cid = say(c, eid, asha, "What should I bring?").json()["id"]
     with psycopg.connect(pg, autocommit=True) as conn:
         rows = conn.execute("select kind, body, event_id from public.notifications where user_id = %s and kind = 'comment'", (host,)).fetchall()
     assert len(rows) == 1 and rows[0][2] == eid
     assert "asha_c4" in rows[0][1] and "What should I bring?" in rows[0][1]
+    note = next(n for n in c.get("/api/me/notifications", headers=token(host)).json()["notifications"] if n["kind"] == "comment")
+    assert note["comment_id"] == cid and note["event_id"] == eid  # the bell note says which comment, so the page can scroll to it
+    assert c.delete(f"/api/comments/{cid}", headers=token(host)).status_code == 204
+    note = next(n for n in c.get("/api/me/notifications", headers=token(host)).json()["notifications"] if n["kind"] == "comment")
+    assert note["comment_id"] is None  # taken down: nothing to scroll to
+
+
+def test_focus_brings_an_old_comment_along(api):
+    c, pg = api
+    host, asha = person(pg, "host_cf"), person(pg, "asha_cf")
+    eid = event(pg, host)
+    old = say(c, eid, asha, "the very first question").json()["id"]
+    with psycopg.connect(pg, autocommit=True) as conn:  # 120 newer ones push it off the page (writing via the API is rate-limited)
+        conn.execute("insert into public.event_comments (event_id, user_id, body) select %s, %s, 'later ' || g from generate_series(1, 120) g", (eid, asha))
+    got = c.get(f"/api/events/{eid}/comments").json()
+    assert got["count"] == 121 and len(got["comments"]) == 100 and all(x["id"] != old for x in got["comments"])
+    got = c.get(f"/api/events/{eid}/comments?focus={old}").json()
+    assert len(got["comments"]) == 101 and got["comments"][-1]["id"] == old  # along at the end: still newest first
+    fresh = got["comments"][0]["id"]
+    assert [x["id"] for x in c.get(f"/api/events/{eid}/comments?focus={fresh}").json()["comments"]].count(fresh) == 1  # already on the page: no double
+    assert len(c.get(f"/api/events/{eid}/comments?focus=999999999").json()["comments"]) == 100  # a gone or foreign id is ignored
+    other = event(pg, person(pg, "host_cfb"))
+    say(c, other, asha, "different event")
+    assert all(x["id"] != old for x in c.get(f"/api/events/{other}/comments?focus={old}").json()["comments"])
 
 
 def test_a_flood_is_stopped(api):
