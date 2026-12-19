@@ -291,7 +291,7 @@ function renderEdit() {
         <p class="hs-why">Needed before your first event.</p>
         <div id="sp-host-body"><p class="sp-sub">Spreading the jam…</p></div></section>
       <p class="rf-err sp-err" id="sp-err" role="alert" hidden></p>
-      <div class="sp-save"><button class="btn dark" type="submit">Save</button></div>
+      <div class="sp-save"><button class="btn sun" type="submit">Save</button></div>
       <p class="hs-go" id="hs-go" hidden><a href="/dashboard.html">Events dashboard →</a></p></form>`;
   editTouched = false;
   for (const ev of ["input", "change", "click"]) app.querySelector("#sp-edit").addEventListener(ev, (e) => { if (!e.target.closest?.("#hs-go")) editTouched = true; }, true); // caught on the way down, so menus that stop their own taps still count
