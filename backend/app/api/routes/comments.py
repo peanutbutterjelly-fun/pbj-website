@@ -1,5 +1,6 @@
 """Comments on events.
-  - GET    /api/events/{id}/comments   the comments on an event, newest first (anyone who may see the event)
+  - GET    /api/events/{id}/comments   the comments on an event, newest first (anyone who may see the event);
+                                        ?focus=<comment id> brings that one along even when it's past the newest 100
   - POST   /api/events/{id}/comments   write one (signed in); the event's host gets a note in the bell
                                         with parent_id: the host's answer to a comment (host only, one level
                                         deep); the comment's writer gets a note in the bell instead
@@ -95,12 +96,22 @@ def _parent(db: Connection, parent_id: int, user, host_id, where: str, subject) 
 
 
 @router.get("/events/{event_id}/comments")
-def list_comments(event_id: EventId, viewer: OptionalUser, db: Db) -> dict:
+def list_comments(event_id: EventId, viewer: OptionalUser, db: Db,
+                  focus: Annotated[int | None, Query(ge=1, le=2**63 - 1)] = None) -> dict:
+    """The newest comments. `focus` (a comment's id, from a bell note) makes sure that one comes along even when it has
+    slipped below the newest 100, so the page can scroll to it. A focus that was deleted or is on another event is ignored."""
     ev = _event(db, event_id, viewer)
     rows = db.execute(
         """select c.id, c.body, c.created_at, c.user_id, c.parent_id, p.handle, p.full_name, p.avatar_url
            from public.event_comments c join public.profiles p on p.id = c.user_id
            where c.event_id = %s order by c.id desc limit %s""", (event_id, SHOWN)).fetchall()
+    if focus and all(r["id"] != focus for r in rows):  # older than the page: fetch it on its own (it keeps newest-first order)
+        extra = db.execute(
+            """select c.id, c.body, c.created_at, c.user_id, c.parent_id, p.handle, p.full_name, p.avatar_url
+               from public.event_comments c join public.profiles p on p.id = c.user_id
+               where c.event_id = %s and c.id = %s""", (event_id, focus)).fetchone()
+        if extra:
+            rows.append(extra)
     n = db.execute("select count(*) as n from public.event_comments where event_id = %s", (event_id,)).fetchone()["n"]
     return {"count": n, "comments": [_shape(r, viewer.id if viewer else None, ev["host_id"]) for r in rows]}
 
