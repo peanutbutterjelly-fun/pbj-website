@@ -2165,3 +2165,6 @@ button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
 .sp .fd-signin h2 { margin: 0; max-width: none; font-size: calc(var(--u) * 1.5); line-height: 1.1; letter-spacing: -0.02em; text-align: left; }
 .sp .fd-signin :is(p, .btn) { font-size: calc(var(--u) * 0.75); line-height: 1.2; letter-spacing: normal; }
 .sp .fd-signin p { margin: 1em 0 1.4em; text-align: justify; }
+
+/* The one-step note on Edit profile while a plan join is waiting to be finished */
+.sp-resume { background: var(--bread, #ffe386); color: var(--brown, #463721); border-radius: 0.8em; padding: 0.75em 1em; margin: 0 0 0.5em; }
