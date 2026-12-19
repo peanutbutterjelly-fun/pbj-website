@@ -1425,7 +1425,10 @@ function card(ev) { return ev.real ? `<a class="ev-card-b real" href="${eventUrl
 // A real event: its cover on the poster, then category, title, date and price (the belt shows the poster with the title on it)
 const eventUrl = (ev) => eventPath(ev);
 function coverCard(ev, onBelt = false) {
-  const poster = `<div class="ev-poster ev-cover" style="background-image:url('${esc(safeImg(ev.cover))}')"${onBelt ? ` role="img" aria-label="${esc(ev.title)}"` : ""}></div>`;
+  // A real <img>, not a CSS background: covers out of sight wait their turn (loading="lazy") and are
+  // unpacked off the main thread (decoding="async"), so opening Events doesn't fetch and unpack them all at once.
+  const cover = esc(safeImg(ev.cover));
+  const poster = `<div class="ev-poster ev-cover"${onBelt ? ` role="img" aria-label="${esc(ev.title)}"` : ""}>${cover ? `<img src="${cover}" alt="" loading="lazy" decoding="async">` : ""}</div>`;
   if (onBelt) return poster;
   return `${poster}<p class="ev-cat">${esc(ev.category || "Event")}</p><h3>${esc(ev.title)}</h3>
     <p class="ev-line">${longDate(ev)}${ev.time ? ` · ${esc(ev.time)}` : ""}</p><p class="ev-line">${esc(ev.area)} · <span class="ev-price">${esc(ev.price)}</span></p>`;
@@ -1505,11 +1508,12 @@ const FILTERS = {
   price: { label: "Price", opts: [["free", "Free"], ["u500", "Under ₹500"], ["u1000", "₹500 to ₹1,000"], ["o1000", "Over ₹1,000"]] },
 };
 
-// The published events arrive from the database first (giving up after a few seconds), then the page is built
+// The page is built at once with "Coming soon" placeholders, so Events is never blank while the
+// database answers; the published events swap in the moment they arrive.
 function setupBrowse(root) {
   if (!root.querySelector(".ev-browse")) return;
-  const slow = new Promise((resolve) => setTimeout(() => resolve([]), 5000));
-  Promise.race([fetchListedEvents().catch(() => []), slow]).then((saved) => buildBrowse(root, saved));
+  buildBrowse(root, []);
+  fetchListedEvents().then((saved) => { if (saved.length) buildBrowse(root, saved); }).catch(() => {});
 }
 
 function buildBrowse(root, saved) {
@@ -1530,6 +1534,12 @@ function buildBrowse(root, saved) {
   const state = { cat: "", sort: "soon", day: "", month: "", area: "", price: "" };
   const banner = [...upcoming.filter((e) => e.real), ...upcoming.filter((e) => !e.real)].slice(0, 8); // real events lead the belt
   bannerList = banner;
+  // Fetch the first covers quietly while people are still on Home (Events is hidden, so nothing loads them yet).
+  // The browser then has them at hand the moment Events opens, even on the first visit of the day.
+  {
+    const warm = () => upcoming.filter((e) => e.real && e.cover).slice(0, 12).forEach((e) => { const i = new Image(); i.fetchPriority = "low"; i.decoding = "async"; i.src = e.cover; });
+    window.requestIdleCallback ? requestIdleCallback(warm, { timeout: 3000 }) : setTimeout(warm, 800);
+  }
 
   host.innerHTML = `
     <div class="ev-banner">
