@@ -7,6 +7,7 @@ import { createCutLetter } from "./cutword.js";
 import { linkQrSvg } from "./qrLink.js";
 import { FAIL_FACE } from "./failFace.js";
 import { currentSession, fetchMe, hasSavedSession } from "./auth.js";
+import { qrSvg } from "./qr.js";
 import "./checkout.css";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -29,8 +30,8 @@ const payBox = ({ name, type, detail, brand }) => {
     : `<svg class="sl-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
   return `<div class="sl-pay">${mark}<p><b>${esc(name)}</b><span>${label}${type === "upi" ? " ·" : ""} ${esc(detail)}</span></p></div>`;
 };
-const slip = ({ when, total, ticketId, payer }) => {
-  const qr = ticketId ? linkQrSvg(ticketId, "Your ticket's QR code") : null;
+const slip = ({ when, total, ticketId, payer, free }) => {
+  const qr = ticketId ? (free ? qrSvg(ticketId, "Your ticket as a QR code") : linkQrSvg(ticketId, "Your ticket's QR code")) : null;
   return `<div class="co-col co-done">
     <div class="co-printer" aria-hidden="true"><i class="co-led"></i></div>
     <div class="co-feed"><div class="co-slip">
@@ -41,8 +42,8 @@ const slip = ({ when, total, ticketId, payer }) => {
       </div>
       <div class="sl-b">
         <svg class="sl-dash" viewBox="0 0 623 2" preserveAspectRatio="none" aria-hidden="true"><path d="M110 1h4M119 1H513"/></svg>
-        ${ticketId ? at("sl-l", 75, "<small>Ticket ID</small>") + at("sl-l", 112, `<b>${esc(ticketId)}</b>`) : ""}
-        ${at("sl-r", 75, "<small>Amount</small>") + at("sl-r", 112, `<b>${rupees(total)}</b>`)}
+        ${ticketId ? at("sl-l", 75, `<small>${free ? "Door code" : "Ticket ID"}</small>`) + at("sl-l", 112, `<b>${esc(free && /^[0-9A-F]{8}$/.test(ticketId) ? ticketId.slice(0, 4) + " " + ticketId.slice(4) : ticketId)}</b>`) : ""}
+        ${at("sl-r", 75, "<small>Amount</small>") + at("sl-r", 112, `<b>${free ? "Free" : rupees(total)}</b>`)}
         ${at("sl-l", 177, "<small>Date &amp; time</small>") + at("sl-l", 214, `<b>${esc(when)}</b>`)}
         ${payer ? payBox(payer) : ""}
       </div>
@@ -53,7 +54,7 @@ const slip = ({ when, total, ticketId, payer }) => {
       </div>
     </div>
       <div class="co-ready" hidden>
-        <h2>Payment successful</h2>
+        <h2>${free ? "You're in!" : "Payment successful"}</h2>
         <p>You're all set. See you there!</p>
         <button type="button" class="co-print"><svg viewBox="0 0 24 24" width="1.3em" height="1.3em" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M7 8V3h10v5M7 17H4v-7h16v7h-3M7 14h10v7H7Z"/></svg>Print ticket</button>
       </div>
@@ -205,14 +206,14 @@ const PAYMENTS_ON = false;
 
 // What each screen says: its heading, the rows under the tear line, the line of text and the button
 const VIEWS = {
-  order: ({ lines, gst, saved, total, preview }) => {
-    const closed = !PAYMENTS_ON && !preview; // nothing to pay with yet: show the order, no details to type
+  order: ({ lines, gst, saved, total, preview, free, note }) => {
+    const closed = !free && !PAYMENTS_ON && !preview; // nothing to pay with yet: show the order, no details to type
     return {
     closed,
-    note: closed ? "Paid tickets aren't open yet. Nothing was charged." : "",
-    heading: "Checkout",
-    sums: `${closed ? "" : WHO}<div class="co-sec co-price">${head("co-lines", tickets(lines))}<div id="co-lines" hidden>${lines.map((l) => row(l.label, rupees(l.amount))).join("")}${gst > 0 ? row("GST", rupees(gst)) : ""}${saved > 0 ? row("Bulk discount", `− ${rupees(saved)}`) : ""}</div></div>${row("Total", rupees(total), "tot")}`,
-    button: closed ? "Opens soon" : `Pay ${rupees(total)}`,
+    note: closed ? "Paid tickets aren't open yet. Nothing was charged." : free ? note || "" : "",
+    heading: free ? "Your RSVP" : "Checkout",
+    sums: `${closed || free ? "" : WHO}<div class="co-sec co-price">${head("co-lines", tickets(lines))}<div id="co-lines" hidden>${lines.map((l) => row(l.label, free ? "Free" : rupees(l.amount))).join("")}${gst > 0 ? row("GST", rupees(gst)) : ""}${saved > 0 ? row("Bulk discount", `− ${rupees(saved)}`) : ""}</div></div>${row("Total", free ? "Free" : rupees(total), "tot")}`,
+    button: free ? "Confirm RSVP" : closed ? "Opens soon" : `Pay ${rupees(total)}`,
     };
   },
   done: (order) => ({ heading: "Thank you!", custom: slip(order) }),
@@ -253,7 +254,7 @@ function openScreen(order, first) {
         </div>
         ${cover ? `<button type="button" class="co-turn" aria-pressed="false" aria-label="Turn the ticket over to see the event photo">${TURN}</button>` : ""}
       </div>
-      ${name === "order" && !v.closed ? `<button type="submit" form="co-form" class="btn co-pay">${v.button}</button>` : `<button type="button" class="btn co-pay"${v.closed ? " disabled" : ""}>${v.button}</button>`}
+      ${name === "order" && !v.closed && !order.free ? `<button type="submit" form="co-form" class="btn co-pay">${v.button}</button>` : `<button type="button" class="btn co-pay"${v.closed ? " disabled" : ""}>${v.button}</button>`}
       <p class="co-msg" role="status"${v.note ? "" : " hidden"}>${v.note || ""}</p>
     </div>`;
     // the same moving paper-cut lettering as the site's other headings, on the heading and the "Oops!"
@@ -268,9 +269,22 @@ function openScreen(order, first) {
     page.querySelector(".co-back")?.addEventListener("click", () => history.back());
     turner(page);
     details(page, order);
-    page.querySelector(".co-pay").addEventListener("click", () => {
+    page.querySelector(".co-pay").addEventListener("click", async (ev) => {
       if (name === "done") return history.back();
-      if (name === "failed") show("order"); // (on checkout the button sends the details form, see details())
+      if (name === "failed") return show("order"); // (on checkout the button sends the details form, see details())
+      if (name !== "order" || !order.free || !order.book) return;
+      // A free RSVP books for real: the server gives the ticket (or puts them in line), then the receipt prints
+      const b = ev.currentTarget, m = page.querySelector(".co-msg");
+      b.disabled = true; m.hidden = true;
+      const r = await order.book();
+      if (!page.isConnected) return; // the screen was closed while the server answered
+      if (r.ok && r.status === "going") { order.ticketId = r.code || ""; order.booked?.(r); show("done"); return; }
+      b.disabled = false;
+      m.textContent = r.ok && r.status === "requested" ? "Request sent! The host will let you know."
+        : r.ok && r.status === "waitlist" ? "This one is full, so you're on the waiting list. We'll tell you if a spot opens."
+        : r.message || "We couldn't book that just now. Try again in a bit.";
+      m.hidden = false;
+      if (r.ok) order.booked?.(r);
     });
     page.scrollTop = 0;
     (page.querySelector(".co-back") || page.querySelector(".co-pay")).focus({ preventScroll: true });
