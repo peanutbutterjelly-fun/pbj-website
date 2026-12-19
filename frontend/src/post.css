@@ -345,3 +345,14 @@ textarea.po-in { min-height: 7em; line-height: 1.35; }
 /* Time: hour and minute side by side, like the events dashboard */
 .po-sheet .po-timerow { max-width: none; grid-template-columns: 1fr 1fr; gap: 0.8em; }
 .po-sheet .po-timerow .pop ul { max-height: 14em; }
+/* Photos in a person's own posts on their profile: small thumbnails, so a post doesn't fill the whole screen */
+.mp-list .mp-photos, .pe-posts .mp-photos { grid-template-columns: repeat(auto-fill, 11em); justify-content: start; gap: 8px; }
+.mp-list .mp-photos img, .pe-posts .mp-photos img { width: 11em; max-width: 100%; aspect-ratio: 1; height: auto; max-height: none; }
+.mp-list .mp-photos.n1, .pe-posts .mp-photos.n1 { grid-template-columns: minmax(0, 20em); }
+.mp-list .mp-photos.n1 img, .pe-posts .mp-photos.n1 img { width: auto; max-width: 100%; aspect-ratio: auto; max-height: 18em; }
+@media (max-width: 767px) {
+  .mp-list .mp-photos, .pe-posts .mp-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mp-list .mp-photos img, .pe-posts .mp-photos img { width: 100%; }
+  .mp-list .mp-photos.n1, .pe-posts .mp-photos.n1 { grid-template-columns: minmax(0, 1fr); }
+  .mp-list .mp-photos.n1 img, .pe-posts .mp-photos.n1 img { max-height: 16em; width: auto; }
+}
