@@ -872,9 +872,12 @@ export function initScreens(k) {
     if (el && shownPost !== want) { shownPost = want; requestAnimationFrame(() => el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })); }
   }
 
-  // The "create a post" sheet, new or editing one of yours (edit = the saved post).
-  const postSheet = (edit, onSaved) => openPost({ toast, places, writePlaces, newId, kinds: KINDS, cut: k.cut, avatar: () => bread(k.profile()), enhanceSelects, edit, onSaved: onSaved || (() => k.showPosts?.()),
-    signIn: () => account.openSheet(), who: () => k.profile().name });
+  // The "create a post" sheet, new or editing one of yours (edit = the saved post). Signed out, the sign-in card opens instead.
+  const postSheet = (edit, onSaved) => {
+    if (!account.isSignedIn()) { account.openSheet("Sign in to post about events."); return; }
+    return openPost({ toast, places, writePlaces, newId, kinds: KINDS, cut: k.cut, avatar: () => bread(k.profile()), enhanceSelects, edit, onSaved: onSaved || (() => k.showPosts?.()),
+      signIn: () => account.openSheet(), who: () => k.profile().name });
+  };
 
   /* ---------- "+" menu ---------- */
   function openPlus(done) {
