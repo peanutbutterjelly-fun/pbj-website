@@ -49,11 +49,12 @@ export function setupAccount() {
     mailEl.textContent = session.user.email || "";
     nameEl.textContent = "";
     dash.textContent = "Your dashboard";
+    dash.href = "/dashboard.html";
     try {
       const me = await fetchMe(session);
       if (activeUser !== userId) return;
       nameEl.textContent = me.full_name ? `Hi, ${me.full_name}` : "";
-      if (!me.onboarded_at) dash.textContent = "Finish your profile";
+      if (!me.onboarded_at) { dash.textContent = "Finish your profile"; dash.href = "/account#/edit"; }
     } catch { /* the backend being away doesn't stop you being signed in */ }
   }
 
