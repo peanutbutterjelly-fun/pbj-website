@@ -245,13 +245,20 @@ export function profileForm(app, after, session, me) {
       const file = pic.files[0]; pic.value = "";
       if (!file || uploading) return;
       lock(true); msg.textContent = "Uploading photo…"; msg.dataset.tone = "";
+      let local = ""; // the photo shows at once from the browser's own copy; the upload finishes behind it
       try {
-        const url = await uploadImage(session, await shrinkImage(file, 400), "profile");
-        if (avatar !== original) removeImages(session, [avatar]); // an earlier pick that was never saved
-        avatar = url;
+        const blob = await shrinkImage(file, 400);
+        const prev = avatar;
+        local = URL.createObjectURL(blob);
+        avatar = local; paintFace();
+        try {
+          const url = await uploadImage(session, blob, "profile");
+          if (prev !== original) removeImages(session, [prev]); // an earlier pick that was never saved
+          avatar = url; msg.textContent = "";
+        } catch (err) { avatar = prev; throw err; } // back to the photo they had
         paintFace();
-        msg.textContent = "";
-      } catch (err) { msg.textContent = imageMessage(err); msg.dataset.tone = "bad"; }
+      } catch (err) { paintFace(); msg.textContent = imageMessage(err); msg.dataset.tone = "bad"; }
+      if (local) URL.revokeObjectURL(local);
       lock(false);
     });
     unpick?.addEventListener("click", () => {

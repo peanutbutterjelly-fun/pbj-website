@@ -297,6 +297,12 @@ select.box { appearance: none; -webkit-appearance: none; background-image: url("
 .thumb button { position: absolute; top: 0.4em; right: 0.4em; width: 2em; height: 2em; border: 0; border-radius: 50%; background: var(--ink); color: var(--page); cursor: pointer; font-size: 1.2em; line-height: 1; }
 .thumb button:hover { background: var(--strawberry); }
 .thumb figcaption { position: absolute; left: 0.5em; bottom: 0.5em; background: var(--bread); padding: 0.3em 0.8em; border-radius: 999px; }
+/* A photo still uploading: its preview shows at once, dimmed, with a little spinner */
+.thumb.busy { background: var(--bread); }
+.thumb.busy img { opacity: 0.55; }
+.thumb.busy::after { content: ""; position: absolute; inset: 0; margin: auto; width: 1.4em; height: 1.4em; border: 3px solid var(--page); border-top-color: transparent; border-radius: 50%; animation: thumb-spin 0.9s linear infinite; }
+@keyframes thumb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .thumb.busy::after { animation: none; border-top-color: var(--page); } }
 .field.bad .drop { border-color: var(--strawberry); }
 @media (max-width: 767px) { .two { grid-template-columns: 1fr; gap: 0; } .box.half, .combo.half { max-width: 100%; } }
 

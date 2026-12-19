@@ -2,13 +2,11 @@
 // Each one is shrunk in the browser first (fast on mobile data), then saved to Supabase Storage in the person's own folder
 // (images/<account id>/<kind>/...), and the page keeps only its web link. See supabase/migrations/…_images_bucket.sql.
 import { client } from "./auth.js";
+import { TYPES, MAX_MB, MAX_SIDE, shrinkPixels } from "./shrinkCore.js";
 
 const BUCKET = "images";
 const SB_URL = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
 const PUBLIC = `${SB_URL}/storage/v1/object/public/${BUCKET}/`;
-const TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_MB = 20; // before shrinking
-const STORED_MAX = 4.5 * 1024 * 1024; // after shrinking: safely under the storage folder's 5 MB limit
 
 // A problem with a photo, with a short code the page turns into a plain message (see imageMessage)
 class ImageProblem extends Error { constructor(code) { super(code); this.code = code; } }
@@ -36,40 +34,51 @@ function uploadProblem(err) {
   return "storage";
 }
 
-// Shrink a picked file to at most maxWidth pixels wide (and maxHeight tall, if given). Photos become JPEGs (small); a PNG or WebP with see-through parts
-// (most logos) stays a PNG so its background stays see-through.
-export function shrinkImage(file, maxWidth = 1200, maxHeight = Infinity) {
-  if (!TYPES.includes(file.type)) return Promise.reject(new ImageProblem("type"));
-  if (file.size > MAX_MB * 1024 * 1024) return Promise.reject(new ImageProblem("big"));
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    const url = URL.createObjectURL(file);
-    img.onload = async () => {
-      URL.revokeObjectURL(url);
-      let width = Math.min(img.width, maxWidth, (img.width * maxHeight) / img.height), clear = null;
-      // draw, and if the result is still over the storage limit (a big see-through PNG can be), try again smaller
-      for (let tries = 0; tries < 6; tries++) {
-        const c = document.createElement("canvas");
-        c.width = Math.max(1, Math.round(width)); c.height = Math.max(1, Math.round(img.height * (width / img.width)));
-        const g = c.getContext("2d");
-        g.drawImage(img, 0, 0, c.width, c.height);
-        if (clear === null) {
-          clear = false;
-          if (file.type !== "image/jpeg") {
-            const px = g.getImageData(0, 0, c.width, c.height).data;
-            for (let i = 3; i < px.length; i += 4) if (px[i] < 255) { clear = true; break; }
-          }
-        }
-        const blob = await new Promise((r) => c.toBlob(r, clear ? "image/png" : "image/jpeg", 0.82));
-        if (!blob) return reject(new ImageProblem("type"));
-        if (blob.size <= STORED_MAX) return resolve(blob);
-        width *= 0.7;
-      }
-      reject(new ImageProblem("big"));
+// The background thread that does the pixel work (src/imageWorker.js). null where workers or
+// OffscreenCanvas don't exist; the page then does the work itself, further down.
+let worker; const jobs = new Map(); let jobN = 0;
+function thread() {
+  if (worker !== undefined) return worker;
+  try { worker = typeof Worker !== "undefined" && typeof OffscreenCanvas !== "undefined" ? new Worker(new URL("./imageWorker.js", import.meta.url), { type: "module" }) : null; }
+  catch { worker = null; }
+  if (worker) {
+    worker.onmessage = ({ data }) => { const j = jobs.get(data.id); jobs.delete(data.id); if (j) data.code ? j.reject(new ImageProblem(data.code)) : j.resolve(data.blob); };
+    worker.onerror = () => { // the thread itself broke (its file blocked or failed): waiting photos redo their work on the page
+      jobs.forEach((j) => j.reject(new Error("worker")));
+      jobs.clear(); worker.terminate(); worker = null;
     };
+  }
+  return worker;
+}
+
+// Open a picked file as something a canvas can draw, for the on-page fallback. createImageBitmap
+// still decodes off the main thread where it exists; the oldest browsers fall back to an <img>.
+function decode(file) {
+  const byTag = () => new Promise((resolve, reject) => {
+    const img = new Image(), url = URL.createObjectURL(file);
+    img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
     img.onerror = () => { URL.revokeObjectURL(url); reject(new ImageProblem("type")); };
     img.src = url;
   });
+  return typeof createImageBitmap === "function" ? createImageBitmap(file).catch(byTag) : byTag();
+}
+
+// Shrink a picked file to at most maxWidth pixels wide (and maxHeight tall, if given), both capped
+// at MAX_SIDE. The pixel work happens on a background thread (shrinkCore.js has the rules), so the
+// page never freezes while a big photo is read.
+export async function shrinkImage(file, maxWidth = 1200, maxHeight = Infinity) {
+  if (!TYPES.includes(file.type)) throw new ImageProblem("type");
+  if (file.size > MAX_MB * 1024 * 1024) throw new ImageProblem("big");
+  maxWidth = Math.min(maxWidth, MAX_SIDE); maxHeight = Math.min(maxHeight, MAX_SIDE);
+  const w = thread();
+  if (w) {
+    const id = ++jobN;
+    try { return await new Promise((resolve, reject) => { jobs.set(id, { resolve, reject }); w.postMessage({ id, file, maxWidth, maxHeight }); }); }
+    catch (err) { if (err instanceof ImageProblem) throw err; } // a real photo problem; anything else means the thread broke, so fall through
+  }
+  const img = await decode(file);
+  try { return await shrinkPixels(img, file.type, maxWidth, maxHeight, (code) => new ImageProblem(code)); }
+  finally { img.close?.(); } // frees the bitmap's memory right away
 }
 
 // Upload a shrunk image and return its public web link. kind is a short folder name: "events", "logos", "profile".
