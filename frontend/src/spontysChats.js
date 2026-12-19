@@ -49,9 +49,12 @@ export function initChats(k) {
   const held = new Set(); // notes that were unread when the page opened keep their highlight until you leave it
   window.addEventListener("pbj-signout", () => { noteFilter = "all"; notesFor = ""; held.clear(); });
   window.addEventListener("hashchange", () => { if (!location.hash.startsWith("#/notifications")) held.clear(); });
+  /** A booking note ("You're in for … Say hi in the group chat.") opens that group chat, not the event page. The chat
+   *  arrives with its own sync, so it's looked up here each time the page draws; until then the note opens the event. */
+  const noteChat = (x) => (x.kind === "accepted" && x.event_id ? memberChats().find((c) => c.server && c.eventId === x.event_id) : null);
   /** Server notes and unread host updates in one list, newest first. */
   const allNotes = () => { const seen = seenUpdates(); return [
-    ...notifications().items.map((x) => ({ id: "n" + x.id, nid: x.id, kind: x.kind, title: x.title, body: x.body, at: Date.parse(x.created_at) || 0, unread: !x.read_at, link: x.link || "#/notifications" })),
+    ...notifications().items.map((x) => { const c = noteChat(x); return { id: "n" + x.id, nid: x.id, kind: x.kind, title: x.title, body: x.body, at: Date.parse(x.created_at) || 0, unread: !x.read_at, link: c ? `#/chat/${c.id}` : x.link || "#/notifications" }; }),
     ...unreadUpdates(999).map(({ chat: c, msg: m }) => ({ id: "u" + m.id, uid: String(m.id), kind: "update", title: m.text, body: c.title, at: m.at, unread: !seen.has(String(m.id)), link: `#/chat/${c.id}` })),
   ].sort((a, b) => b.at - a.at); };
   function renderNotifications() {
