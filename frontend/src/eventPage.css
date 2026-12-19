@@ -380,3 +380,18 @@
 .ep-who { display: grid; gap: 0.35em; min-width: 0; }
 .ep-who b { font-size: 1.1em; line-height: 1.2; }
 .ep-who .ep-handle { margin: 0; }
+
+/* Free RSVP: the "you're in" card with the door QR, and the sign-in card */
+#ep-mine:empty { display: none; }
+.ep-minecard { margin-top: 1.2em; padding: 1.2em 1.4em; border: 1px solid #f6e49a; border-radius: 14px; background: #fff8d9; display: grid; gap: 0.8em; justify-items: start; }
+.ep-in { margin: 0; font-weight: 700; }
+.ep-doorqr { display: grid; gap: 0.4em; justify-items: center; padding: 0.9em; background: var(--card, #fffef8); border-radius: 12px; }
+.ep-doorqr svg { width: min(11em, 60vw); height: auto; }
+.ep-doorqr b { letter-spacing: 0.2em; }
+.ep-leave { opacity: 0.8; }
+.ep-signin form { display: grid; gap: 0.8em; margin-top: 1em; }
+.ep-signin input[type="email"] { min-height: 48px; padding: 0.6em 1em; border: 1px solid var(--brown); border-radius: 12px; background: var(--card, #fffef8); color: inherit; font: inherit; }
+.ep-signin .btn { justify-content: center; }
+.ep-si-msg { margin: 0; }
+.ep-si-msg[data-tone="bad"] { color: var(--strawberry); }
+.ep-si-msg[data-tone="good"] { color: inherit; }

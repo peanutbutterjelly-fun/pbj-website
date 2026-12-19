@@ -1,7 +1,8 @@
 // One event's own page (/e/<name>-<id>; the older /event.html?id=<id> still works). Reads the event from the database (src/eventsStore.js): anyone can open a listed event,
 // and the host can also preview their own drafts. Everything the host typed is escaped or cleaned before it goes on the page.
 import { fetchEvent, fetchVenue, fetchListedEvents, safeImg as remoteImg, LISTED, eventPath, eventIdFromUrl, locationHidden } from "./eventsStore.js";
-import { currentSession, authReady } from "./auth.js";
+import { currentSession, authReady, apiReady, apiCall, sendLink, googleButtonHtml, wireGoogle } from "./auth.js";
+import { qrSvg } from "./qr.js";
 const app = document.getElementById("app");
 import { guestPays, rupees, hasGst, gstParts } from "./gst.js";
 import { openOrderSummary } from "./checkout.js";
@@ -433,30 +434,102 @@ function show(e, others = []) {
       return first;
     };
     app.querySelector("#ep-qs")?.addEventListener("input", (ev) => { const b = ev.target.closest(".ep-q"); if (b) { b.classList.remove("bad"); b.querySelector(".ep-q-err").hidden = true; } });
+    // ---- Free RSVP: the server's ticket system (the same one the main app uses). One spot per account. ----
+    const live = authReady() && apiReady() && !NO_DB; // a local copy with no database keeps the old placeholder message
+    const rsvpBox = document.createElement("div"); rsvpBox.id = "ep-mine"; msg.after(rsvpBox);
+    const myCode = async (s) => { try { return ((await apiCall(s, "/api/me/tickets")).find((t) => t.event_id === e.id) || {}).code || ""; } catch { return ""; } };
+    /** Paints "you're in" (with the door QR), "request sent" or "on the list" in place of the RSVP button. */
+    const paintMine = (t, code = "", pos = 0) => {
+      const leave = (label) => `<button type="button" class="ep-link ep-leave" data-leave>${label}</button>`;
+      buy.hidden = Boolean(t); msg.hidden = true;
+      rsvpBox.innerHTML = !t ? "" : t === "going"
+        ? `<div class="ep-minecard"><p class="ep-in">🎉 You're in! ${code ? "Show this at the door." : "See you there."}</p>${code ? `<div class="ep-doorqr">${qrSvg(code, "Your ticket as a QR code")}<b>${code.slice(0, 4)} ${code.slice(4)}</b></div>` : ""}${leave("Can't make it any more")}</div>`
+        : t === "requested"
+        ? `<div class="ep-minecard"><p class="ep-in">Request sent — the host will let you know.</p>${leave("Withdraw the request")}</div>`
+        : `<div class="ep-minecard"><p class="ep-in">You're on the waiting list${pos ? ` · #${pos}` : ""}. We'll tell you if a spot opens.</p>${leave("Leave the list")}</div>`;
+      rsvpBox.querySelector("[data-leave]")?.addEventListener("click", async (ev2) => {
+        const b = ev2.currentTarget;
+        if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Tap again to confirm"; return; }
+        b.disabled = true;
+        const s = await currentSession().catch(() => null);
+        try { if (!s) throw new Error(); await apiCall(s, `/api/events/${encodeURIComponent(e.id)}/ticket`, { method: "DELETE" }); paintMine(null); toast("Your spot is freed up"); }
+        catch { b.disabled = false; toast("That didn't go through. Try again in a bit."); }
+      });
+    };
+    if (live && authReady()) currentSession().catch(() => null).then(async (s) => {
+      if (!s) return;
+      try { const st = await apiCall(s, `/api/events/${encodeURIComponent(e.id)}/rsvp`);
+        const t = st.me?.ticket;
+        if (["going", "requested", "waitlist"].includes(t)) paintMine(t, t === "going" ? await myCode(s) : "", st.me.waitlist_position);
+      } catch { /* the picker stays as it is */ }
+    });
+    /** A small sign-in card: we email a link that brings them back to this event, or Google when it's switched on. */
+    const openSignIn = () => {
+      const here = location.pathname + location.search;
+      const back = document.createElement("div"); back.className = "tk-modal-back";
+      back.innerHTML = `<div class="tk-modal ep-signin" role="dialog" aria-modal="true" aria-label="Sign in to RSVP"><button type="button" class="tk-x" aria-label="Close">×</button>
+        <h3>Sign in to RSVP</h3><p class="tk-note">Your ticket saves to your account. We'll email you a link: tap it and you're back here, signed in.</p>
+        <form novalidate>${googleButtonHtml()}<input type="email" name="email" placeholder="you@example.com" autocomplete="email" inputmode="email" aria-label="Email" required />
+        <button class="btn" type="submit">Send link</button><p class="ep-si-msg" role="status" hidden></p></form></div>`;
+      document.body.append(back);
+      const say = (text, tone = "bad") => { const m = back.querySelector(".ep-si-msg"); m.textContent = text; m.dataset.tone = tone; m.hidden = !text; };
+      const close = () => { document.removeEventListener("keydown", onKey); back.remove(); };
+      const onKey = (k) => { if (k.key === "Escape") close(); };
+      document.addEventListener("keydown", onKey);
+      back.addEventListener("click", (k) => { if (k.target === back || k.target.closest(".tk-x")) close(); });
+      wireGoogle(back, here, say);
+      back.querySelector("form").addEventListener("submit", async (ev2) => {
+        ev2.preventDefault();
+        const input = back.querySelector("input[name=email]"), address = input.value.trim();
+        if (!input.checkValidity() || !address) { say("Type a valid email address."); input.focus(); return; }
+        const b = back.querySelector("[type=submit]"); b.disabled = true;
+        try {
+          const { error } = await sendLink(address, here);
+          if (error) say(error.status === 429 ? "Too many links asked for. Try again in a few minutes." : error.message);
+          else say(`Check ${address} for your sign-in link.`, "good");
+        } catch { say("Couldn't reach the sign-in service. Check your connection and try again."); }
+        b.disabled = false;
+      });
+      back.querySelector("input[name=email]").focus();
+    };
     buy.addEventListener("click", () => {
       msg.hidden = false;
       const miss = count() ? unanswered() : null;
       if (miss) { msg.textContent = "Please answer the questions marked with a star"; miss.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
-      if (count() && sum() > 0) { // something to pay: show the order first
-        msg.hidden = true;
-        const slot = selSlot ? extraSlots[selSlot - 1] : null;
-        const when = slot ? [dateText({ dateFrom: slot.from, dateTo: slot.to }), [clock(slot.st), clock(slot.en)].filter(Boolean).join(" – ")] : [e.dateFrom ? dateText(e) : "Date to be announced", time];
-        const chosen = picks.map((n, i) => ({ n, t: tickets[i] })).filter((x) => x.n);
-        const base = ({ n, t }) => (t.paid ? n * (Number(t.price) || 0) : 0);
+      if (!count()) { msg.textContent = "Pick at least one ticket first"; return; }
+      const slot = selSlot ? extraSlots[selSlot - 1] : null;
+      const when = slot ? [dateText({ dateFrom: slot.from, dateTo: slot.to }), [clock(slot.st), clock(slot.en)].filter(Boolean).join(" – ")] : [e.dateFrom ? dateText(e) : "Date to be announced", time];
+      const chosen = picks.map((n, i) => ({ n, t: tickets[i] })).filter((x) => x.n);
+      const base = ({ n, t }) => (t.paid ? n * (Number(t.price) || 0) : 0);
+      const order = {
+        title: e.title || "Untitled event",
+        cover: imgs[0],
+        when: when.filter(Boolean).join(" · "),
+        place: !locHidden(e) && e.venueStatus === "Decided" && e.venue ? e.venue : e.city || "Mumbai",
+        lines: chosen.map((x) => ({ label: `${x.n} × ${x.t.name}`, amount: base(x) })),
+        gst: chosen.reduce((a, x) => a + x.n * guestPays(x.t) - base(x), 0),
+        saved: saved(), total: sum(),
+      };
+      if (sum() > 0) { msg.hidden = true; openOrderSummary(order); return; } // something to pay: show the order first
+      if (!live) { msg.textContent = "Booking isn't switched on yet, so nothing has been booked."; return; } // no database on this copy
+      msg.hidden = true;
+      currentSession().catch(() => null).then((s) => {
+        if (!s) { openSignIn(); return; }
         openOrderSummary({
-          title: e.title || "Untitled event",
-          cover: imgs[0],
-          when: when.filter(Boolean).join(" · "),
-          place: !locHidden(e) && e.venueStatus === "Decided" && e.venue ? e.venue : e.city || "Mumbai",
-          lines: chosen.map((x) => ({ label: `${x.n} × ${x.t.name}`, amount: base(x) })),
-          gst: chosen.reduce((a, x) => a + x.n * guestPays(x.t) - base(x), 0),
-          saved: saved(), total: sum(),
+          ...order, free: true,
+          lines: [{ label: `1 × ${chosen[0].t.name}`, amount: 0 }], gst: 0, saved: 0, total: 0,
+          note: count() > 1 ? "A free RSVP saves one spot per account for now, so this books one." : "",
+          book: async () => {
+            const s2 = await currentSession().catch(() => null);
+            if (!s2) return { ok: false, message: "You've been signed out. Sign in and try again." };
+            try {
+              const r = await apiCall(s2, `/api/events/${encodeURIComponent(e.id)}/ticket`, { method: "PUT", body: {} });
+              return { ok: true, status: r.status, code: r.status === "going" ? await myCode(s2) : "" };
+            } catch (err) { return { ok: false, message: typeof err.detail === "string" ? err.detail : "We couldn't book that just now. Try again in a bit." }; }
+          },
+          booked: (r) => paintMine(r.status, r.code || ""),
         });
-        return;
-      }
-      msg.textContent = count()
-        ? `Booking isn't switched on yet, so nothing has been booked. You picked ${picks.map((n, i) => (n ? `${n} × ${tickets[i].name}` : "")).filter(Boolean).join(", ")}.`
-        : "Pick at least one ticket first";
+      });
     });
     onSlot = paint;
     paint();
