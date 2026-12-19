@@ -13,6 +13,7 @@ import { picksLoaded, livePicks } from "./featured.js";
 import { initChats } from "./spontysChats.js";
 import { planState, planStates, requestPlan, chatIdForPlan, onChats as onChatChange } from "./chats.js";
 import { PREFIX, read, write, evId, safeUrl, safeImg } from "./spontysStore.js";
+import { rememberJoin } from "./joinFlow.js";
 
 const FOLLOW = PREFIX + "follow";
 
@@ -275,8 +276,11 @@ export function initScreens(k) {
           const now = requestPlan(id); paintPlans();
           toast(now === "requested" ? "Request sent!" : "Request withdrawn");
         };
-        // asking to join (or opening a plan's chat) needs a verified identity; withdrawing a request never does
-        if (st === "requested") go(); else needVerified("join").then((ok) => { if (ok) go(); });
+        // withdrawing a request needs nothing; joining needs an account with a name (and a verified identity when that's on)
+        if (st === "requested") { go(); return; }
+        if (account.configured() && !account.isSignedIn()) { rememberJoin({ post: id, hash: "#/plan/" + id }); account.openSheet("Sign in to join this plan. We'll bring you right back."); return; }
+        if (account.isSignedIn() && !k.profile().name) { rememberJoin({ post: id, hash: "#/plan/" + id }); toast("First, tell people who you are"); location.hash = "#/edit"; return; }
+        needVerified("join").then((ok) => { if (ok) go(); });
         return; }
       const cm = ev.target.closest(".fd-cmt"); if (cm) {
         ev.preventDefault();
