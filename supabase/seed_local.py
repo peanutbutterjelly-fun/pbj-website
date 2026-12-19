@@ -69,13 +69,13 @@ def accounts(db):
 
 
 def event(db, ids, host, slug, kind, title, category, venue, days, hour, about, qty=30, price=None):
-    eid, date = f"seed-{slug}", (TODAY + timedelta(days=days)).isoformat()
+    eid, date = "seed" + slug.replace("-", ""), (TODAY + timedelta(days=days)).isoformat()
     ticket = {"id": "t1", "type": "single" if price else "guest", "name": "Single Ticket" if price else "Guest Ticket", "paid": bool(price),
               "qty": str(qty), "enabled": True, "status": "Live", **({"price": str(price)} if price else {})}
     data = {"id": eid, "type": kind, "title": title, "category": category, "subs": [], "city": "Mumbai", "venueStatus": "Decided",
             "venue": venue, "dateFrom": date, "dateTo": date, "start": {"h": str(hour), "m": "00"}, "end": {"h": str(hour + 2), "m": "00"},
             "description": about, "terms": "", "images": [], "youtube": "", "tickets": [ticket],
-            "organizers": [{"holder": next(p[1] for p in PEOPLE if p[2] == host)}], "step": 7}
+            "organizers": [{"holder": next(p[1] for p in PEOPLE if p[2] == host)}], "step": 7, "reached": 7, "submitted": True}
     db.execute("insert into public.events (id, host_id, status, starts_on, ends_on, data) values (%s, %s, 'published', %s, %s, %s::jsonb)",
                (eid, ids[host], date, date, json.dumps(data)))
     return eid
@@ -84,7 +84,7 @@ def event(db, ids, host, slug, kind, title, category, venue, days, hour, about, 
 def main():
     with psycopg.connect(DB, autocommit=True) as db:
         ids, tokens = accounts(db)
-        db.execute("delete from public.events where id like 'seed-%'")
+        db.execute("delete from public.events where id like 'seed%'")
         db.execute("delete from public.notifications where user_id = any(%s::uuid[])", (list(ids.values()),))
         db.execute("delete from public.featured where title like '%(dummy)'")
 
