@@ -145,15 +145,15 @@ export function initScreens(k) {
     const past = real ? (real_ev && isPast(real_ev) ? real_ev : null) : !ev && po.ref ? PAST.find((e) => e.title === po.ref) : null;
     const meta = [po.area, po.when ? shortDate(po.when) : po.event?.day ? shortDate(po.event.day) : "", po.spots ? po.spots + " spots" : ""].filter(Boolean).join(" · ");
     const card = ev ? evCard(ev) : past ? pastRow(past)
-      : real && po.event ? `<a class="fd-ev" href="${esc(eventHref(po.event))}"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.event.title || po.title)}</b><em>${esc(po.type === "plan" ? "Sponty plan" : "Event")}</em><small>${esc(meta)}</small></span><span></span></a>`
-      : `<${po.type === "plan" ? `a href="${po.eventId ? "#/e/db-" + esc(po.eventId) : "#/plan/" + esc(po.id)}"` : "div"} class="fd-ev"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.title)}</b><em>${esc(t.label)}</em><small>${esc(meta)}</small></span><span></span></${po.type === "plan" ? "a" : "div"}>`;
+      : real && po.event ? `<a class="fd-ev" href="${esc(eventHref(po.event))}"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.event.title || po.title)}</b><em>${po.type === "plan" ? '<span class="bd bd-type">Sponty plan</span>' : "Event"}</em><small>${esc(meta)}</small></span><span></span></a>`
+      : `<${po.type === "plan" ? `a href="${po.eventId ? "#/e/db-" + esc(po.eventId) : "#/plan/" + esc(po.id)}"` : "div"} class="fd-ev"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.title)}</b><em>${po.type === "plan" ? '<span class="bd bd-type">Sponty plan</span>' : esc(t.label)}</em><small>${esc(meta)}</small></span><span></span></${po.type === "plan" ? "a" : "div"}>`;
     const tags = [RATE[po.rate], ...(po.vibes || []), ...(po.tags?.length ? po.tags : po.buddy ? ["👯 Looking for a buddy"] : [])].filter(Boolean);
     const go = ev || past ? `#/e/${evId(ev || past)}` : real && po.event ? eventHref(po.event) : "";
     const link = po.link && safeUrl(po.link) !== "#" ? safeUrl(po.link) : "";
     const side = !real && !postsLive() ? `<span class="th-you">Only you for now</span>` : !mine && by.handle ? fBtn("@" + by.handle) : "";
     return `<article class="fd-post th-post th-own"${real ? ` id="post-${esc(po.id)}"` : ""}${go ? ` data-go="${esc(go)}"` : ""}><a class="fd-av th-av" href="${esc(home)}" aria-label="${esc(mine ? "Your profile" : name + "'s profile")}">${real ? authorPic(by) : bread(me)}</a><div class="fd-body">
       <header class="th-head"><span class="th-who"><a class="th-name" href="${esc(home)}">${esc(name)}</a><small>${esc(handle)} · ${esc(agoOf(po.at))}</small></span>${side}</header>${bdg(real ? by.badge : me.badge)}
-      ${postNote(po)}<p class="th-type">${t.em} ${esc(t.label)}</p>${po.text ? `<p class="fd-text">${esc(po.text)}</p>` : ""}
+      ${postNote(po)}${po.type === "plan" ? "" : `<p class="th-type">${t.em} ${esc(t.label)}</p>`}${po.text ? `<p class="fd-text">${esc(po.text)}</p>` : ""}
       ${po.photos?.length ? `<div class="mp-photos n${po.photos.length}">${po.photos.map((u) => (safeImg(u) ? `<img src="${esc(safeImg(u))}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />` : "")).join("")}</div>` : ""}
       ${tags.length ? `<div class="po-chips mp-tags">${tags.map((x) => `<span class="po-chip">${esc(x)}</span>`).join("")}</div>` : ""}
       ${card}${link ? `<a class="mp-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}
