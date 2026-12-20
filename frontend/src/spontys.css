@@ -2175,5 +2175,5 @@ button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
 
 /* A Sponty plan says so in the pill on its cover */
 .ep-st { display: inline-flex; align-items: center; gap: 0.7em; }
-.ep-st:has(.ep-sp:last-child) { padding: 0.25em 0.3em; }
-.ep-st .ep-sp { font-style: normal; background: var(--bread); color: var(--brown); border-radius: 999px; padding: 0.15em 0.7em; }
+.ep-st:has(.ep-sp) { background: var(--bread); color: var(--brown); }
+.ep-st .ep-sp { font-style: normal; }
