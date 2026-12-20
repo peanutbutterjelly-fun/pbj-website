@@ -2172,3 +2172,7 @@ button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
 
 /* The one-step note on Edit profile while a plan join is waiting to be finished */
 .sp-resume { background: var(--bread, #ffe386); color: var(--brown, #463721); border-radius: 0.8em; padding: 0.75em 1em; margin: 0 0 0.5em; }
+
+/* A Sponty plan says so in the pill on its cover */
+.ep-st { display: inline-flex; align-items: center; gap: 0.7em; }
+.ep-st .ep-sp { font-style: normal; background: var(--bread); color: var(--brown); border-radius: 999px; padding: 0.15em 0.7em; margin-left: -0.6em; }
