@@ -99,7 +99,9 @@ export function initChats(k) {
     // Two sections: the chats this person runs as a host (to see how the thread looks for their members),
     // and the chats of events they're going to or plans they got accepted into.
     const runs = (c) => c.runByMe || isHostChat(c) || canRun(c, handle); // my own event: tagged by the server, made by this device's dashboard, or under my handle
-    const mine = chatList().filter(runs);
+    const all = chatList().filter(runs);
+    const real = new Set(all.filter((c) => c.server).flatMap((c) => [String(c.eventId), c.title]));
+    const mine = all.filter((c) => !isHostChat(c) || !(real.has(c.id.slice(2)) || real.has(c.title))); // one chat per event: the real one wins over this device's dashboard copy
     const list = memberChats().filter((c) => !runs(c));
     const unreadIn2 = list.reduce((n, c) => n + unreadIn(c), 0), shown = msgTab === "mine" ? mine : list;
     const empty = msgTab === "mine"
