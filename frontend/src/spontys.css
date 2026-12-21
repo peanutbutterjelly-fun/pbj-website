@@ -398,7 +398,7 @@ a.sp-zoom { cursor: pointer; }
 .fd-top { position: sticky; top: 0; z-index: 30; margin: 0 calc(var(--padx) * -1) 0.6em; padding: 0.9em var(--padx) 0.7em; background: color-mix(in srgb, var(--page) 86%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
 .fd-top.msg { position: static; background: none; backdrop-filter: none; margin-bottom: 1.6em; }
 /* soft fade where content slides under the bottom bar */
-body::after { content: ""; position: fixed; left: 0; right: 0; bottom: 0; height: calc(var(--dock) * 12); z-index: 45; pointer-events: none; background: linear-gradient(to bottom, transparent, var(--page) 72%); }
+/* (the cream fade across the bottom of the page is gone: the glass bar needs the page to show through, not a haze) */
 .sp-pill, .sp-plus { background: color-mix(in srgb, var(--page) 80%, transparent); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .sp-plus:hover, .sp-plus.open { background: var(--bread); }
 .pl-back { z-index: 55; } .sp-dock { z-index: 60; }
@@ -2201,3 +2201,56 @@ button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
 .cm-av { border-radius: 0; height: 2.8em; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 .cm-reply .cm-av { height: 2.25em; }
 @media (max-width: 767px) { .cm-av { height: 2.35em; } }
+/* the bottom bar and the + circle: clear glass, kept light. A little blur, a thin bright rim, a faint shine. No haze or shadow around it. Both together. */
+.sp-pill, .sp-plus:not(:hover):not(.open) { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.05) 100%); -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 0 0 1px rgba(70, 55, 33, 0.1); }
+.sp-plus:hover, .sp-plus.open { box-shadow: 0 0 0 1px rgba(70, 55, 33, 0.1); } /* same thin edge when tapped or pointed at */
+/* the Ask FUN bar: the same clear glass as the bottom bar, so the map and results show through. No cream fade behind it. */
+.fs-dock::before { display: none; }
+.fs-dock .fd-ask { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.05) 100%); -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 0 0 1px rgba(70, 55, 33, 0.1); }
+.fs-dock .fd-ask:focus-within { border-color: #F0A830; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1); } /* one thin line when selected */
+/* the Find people search bar: the same clear glass as the Ask FUN bar, one thin orange line when selected. */
+.pp-bar { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.05) 100%); -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 0 0 1px rgba(70, 55, 33, 0.1); }
+.pp-bar:focus-within { border-color: #F0A830; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1); }
+/* Find people: the list runs underneath the glass search bar (the bar sits on top of its lower edge), with room at the end so the last person scrolls clear. */
+.pp-list { grid-row: 2 / 4; grid-column: 1; padding-bottom: 6.5em; }
+.pp-bar { grid-row: 3; grid-column: 1; position: relative; z-index: 1; }
+/* Find people: rows fade out softly as they reach the title, instead of being cut off flat. */
+.pp-list { -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em); mask-image: linear-gradient(to bottom, transparent 0, #000 1.6em); }
+/* Ask FUN results on phones and tablets: the sheet ends in rounded corners at the bottom too, not a flat cut. */
+@media (max-width: 991px) { .fs-sheet { border-bottom: 1px solid var(--line); border-radius: 30px; margin-bottom: 1em; } }
+/* the follow-up pills under the Ask FUN results: no ring or coloured border when tapped or selected (a faint yellow fill shows it instead), and a lighter shadow. */
+.fs-chip { box-shadow: none; } /* no shadow, just the thin outline */
+.fs-chip:hover { background: var(--bread); } /* hover stays as it was */
+.fs-chip:focus, .fs-chip:focus-visible, .fs-chip:active { outline: none; background: var(--bread); border-color: transparent; } /* tapped or picked: palette yellow, no border, like every other picked tile */
+/* the Ask FUN idea tiles: no shadow behind them, just the thin outline. */
+.fs .fd-idea { box-shadow: none; }
+/* Ask FUN result cards: hovering (or flashing from a map pin) darkens the outline only, with no shadow. */
+.fs-ev:hover, .fs-ev.flash { box-shadow: none; }
+/* Ask FUN result cards: hovering swells the whole card slightly, in place, with the same bounce the round buttons use.
+   The card keeps its own layer all the time (will-change), so the browser never has to switch the text between sharp and soft when the hover starts or ends. Skipped when motion is turned off. */
+.fs-ev { transform-origin: center; will-change: transform; transition: transform .25s cubic-bezier(.34, 1.56, .64, 1), border-color .15s; }
+.fs-ev:hover { transform: scale(1.015); }
+.fs-ev:hover, .fs-ev.flash { box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { .fs-ev { transition: none; will-change: auto; } .fs-ev:hover { transform: none; } }
+/* Search cities: the same treatment as the other search bars. Clear glass, one thin orange line when selected, and the list of cities runs up underneath the bar
+   (it starts below it, and slides behind it as you scroll). The bottom of the list fades softly. */
+.ct-search { grid-row: 2; position: relative; z-index: 1; background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.05) 100%); -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 0 0 1px rgba(70, 55, 33, 0.1); }
+.ct-search:focus-within { border-color: #F0A830; box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1); }
+.ct-scroll { grid-row: 2 / 4; grid-column: 1; padding-top: 5.2em; -webkit-mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 1.6em), transparent 100%); mask-image: linear-gradient(to bottom, #000 0, #000 calc(100% - 1.6em), transparent 100%); }
+.ct-search { grid-column: 1; }
+/* Search cities: the picked city is palette yellow with no border, like every other picked tile. */
+.ct-list button.live { border-color: transparent; background: var(--bread); }
+.ct-chip { border-color: transparent; background: var(--bread); }
+
+/* ---- Selected / keyboard-focus outlines: one thin orange line everywhere (the same as the search bars), never a thick pink or yellow ring. ---- */
+.sp-tile:focus-visible, .sp-ico:focus-visible, .sp-link:focus-visible, .sp-switch:focus-visible, .sp-zoom:focus-visible,
+.sp-dock a:focus-visible, .sp-dock button:focus-visible, .tk-card summary:focus-visible, .cv-frame:focus-visible,
+.ch-col :focus-visible, .ch-opt:focus-visible, .ch-dbox input:focus-visible, .ch-qnote input:focus-visible, .g-btn:focus-visible,
+.dp-day:focus-visible, .dp-arrow:focus-visible, .dp-clear:focus-visible, .sp-counts [data-count]:focus-visible,
+.pv-picks input:focus-visible, .bd-wheel:focus-visible, .cm-form textarea:focus-visible,
+.sp-form .hs-kind:has(input:focus-visible), .bd-opt:has(input:focus-visible), .sp-form .hs-time:has(input:focus-visible),
+.wd-card:has(.wd-moods) .wd-mood:has(input:focus-visible) { outline: 1.5px solid #F0A830; outline-offset: 2px; }
+.hs-code .dd-menu button:focus-visible { outline: 1.5px solid #F0A830; outline-offset: -2px; }
+/* text boxes and dropdown buttons: the border itself turns orange instead of a thick ring */
+.sp-in:focus, .sp-form input:focus, .sp-form textarea:focus, .dd-btn:focus-visible, .dp-btn:focus-visible, .dp.open .dp-btn,
+.sp-form .hs-field input:focus, .fb-form textarea:focus { outline: none; border-color: #F0A830; }
