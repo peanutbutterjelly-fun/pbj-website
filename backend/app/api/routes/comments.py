@@ -135,16 +135,16 @@ def add_comment(event_id: EventId, body: CommentIn, user: LoggedIn, db: Db) -> d
     # the host hears about it (not about their own comments), unless they switched "Comments" off in Settings
     if ev["host_id"] != user.id and db.execute("select 1 from public.profiles where id = %s and notify_comments", (ev["host_id"],)).fetchone():
         db.execute(
-            """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
-               values (%s, %s, 'comment', left(%s, 300), %s) on conflict do nothing""",
-            (ev["host_id"], event_id, f"{who} commented on {ev['title'] or 'your event'}: {text}", f"comment:{row['id']}"),
+            """insert into public.notifications (user_id, event_id, kind, body, dedupe_key, actor_id)
+               values (%s, %s, 'comment', left(%s, 300), %s, %s) on conflict do nothing""",
+            (ev["host_id"], event_id, f"{who} commented on {ev['title'] or 'your event'}: {text}", f"comment:{row['id']}", user.id),
         )
     # a host's answer: the person who asked hears about it (not about answers to their own), with the same Settings switch
     if parent is not None and parent["user_id"] != user.id and db.execute("select 1 from public.profiles where id = %s and notify_comments", (parent["user_id"],)).fetchone():
         db.execute(
-            """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
-               values (%s, %s, 'comment', left(%s, 300), %s) on conflict do nothing""",
-            (parent["user_id"], event_id, f"{who} (the host) replied to your comment on {ev['title'] or 'an event'}: {text}", f"comment:{row['id']}"),
+            """insert into public.notifications (user_id, event_id, kind, body, dedupe_key, actor_id)
+               values (%s, %s, 'comment', left(%s, 300), %s, %s) on conflict do nothing""",
+            (parent["user_id"], event_id, f"{who} (the host) replied to your comment on {ev['title'] or 'an event'}: {text}", f"comment:{row['id']}", user.id),
         )
     return _shape({**row, "body": text, "user_id": user.id, **me}, user.id, ev["host_id"])
 
