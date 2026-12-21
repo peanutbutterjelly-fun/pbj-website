@@ -1022,7 +1022,7 @@ h2.ep-h[data-ic="star"]::before { background-image: url("data:image/svg+xml;utf8
 /* ---------- For you on computers: the thread on the left, the extras on the right; on phones everything stacks in the old order ---------- */
 .fd-cols { display: flex; flex-direction: column; }
 .fd-main, .fd-side { display: contents; }
-.fd-invite { order: 1; } .fd-hrow, .fd-stack { order: 2; } .fd-new { order: 3; } .fd-feed.a { order: 4; }
+.fd-invite { order: 1; } .fd-hrow, .fd-upds, .fd-stack { order: 2; } .fd-new { order: 3; } .fd-feed.a { order: 4; }
 .fd-side .fd-row:nth-of-type(1), .fd-lists { order: 5; } .fd-r-p { order: 6; } .th-strip { order: 7; } .fd-feed.b { order: 9; }
 .fd-main > .fd-pbjnote { order: 0; }
 @media (min-width: 992px) {
@@ -2201,6 +2201,58 @@ button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
 .cm-av { border-radius: 0; height: 2.8em; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 .cm-reply .cm-av { height: 2.25em; }
 @media (max-width: 767px) { .cm-av { height: 2.35em; } }
+/* A host's rating, gallery and reviews on their profile */
+.pe-rate { margin: 0.8em 0 0; display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; }
+.pe-rate span:not(.rv-stars) { opacity: 0.6; }
+.rv-stars { color: var(--pop); letter-spacing: 0.1em; white-space: nowrap; }
+.rv-stars i { font-style: normal; opacity: 0.25; }
+.gl-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; }
+.gl-pic { display: block; aspect-ratio: 1; border-radius: 1.2em; overflow: hidden; border: 1px solid var(--line); background: var(--card); }
+.gl-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.rv-list { display: grid; gap: 0.8em; }
+.rv-card { padding: 1.2em 1.4em; }
+.rv-note { margin: 0.8em 0 0; }
+.rv-by { margin-top: 0.9em; display: flex; flex-wrap: wrap; gap: 0.6em; align-items: baseline; }
+.rv-by small { opacity: 0.6; }
+@media (min-width: 900px) { .gl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.pe-seg:has(button:nth-child(5)) { --n: 5; }
+/* on phones five tabs don't fit: keep each at normal size and slide the bar sideways */
+@media (max-width: 700px) {
+  .pe-seg:has(button:nth-child(5)) { display: flex; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; gap: 0.4em; padding: 0.4em; }
+  .pe-seg:has(button:nth-child(5))::-webkit-scrollbar { display: none; }
+  .pe-seg:has(button:nth-child(5)) button { flex: none; padding: 0.9em 1.3em; white-space: nowrap; scroll-snap-align: center; }
+}
+.pe-rate { font-family: var(--display); font-size: calc(var(--h) * 0.6); letter-spacing: -1.44px; line-height: 1; gap: 0.25em; margin-top: 1em; }
+.pe-rate b { font-weight: 700; }
+.pe-rate .rv-stars { letter-spacing: 0; font-size: 0.9em; }
+/* rating follows the headline rule: 700, -1.44px, line-height 1, a multiple of --u (1u) */
+.pe-rate { font-size: calc(var(--u) * 1); font-weight: 700; letter-spacing: -1.44px; line-height: 1; }
+.pe-rate .rv-stars { font-size: 1em; font-weight: 700; letter-spacing: 0; }
+.sp-idrow .pe-rate { margin: 0; }
+/* rating beside the badge reads like the handle: site text (Chivo Mono, 0.75u), uppercase, same muted tone */
+.sp-idrow .pe-rate { font-family: inherit; font-size: inherit; font-weight: 400; letter-spacing: normal; line-height: inherit; text-transform: uppercase; gap: 0.3em; }
+.sp-idrow .pe-rate b { font-weight: 400; opacity: 0.6; }
+.sp-idrow .pe-rate .rv-stars { font-size: 1em; font-weight: 400; }
+.sp-idrow .pe-rate .rv-stars { font-size: 1.6em; line-height: 0.8; }
+.pe-star { width: 1.15em; height: 1.15em; fill: var(--pop); flex: none; display: block; }
+.sp-idrow .pe-rate { align-items: center; line-height: 1; }
+.sp-idrow .pe-star { transform: translateY(-0.1em); } /* the digits' middle sits above the text box's middle, so lift the star to match */
+.rv-card .rv-stars { display: block; font-size: 2em; line-height: 1; letter-spacing: 0.08em; }
+
+/* an event card inside a post is a link, but not underlined */
+.th-post a.fd-ev, .th-post a.fd-ev * { text-decoration: none; }
+a.fd-ev, a.fd-ev * { text-decoration: none; }
+/* your own Gallery: a cross to hide a photo, an arrow to bring it back */
+.gl-own { position: relative; }
+.gl-x { position: absolute; top: 0.6em; right: 0.6em; width: 2.2em; height: 2.2em; border-radius: 50%; border: 0; background: var(--brown); color: var(--cream); cursor: pointer; display: grid; place-items: center; font-size: 1em; line-height: 1; }
+.gl-off img { opacity: 0.45; }
+.gl-off .gl-x { background: var(--jam); }
+.gl-note { margin: 0 0 1em; }
+.gl-hid { display: block; margin: 1.6em 0 0.8em; }
+@media (pointer: coarse) { .gl-x { width: 2.8em; height: 2.8em; } }
+.mp-list:has(> .gl-note) { padding-top: 1em; }
+/* the profile type label beside the handle (brand, venue, community): white with a thin border, so it reads apart from the filled badge */
+.bd-type { background: var(--card); color: var(--brown); border: 1px solid var(--brown); }
 /* the bottom bar and the + circle: clear glass, kept light. A little blur, a thin bright rim, a faint shine. No haze or shadow around it. Both together. */
 .sp-pill, .sp-plus:not(:hover):not(.open) { background: linear-gradient(180deg, rgba(255, 255, 255, 0.35) 0%, rgba(255, 255, 255, 0.05) 100%); -webkit-backdrop-filter: blur(8px) saturate(1.5); backdrop-filter: blur(8px) saturate(1.5); border: 1px solid rgba(255, 255, 255, 0.9); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 1), 0 0 0 1px rgba(70, 55, 33, 0.1); }
 .sp-plus:hover, .sp-plus.open { box-shadow: 0 0 0 1px rgba(70, 55, 33, 0.1); } /* same thin edge when tapped or pointed at */

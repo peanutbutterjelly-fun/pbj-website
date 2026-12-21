@@ -6,7 +6,7 @@ import { HOST_KINDS, KIND_ICON } from "./hostKinds.js";
 import { today } from "./assistant.js";
 import { DIAL_CODES, splitPhone, joinPhone, canRing, needsCode, NEED_NUMBER, NEED_CODE } from "./phone.js";
 import { initScreens, ICONS } from "./spontysScreens.js";
-import { BADGES, BADGE_ORDER, badgeOf, personBy } from "./people.js";
+import { BADGES, BADGE_ORDER, ACCOUNT_TYPES, TYPE_ORDER, badgeOf, personBy } from "./people.js";
 import { createCutLetter } from "./cutword.js";
 import { watchCounts } from "./comments.js";
 import { unreadCount, requestPlan } from "./chats.js";
@@ -52,7 +52,7 @@ const TILES = [
 const BREAD = "M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z";
 const bread = (p, id = "") => `<div class="sp-avatar" ${id ? `id="${id}"` : ""} role="img" aria-label="Profile photo"><svg viewBox="-3 -3 106 106" preserveAspectRatio="none"><defs><clipPath id="breadclip"><path d="${BREAD}"/></clipPath></defs><path class="crumb" d="${BREAD}"/>${safeImg(p.photo) ? `<g clip-path="url(#breadclip)"><image href="${esc(safeImg(p.photo))}" x="-3" y="-4" width="106" height="108" preserveAspectRatio="xMidYMid slice" transform="translate(0 50) scale(1 .94) translate(0 -50)"/></g>` : `<text x="50" y="62">${esc((p.name || "?").slice(0, 1))}</text>`}<path class="edge" d="${BREAD}"/></svg></div>`;
 
-const profile = () => ({ badge: "vibes", name: "", handle: "", cities: "Mumbai", bio: "", instagram: "", youtube: "", x: "", birthday: "", photo: "", ...read(PROFILE, {}) });
+const profile = () => ({ badge: "vibes", accountType: "person", name: "", handle: "", cities: "Mumbai", bio: "", instagram: "", youtube: "", x: "", birthday: "", photo: "", ...read(PROFILE, {}) });
 const places = () => read(PLACES, []);
 const prefs = () => ({ pushes: true, reminders: true, friends: true, comments: true, requests: true, publicProfile: true, ...read(PREFS, {}) });
 const newId = () => "p" + Date.now().toString(36);
@@ -182,6 +182,34 @@ function lightbox(src, name) {
 
 /* ---------- Profile ---------- */
 let tile = "all", pview = "saved";
+// Your own Gallery: every photo the public Gallery could show, with the ones you hid marked. null = not loaded yet.
+let ownGal = null, galOpen = false, galFor = "";
+const loadOwnGallery = (redo) => {
+  const s = account.session(); if (!s || galFor === s.user.id) return; galFor = s.user.id;
+  apiCall(s, "/api/me/gallery").then((r) => { ownGal = r.photos || []; redo(); }).catch(() => { galFor = ""; ownGal = []; redo(); });
+};
+const galPic = (ph, hidden) => `<div class="gl-pic gl-own${hidden ? " gl-off" : ""}"><img src="${esc(safeImg(ph.url))}" alt="${esc(ph.title ? "From " + ph.title : "Event photo")}" loading="lazy" /><button type="button" class="gl-x" ${hidden ? "data-gshow" : "data-ghide"}="${esc(ph.url)}" aria-label="${hidden ? "Bring back to your Gallery" : "Hide from your Gallery"}">${hidden ? "↺" : "×"}</button></div>`;
+const ownGallery = () => `<div class="mp-list">${ownGalleryBody()}</div>`;
+const ownGalleryBody = () => {
+  if (!account.isSignedIn()) return `<div class="empty"><h2>Nothing to show yet</h2><p>Photos from events you host show up here.</p></div>`;
+  if (ownGal === null) return `<p class="sp-sub">Loading…</p>`;
+  const shown = ownGal.filter((x) => !x.hidden), off = ownGal.filter((x) => x.hidden);
+  return `<p class="sp-sub gl-note">This is your public Gallery. Tap × to hide a photo from it. It stays on the event.</p>
+    ${shown.length ? `<div class="gl-grid">${shown.map((x) => galPic(x, false)).join("")}</div>` : `<div class="empty"><h2>${off.length ? "All hidden" : "No photos yet"}</h2><p>${off.length ? "Bring some back below." : "Photos from events you host show up here."}</p></div>`}
+    ${off.length ? `<button type="button" class="fd-link gl-hid" data-gtoggle aria-expanded="${galOpen}">Hidden · ${off.length} ${galOpen ? "▴" : "▾"}</button>${galOpen ? `<div class="gl-grid">${off.map((x) => galPic(x, true)).join("")}</div>` : ""}` : ""}`;
+};
+const bindGallery = (root) => {
+  const flip = async (url, hide) => {
+    const s = account.session(); if (!s) return;
+    const row = ownGal.find((x) => x.url === url); if (!row) return;
+    row.hidden = hide; renderProfile(); // shown at once, undone below if the server says no
+    try { await apiCall(s, "/api/me/gallery/hidden", { method: hide ? "PUT" : "DELETE", body: { url } }); }
+    catch { row.hidden = !hide; renderProfile(); toast("Couldn't update your Gallery. Try again."); }
+  };
+  root.querySelectorAll("[data-ghide]").forEach((b) => b.addEventListener("click", () => flip(b.dataset.ghide, true)));
+  root.querySelectorAll("[data-gshow]").forEach((b) => b.addEventListener("click", () => flip(b.dataset.gshow, false)));
+  root.querySelector("[data-gtoggle]")?.addEventListener("click", () => { galOpen = !galOpen; renderProfile(); });
+};
 /** Your posts: the ones on your account (signed in, with the server set up) and any still kept only on this device. null while they load. */
 const allMyPosts = () => {
   if (!postsLive() || !account.isSignedIn()) return myPosts();
@@ -190,6 +218,7 @@ const allMyPosts = () => {
 };
 const ownPosts = (l) => `<div class="mp-list">${l === null ? `<p class="sp-sub">Loading posts…</p>` : l.length ? l.map((x) => postCard(x)).join("") + (postsFor("me")?.next && account.isSignedIn() ? `<button type="button" class="btn small ghost fd-more" data-more-posts="me">More posts</button>` : "") : `<div class="empty"><h2>No posts yet</h2><p>Tap + and choose "add an event or gem" to share an event you went to, are going to or are hosting.</p></div>`}</div>`;
 function renderProfile() {
+  if (!account.isSignedIn()) { ownGal = null; galFor = ""; } // never show a signed-out visitor the last person's photos
   document.title = "My Profile — PeanutButterJelly.fun";
   const p = profile(), list = places();
   const count = (k) => (k === "all" ? list.length : list.filter((x) => x.list === k).length);
@@ -203,15 +232,15 @@ function renderProfile() {
       <div>
         <div class="sp-name"><h1 class="cut">${esc(p.name || "Your name")}</h1>
           <div class="sp-icons"><a class="sp-ico" href="#/edit" aria-label="Edit profile">${svg(I.pen)}</a><a class="sp-ico" href="#/settings" aria-label="Settings">${svg(I.dots)}</a></div></div>
-        <div class="sp-idrow"><p class="sp-handle">@${esc(handle)}</p><span class="bd bd-${badgeOf(p.badge) || "vibes"}">${esc(BADGES[badgeOf(p.badge) || "vibes"].label)}</span>${isVerified() ? `<span class="sp-idok">ID verified ✓</span>` : ""}</div>
+        <div class="sp-idrow"><p class="sp-handle">@${esc(handle)}</p>${screens.typePill(p.accountType)}<span class="bd bd-${badgeOf(p.badge) || "vibes"}">${esc(BADGES[badgeOf(p.badge) || "vibes"].label)}</span>${handle ? screens.ownRate(p.handle, () => { if (location.hash.startsWith("#/profile")) renderProfile(); }) : ""}${isVerified() ? `<span class="sp-idok">ID verified ✓</span>` : ""}</div>
         <div class="sp-counts"><div role="button" tabindex="0" data-count="events"><b>${screens.ev.counts().attended}</b><span>events</span></div><div role="button" tabindex="0" data-count="following"><b>${read(PREFIX + "follow", []).length || 1}</b><span>following</span></div><div role="button" tabindex="0" data-count="followers"><b>0</b><span>followers</span></div></div>
         ${p.bio ? `<p class="sp-bio">${esc(p.bio)}</p>` : ""}<p class="sp-meta">${esc(p.cities)}</p>
         ${complete ? "" : `<div class="sp-nudge"><a class="btn" href="#/edit">Complete your profile</a></div>`}
       </div>
     </section>
     ${isVerified() || checkOff ? "" : `<section class="sp-card sp-verify"><span class="sp-verify-i">${SHIELD}</span><div class="sp-verify-tx"><b class="sp-verify-t">Verify your identity</b><p>Needed to host events, plan a Sponty or join one. Skip it while you browse.</p></div><button type="button" class="btn small" id="sp-verify">Verify now</button></section>`}
-    <div class="pe-seg" role="tablist">${[["saved", "Saved", list.length], ["attended", "Attended", screens.ev.counts().attended], ["hosted", "Hosted", screens.ev.counts().hosted], ["posts", "Posts", mine ? mine.length : "…"]].map(([k, l, n]) => `<button type="button" role="tab" class="${pview === k ? "on" : ""}" data-pv="${k}" aria-selected="${pview === k}">${l} <b>${n}</b></button>`).join("")}</div>
-    ${pview === "saved" ? "" : pview === "posts" ? ownPosts(mine) : screens.ev.ownTab(pview)}
+    <div class="pe-seg" role="tablist">${[["saved", "Saved", list.length], ["attended", "Attended", screens.ev.counts().attended], ["hosted", "Hosted", screens.ev.counts().hosted], ["posts", "Posts", mine ? mine.length : "…"], ["gallery", "Gallery", account.isSignedIn() && ownGal ? ownGal.filter((x) => !x.hidden).length : ""]].map(([k, l, n]) => `<button type="button" role="tab" class="${pview === k ? "on" : ""}" data-pv="${k}" aria-selected="${pview === k}">${l} ${n === "" ? "" : `<b>${n}</b>`}</button>`).join("")}</div>
+    ${pview === "saved" ? "" : pview === "posts" ? ownPosts(mine) : pview === "gallery" ? ownGallery() : screens.ev.ownTab(pview)}
     <div class="sp-tiles" role="tablist" ${pview === "saved" ? "" : "hidden"}>${TILES.map(([k, label, ico]) => `<button type="button" class="sp-tile ${tile === k ? "on" : ""}" data-tile="${k}" role="tab" aria-selected="${tile === k}">${svg(I[ico])}<b>${count(k)}</b><span>${label}</span></button>`).join("")}</div>
     <div class="sp-bar"><h2 class="cut">${esc(TILES.find((t) => t[0] === tile)[1])}</h2></div>
     <div class="sp-posts">${shown.length ? shown.map((x) => screens.savedCard(x.src) || `<article class="sp-post" data-id="${esc(x.id)}"><div class="pic">${esc(x.title.slice(0, 1).toUpperCase())}</div>
@@ -249,8 +278,10 @@ function renderProfile() {
       } else if (removePost(b.dataset.pdel)) { renderProfile(); toast("Post deleted"); } else toast("Couldn't delete the post. Try again.");
     });
   });
+  else if (pview === "gallery") bindGallery(app);
   else if (pview !== "saved") screens.ev.bindOwn(app, renderProfile);
   app.querySelectorAll("[data-pv]").forEach((b) => b.addEventListener("click", () => { pview = b.dataset.pv; renderProfile(); }));
+  if (account.isSignedIn()) loadOwnGallery(() => { if (location.hash.startsWith("#/profile")) renderProfile(); });
   app.querySelectorAll(".sp-counts [data-count]").forEach((c) => {
     const go = () => {
       const w = c.dataset.count;
@@ -285,6 +316,8 @@ function renderEdit() {
       <div class="sp-photo"><label>${bread(p, "sp-pre")}<span class="pen">${svg(I.pen)}</span><input type="file" accept="image/*" id="sp-file" /></label></div>
       ${field("name", "Name", "Your name")}${field("handle", "@", "handle")}${field("cities", "Areas", "Mumbai, Bandra…")}
       <label>Bio<textarea name="bio" maxlength="600" placeholder="A line about you">${esc(p.bio)}</textarea></label><p class="sp-count" id="sp-cnt">${p.bio.length}/600</p>
+      <fieldset class="bd-pick" aria-labelledby="ty-title"><div class="hs-head"><h2 id="ty-title">I am a…</h2></div>
+        ${TYPE_ORDER.map((k) => `<label class="bd-opt ${(p.accountType || "person") === k ? "on" : ""}"><input type="radio" name="accountType" value="${k}" ${(p.accountType || "person") === k ? "checked" : ""} /><span class="bd bd-type">${esc(ACCOUNT_TYPES[k].label)}</span><small>${esc(ACCOUNT_TYPES[k].blurb)}</small></label>`).join("")}</fieldset>
       <fieldset class="bd-pick" aria-labelledby="bd-title"><div class="hs-head"><h2 id="bd-title">Your badge</h2></div><p class="sp-sub">Pick the one that fits you. It shows next to your name everywhere.</p>
         ${BADGE_ORDER.map((k) => { const locked = account.configured() && k === "exclusive" && p.badge !== k; // "exclusive" opens up once the PBJ team gives it
           return `<label class="bd-opt ${p.badge === k ? "on" : ""} ${locked ? "locked" : ""}"><input type="radio" name="badge" value="${k}" ${p.badge === k ? "checked" : ""} ${locked ? "disabled" : ""} /><span class="bd bd-${k}">${esc(BADGES[k].label)}</span><small>${esc(BADGES[k].blurb)}</small>${locked ? `<small class="bd-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Needs approval</small>` : ""}</label>`; }).join("")}</fieldset>
@@ -796,7 +829,7 @@ setHdr();
 route();
 // Hosts' published events arrive from the database a moment later: redraw the screens that list them (not Ask FUN, where someone may be typing)
 window.addEventListener("pbj-past-events", () => setTimeout(() => { if (/^(#\/?(feed)?|#\/profile.*|)$/.test(location.hash)) route(); }, 400)); // a finished event you had a ticket for arrived: "Did you go?" can show
-loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/profile.*|#\/messages\/?|)$/.test(location.hash)) route(); }).finally(() => { startActivitySync(); startPosts(); }); // follows, picks and "I went" sync once the real events are known
+loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/u\/.*|#\/profile.*|#\/messages\/?|)$/.test(location.hash)) route(); }).finally(() => { startActivitySync(); startPosts(); screens.ev.catchUp(); }); // follows, picks and "I went" sync once the real events are known
 // Real posts arrive from the server a moment after a screen asks for them (and posts kept in this browser move up to the account on the
 // first sign-in): redraw the screens that show posts, keeping the scroll place
 const postScreens = /^(#\/?(feed)?|#\/u\/.*|#\/profile.*|)$/;
