@@ -10,7 +10,7 @@ import { safeImg } from "./spontysStore.js";
 import { EVENTS } from "./eventsData.js";
 import { fetchEventsByIds, isoToday } from "./eventsStore.js";
 import { asLineupEvent } from "./realEvents.js";
-import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, restoreCheckIn, setNotifications, setHidden, notifications, hooks } from "./chats.js";
+import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, restoreCheckIn, setNotifications, setHidden, notifications, hooks, chatById } from "./chats.js";
 
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
 const at = (h) => (h ? "@" + String(h).replace(/^@/, "") : "@host");
@@ -81,10 +81,11 @@ export async function loadOlderNotifications() {
   } catch { return false; }
 }
 
+let chatMeta = new Map(); // chat id -> the listing fingerprint its stored copy was fetched at
 let running = false, again = false;
 let epoch = 0, account = ""; // epoch moves on when someone signs out or the account changes: answers asked for before that are thrown away
 /** Nothing of the last account stays in memory or on screen. */
-function forgetAccount() { epoch++; account = ""; noOlder = false; mergeServerChats([]); setNotifications(null); }
+function forgetAccount() { epoch++; account = ""; noOlder = false; chatMeta = new Map(); mergeServerChats([]); setNotifications(null); }
 /** Reads the person's chats from the server. Resolves true when it worked, false when signed out, offline or the server said no. */
 export async function syncServerChats() {
   if (!apiReady()) return false;
@@ -95,14 +96,27 @@ export async function syncServerChats() {
     const session = await currentSession();
     if (!session) { mergeServerChats([]); setNotifications(null); return false; } // signed out: nothing of someone else's stays behind
     const stale = () => asked !== epoch || savedUserId() !== session.user.id;
+    if (account && account !== session.user.id) chatMeta = new Map(); // another account: nothing of the old one's is "already fetched"
     account = session.user.id;
     const [chats, tickets] = await Promise.all([apiCall(session, "/api/me/chats"), apiCall(session, "/api/me/tickets")]);
     const byEvent = new Map(tickets.map((t) => [t.event_id, t]));
     const gotPast = await addPastTicketed(tickets);
-    // a chat you run as the host is run from the dashboard; here it appears under "Your events", read the way members read it
-    const full = await Promise.all(chats.map((c) => apiCall(session, `/api/chats/${c.id}`).then((f) => ({ ...f, myRole: c.role })).catch(() => null)));
+    // a chat you run as the host is run from the dashboard; here it appears under "Your events", read the way members read it.
+    // The full thread is fetched only for chats whose listing row moved since the last sync (new message, unread count,
+    // member count, title, my ticket); the rest keep the copy already stored, so a poll with nothing new costs no chat reads.
+    const next = new Map();
+    const locals = await Promise.all(chats.map(async (c) => {
+      const t = byEvent.get(c.event_id) || {};
+      const meta = [c.last_at, c.unread, c.members, c.title, c.role, t.status, t.code, t.starts_on, t.ends_on].join("|");
+      if (chatMeta.get(c.id) === meta) { const kept = chatById("s:" + c.id); if (kept) { next.set(c.id, meta); return kept; } }
+      const f = await apiCall(session, `/api/chats/${c.id}`).catch(() => null);
+      if (!f) return chatById("s:" + c.id); // one failed read keeps the old copy; not marked fetched, so the next sync tries again
+      next.set(c.id, meta);
+      return toLocalChat({ ...f, myRole: c.role }, t);
+    }));
     if (stale()) { again = true; return false; }
-    mergeServerChats(full.filter(Boolean).map((c) => toLocalChat(c, byEvent.get(c.event_id))));
+    chatMeta = next;
+    mergeServerChats(locals.filter(Boolean));
     if (gotPast) window.dispatchEvent(new Event("pbj-past-events")); // the finished event and its chat are both here now: "Did you go?" can show
     apiCall(session, `/api/me/notifications?limit=${PAGE}`).then((n) => { if (!stale()) showNotifications(n); }).catch(() => {});
     if (started) listenLive();
