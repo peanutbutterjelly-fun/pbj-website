@@ -43,6 +43,7 @@ export function toLocalNotifications(n) {
     items: list.map((x) => ({
       id: x.id, kind: x.kind, title: x.body, body: x.event_title || "", read_at: x.read_at, created_at: x.created_at, event_id: x.event_id || null,
       face: safeImg(x.actor_avatar || ""), // the picture of whoever did it (asked to join, commented, posted); "" when nobody did
+      photo: safeImg(x.event_photo || ""), // the event's first photo, for notes nobody did (you're in, reminders, alerts)
       link: x.post_id && x.post_handle ? `#/u/${encodeURIComponent(x.post_handle)}?post=${encodeURIComponent(x.post_id)}`
         : x.kind === "requested" || x.kind === "joined" ? (x.event_id ? `/dashboard.html#/event/${x.event_id}/requests` : "/dashboard.html")
         : x.event_id && x.kind !== "cancelled" ? `#/e/db-${x.event_id}${x.kind === "comment" ? `?c=${x.comment_id || 1}` : ""}` : "#/notifications", // a comment note scrolls to that comment (c=1: just to the comments); a cancelled event has no page to open
