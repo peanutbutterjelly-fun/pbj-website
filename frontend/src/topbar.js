@@ -133,6 +133,13 @@ export function setupTopbar() {
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(update); } };
   document.addEventListener("scroll", queue, { capture: true, passive: true });
   window.addEventListener("resize", queue);
-  setInterval(queue, 300); // also catches things that move by themselves (the banner, page changes)
+  // Also catches things that move by themselves (the banner, page changes) — but not in a hidden tab,
+  // and not on phones off List Your Event, where the bar is solid and there is nothing to track.
+  setInterval(() => {
+    if (document.hidden) return;
+    if (matchMedia("(max-width: 767px)").matches && document.documentElement.dataset.page !== "list") return;
+    queue();
+  }, 300);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) queue(); });
   queue();
 }
