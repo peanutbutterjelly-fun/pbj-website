@@ -54,7 +54,7 @@ export function initChats(k) {
   const noteChat = (x) => (x.kind === "accepted" && x.event_id ? memberChats().find((c) => c.server && c.eventId === x.event_id) : null);
   /** Server notes and unread host updates in one list, newest first. */
   const allNotes = () => { const seen = seenUpdates(); return [
-    ...notifications().items.map((x) => { const c = noteChat(x); return { id: "n" + x.id, nid: x.id, kind: x.kind, title: x.title, body: x.body, face: x.face || "", at: Date.parse(x.created_at) || 0, unread: !x.read_at, link: c ? `#/chat/${c.id}` : x.link || "#/notifications" }; }),
+    ...notifications().items.map((x) => { const c = noteChat(x); return { id: "n" + x.id, nid: x.id, kind: x.kind, title: x.title, body: x.body, face: x.face || x.photo || "", at: Date.parse(x.created_at) || 0, unread: !x.read_at, link: c ? `#/chat/${c.id}` : x.link || "#/notifications" }; }),
     ...unreadUpdates(999).map(({ chat: c, msg: m }) => ({ id: "u" + m.id, uid: String(m.id), kind: "update", title: m.text, body: c.title, at: m.at, unread: !seen.has(String(m.id)), link: `#/chat/${c.id}` })),
   ].sort((a, b) => b.at - a.at); };
   function renderNotifications() {
