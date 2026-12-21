@@ -80,7 +80,9 @@ export function initScreens(k) {
   // An event's name as a link to its page. The link stretches over the whole card, so a tap anywhere but the heart opens it.
   const evGo = (e) => `<a class="ev-go" href="#/e/${esc(evId(e))}">${esc(e.title)}</a>`;
   // One event card: little coloured tile, name, kind, area · price, and a save button (saves to "Want to go")
-  const evCard = (e) => `<div class="fd-ev" data-t="${esc(e.title)}"><span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${esc(e.title.slice(0, 1))}</span>
+  // The event's cover if it has one, else the coloured tile: used by every event card so the cover shows everywhere
+  const thumbOf = (e, tile) => (safeImg(e.photos?.[0]) ? `<span class="fd-thumb ph" style="background-image:url('${esc(safeImg(e.photos[0]))}')"></span>` : `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${tile}</span>`);
+  const evCard = (e) => `<div class="fd-ev" data-t="${esc(e.title)}">${thumbOf(e, esc(e.title.slice(0, 1)))}
     <span class="fd-ev-t"><b>${evGo(e)}</b><em>${esc(e.category)}</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)}</small></span>
     ${rxBtn(e)}</div>`;
   /* ---------- People: badges, follow buttons, the thread ---------- */
@@ -89,12 +91,12 @@ export function initScreens(k) {
   const isF = (h) => follows().includes(h);
   const fBtn = (h, cls = "") => `<button type="button" class="th-follow ${cls} ${isF(h) ? "on" : ""}" data-f="${esc(h)}" aria-pressed="${isF(h)}">${isF(h) ? "Following" : "Follow"}</button>`;
   // A host's published event (src/realEvents.js): its photo if it has one, else the lineup's coloured tile
-  const listedRow = (e) => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${safeImg(e.photos?.[0]) ? `<span class="fd-thumb ph" style="background-image:url('${esc(safeImg(e.photos[0]))}')"></span>` : `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${KINDS[e.kind] || "✨"}</span>`}
+  const listedRow = (e) => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${thumbOf(e, KINDS[e.kind] || "✨")}
     <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${esc(e.category)}</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)}</small></span><span class="pe-tag">New</span></a>`;
-  const pastRow = (e) => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}"><span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${KINDS[e.kind] || "✨"}</span>
+  const pastRow = (e) => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${thumbOf(e, KINDS[e.kind] || "✨")}
     <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${esc(e.category)} · past</em><small><span class="ev-wide">${esc(e.area)} · ${esc(e.price)} · ${when(e)}${e.going ? ` · ${e.going} went` : ""}</span><span class="ev-slim">${when(e)} · ${esc(e.area)} · past</span></small></span><span class="pe-tag">Past</span></a>`;
   /** One row for any event: the live ones can be saved with the heart, the past ones show how many went. */
-  const evRow = (e) => (isPast(e) ? pastRow(e) : `<div class="fd-ev pe-ev"><span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${KINDS[e.kind] || "✨"}</span>
+  const evRow = (e) => (isPast(e) ? pastRow(e) : `<div class="fd-ev pe-ev">${thumbOf(e, KINDS[e.kind] || "✨")}
     <span class="fd-ev-t"><b>${evGo(e)}</b><em>${esc(e.category)} · coming up</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)} · ${esc(e.time)}</small></span>${rxBtn(e)}</div>`);
   // "I'm in" is a request: the planner accepts, and only then are you in the plan's group chat
   const planBtn = (po) => { const st = planState(po.id);
@@ -130,7 +132,7 @@ export function initScreens(k) {
    *  the server (anyone's, with who wrote it). */
   const agoOf = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? "just now" : m < 60 ? m + "m" : m < 1440 ? Math.round(m / 60) + "h" : Math.round(m / 1440) + "d"; };
   const RATE = { fav: "😍 Loved it!", rec: "👍 Worth it!", ok: "🤷 Not for me" };
-  const authorPic = (by) => (safeImg(by.avatar_url) ? `<img class="th-pic" src="${esc(safeImg(by.avatar_url))}" alt="" loading="lazy" />` : bread({ name: by.full_name || by.handle || "?" }));
+  const authorPic = (by) => bread({ name: by.full_name || by.handle || "?", photo: by.avatar_url });
   const ownPost = (po) => {
     const me = k.profile(), t = TYPES[po.type] || TYPES.went, real = !!po.server, by = po.by || {};
     const mine = real ? po.mine : true, name = real ? by.full_name || by.handle || "Someone" : me.name || "You";
@@ -825,7 +827,7 @@ export function initScreens(k) {
     const view = ptab[h] || (posts.length ? "posts" : hosted.length ? "hosted" : "attended"), on = isF(h), plans = POSTS.filter((po) => po.by === h && po.plan);
     const sect = (t, rows) => rows.length ? `<h3 class="pe-h">${t}</h3><div class="fd-results">${rows.map(evRow).join("")}</div>` : "";
     app.innerHTML = `<a class="back" href="#/">← Back to the thread</a><div class="pe-cols"><div class="pe-left">
-      <section class="sp-card sp-head pe-head"><div class="pe-av">${avatar ? `<img class="th-pic" src="${esc(avatar)}" alt="" />` : bread({ name: pe.name })}</div><div class="pe-info">
+      <section class="sp-card sp-head pe-head"><div class="pe-av">${bread({ name: pe.name, photo: avatar })}</div><div class="pe-info">
         <div class="sp-name"><h1 class="cut">${esc(pe.name)}</h1></div>
         <div class="sp-idrow"><p class="sp-handle">${esc(pe.handle)}</p>${bdg(pe.badge)}</div>
         <div class="sp-counts pe-counts"><div role="button" tabindex="0" data-count="hosted"><b>${hosted.length}</b><span>hosted</span></div><div role="button" tabindex="0" data-count="attended"><b>${att.length}</b><span>attended</span></div><div role="button" tabindex="0" data-count="followers"><b data-fc="${esc(h)}">${pe.followers + (on ? 1 : 0)}</b><span>followers</span></div><div role="button" tabindex="0" data-count="following"><b>${pe.following}</b><span>following</span></div></div>
@@ -874,7 +876,7 @@ export function initScreens(k) {
     }
     if (me === null) { app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that person</h2><p class="sp-sub">They may have changed their handle.</p><a class="btn" href="#/">Back to the thread</a></section>`; return; }
     const h = "@" + me.handle, c = s && !me.private ? postsFor("@" + me.handle) : null, name = me.full_name || me.handle;
-    const pic = safeImg(me.avatar_url) ? `<img class="th-pic" src="${esc(safeImg(me.avatar_url))}" alt="" />` : bread({ name });
+    const pic = bread({ name, photo: me.avatar_url });
     const list = !s ? signInCard(`See ${name}'s posts`)
       : me.private || c?.private ? `<div class="empty"><h2>This profile is private</h2><p>${esc(name)} shares their posts with nobody for now.</p></div>`
       : !c ? `<p class="sp-sub">Loading posts…</p>`
