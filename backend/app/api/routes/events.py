@@ -173,18 +173,24 @@ def rsvp_state(event_id: EventId, db: Db, user: OptionalUser) -> dict:
     if ev is None or (ev["status"] == "draft" or ev["hidden"]) and (user is None or user.id != ev["host_id"]):
         raise HTTPException(404, "Event not found")
     cap = free_spots(ev["tickets"])
-    going = going_count(db, event_id)
     sponty = ev["type"] == "guestlist"
-    waiting = db.execute("select count(*) as n from public.tickets where event_id = %s and status = 'waitlist'", (event_id,)).fetchone()["n"]
-    # how many the host ticked in at the door: a number only, never names (the event page shows it as the real turnout)
-    checked_in = db.execute("select count(*) as n from public.tickets where event_id = %s and status = 'going' and checked_in_at is not null", (event_id,)).fetchone()["n"]
+    # one pass over the event's tickets for all three numbers (the event page is the busiest public page);
+    # checked_in is a number only, never names (the page shows it as the real turnout)
+    counts = db.execute(
+        """select count(*) filter (where status = 'going') as going,
+                  count(*) filter (where status = 'waitlist') as waiting,
+                  count(*) filter (where status = 'going' and checked_in_at is not null) as checked_in
+           from public.tickets where event_id = %s""", (event_id,)).fetchone()
+    going, waiting, checked_in = counts["going"], counts["waiting"], counts["checked_in"]
     # how many members tapped "I went" (a number only, never names, so a private attended list stays private). None for a cancelled event.
     said_went = 0 if ev["status"] == "cancelled" else db.execute(
         "select count(*) as n from public.attendances where event_id = %s", (event_id,)).fetchone()["n"]
     me = None
     if user is not None:
-        t = db.execute("select status, created_at from public.tickets where event_id = %s and user_id = %s", (event_id, user.id)).fetchone()
-        me = {"is_host": user.id == ev["host_id"], "ticket": t["status"] if t else None, "chat_id": my_chat(db, event_id, user.id)}
+        t = db.execute(f"select t.status, t.created_at, {CODE} as code from public.tickets t where t.event_id = %s and t.user_id = %s", (event_id, user.id)).fetchone()
+        me = {"is_host": user.id == ev["host_id"], "ticket": t["status"] if t else None, "chat_id": my_chat(db, event_id, user.id),
+              # the door code comes along so the website needn't fetch every ticket just to show it
+              "code": t["code"] if t and t["status"] == "going" else None}
         if t and t["status"] == "waitlist":  # 1 = next in line
             me["waitlist_position"] = db.execute(
                 "select count(*) as n from public.tickets where event_id = %s and status = 'waitlist' and created_at <= %s",
