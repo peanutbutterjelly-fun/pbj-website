@@ -118,12 +118,15 @@ export function initChats(k) {
     // People who really host or plan (a host role on the account, a hosting or sponty plan post, or a chat they run) get the way into
     // their dashboard instead, with a count of members' doubts waiting for them (never their own questions)
     const entry = app.querySelector(".mg-entry"), asHost = () => {
+      if (msgTab !== "mine") return; // "events you're in" keeps the "Want to host?" line; "your events" shows the way into the dashboard
       entry.href = "/dashboard.html"; entry.querySelector("b").textContent = "Run a chat"; entry.querySelector("span").textContent = "Open the host dashboard to send updates and answer doubts";
       const n = chatList().reduce((t, c) => t + pendingDoubts(c).filter((d) => d.from !== "me").length, 0); if (n) entry.insertAdjacentHTML("beforeend", `<i class="bl-dot">${n}</i>`);
     };
     const posted = [...myPosts(), ...(k.account.isSignedIn() ? postsFor("me")?.posts || [] : [])]; // on this device, and on the account
-    if (posted.some((p) => p.type === "host" || p.type === "plan") || chatList().some((c) => canRun(c, k.profile().handle))) asHost();
-    else if (k.account.configured()) k.account.hosting().then((d) => { if (d?.host_kind && entry.isConnected) asHost(); }).catch(() => {});
+    // The account answer is remembered, so the card shows the right words straight away instead of flipping from "Want to host?" to "Run a chat"
+    const HOST_KEY = "pbj-sponty-ishost", remembered = () => { try { return localStorage.getItem(HOST_KEY) === "1"; } catch { return false; } }, remember = (v) => { try { localStorage.setItem(HOST_KEY, v ? "1" : "0"); } catch {} };
+    if (posted.some((p) => p.type === "host" || p.type === "plan") || chatList().some((c) => canRun(c, k.profile().handle)) || (k.account.isSignedIn() && remembered())) asHost();
+    else if (k.account.configured()) k.account.hosting().then((d) => { remember(Boolean(d?.host_kind)); if (d?.host_kind && entry.isConnected) asHost(); }).catch(() => {});
     // Hosting details live on the account: signed-out people are asked to sign in first instead of landing on a page without them
     entry.addEventListener("click", (e) => {
       if (entry.getAttribute("href") !== "#/edit/hosting" || k.account.isSignedIn()) return;
