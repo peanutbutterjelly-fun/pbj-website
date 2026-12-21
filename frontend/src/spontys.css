@@ -2172,3 +2172,13 @@ button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
 
 /* The one-step note on Edit profile while a plan join is waiting to be finished */
 .sp-resume { background: var(--bread, #ffe386); color: var(--brown, #463721); border-radius: 0.8em; padding: 0.75em 1em; margin: 0 0 0.5em; }
+
+/* Messages: events you're in / your events, centred under the title like the For you tabs */
+.mg-tabs { justify-content: center; gap: 3.4em; margin: 0 0 2em; flex-wrap: wrap; }
+.mg-tabs button .bl-dot { font-size: 0.6em; margin-left: 0.3em; vertical-align: middle; }
+/* Messages heading: truly centred and the same size as "Ask FUN" on phones and tablets */
+@media (max-width: 991px) {
+  .fd-top.msg { grid-template-columns: 1fr auto 1fr; }
+  .fd-top.msg h1 { font-size: calc(var(--h) * 1.05); }
+}
+
