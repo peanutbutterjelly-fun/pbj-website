@@ -23,7 +23,8 @@ html.po-lock { overflow: hidden; }
 .po-list { display: grid; }
 .po-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 4px; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; text-transform: uppercase; cursor: pointer; border-radius: 12px; }
 .po-row:hover { background: rgba(255, 227, 134, 0.35); }
-.po-pic { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; background: #ffe386; font-size: 24px; }
+.po-pic { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 12px; background: #ffe386; font-size: 24px; overflow: hidden; }
+.po-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .po-rt { flex: 1; min-width: 0; display: grid; gap: 4px; }
 .po-rt b { font-weight: 700; font-size: 1.15em; overflow-wrap: anywhere; }
 .po-rt small { font-size: 1em; opacity: 0.65; }
