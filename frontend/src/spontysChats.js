@@ -92,6 +92,7 @@ export function initChats(k) {
   const chatSection = (head, chats) => !chats.length ? "" : `<h2 class="fd-h cut">${head}</h2><div class="ch-list">${chats.map((c) => { const kept = [...c.messages].reverse().filter((x) => !x.retracted), m = kept.find((x) => x.role !== "system") || kept[0], n = unreadIn(c);
     return `<a class="ch-row ${n ? "unread" : ""}" href="#/chat/${esc(c.id)}">${tile(c)}<span class="ch-mid"><b>${esc(c.title)}</b><small class="ch-last">${m?.role === "update" ? `<span class="ch-tag">Update</span> ` : m?.role === "question" ? `<span class="ch-tag">Question</span> ` : ""}${esc(m ? (m.from === "me" ? "You: " : m.role === "member" ? who(c, m.from) + ": " : "") + m.text : "")}</small><small class="ch-kind">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${c.count ?? c.members.length} going${isClosed(c) ? " · Closed" : ""}${isMuted(c.id) ? " · Muted" : ""}</small></span><span class="ch-end"><small>${m ? ago(m.at) : ""}</small>${n ? `<i class="bl-dot ${isMuted(c.id) ? "muted" : ""}">${n}</i>` : ""}</span></a>`; }).join("")}</div>`;
 
+  let msgTab = "in"; // "in" = events you're in, "mine" = events you host
   function renderMessages() {
     document.title = "Messages — PeanutButterJelly.fun";
     const name = (k.profile().name || "you").toLowerCase(), handle = k.profile().handle;
@@ -100,12 +101,17 @@ export function initChats(k) {
     const runs = (c) => c.runByMe || isHostChat(c) || canRun(c, handle); // my own event: tagged by the server, made by this device's dashboard, or under my handle
     const mine = chatList().filter(runs);
     const list = memberChats().filter((c) => !runs(c));
+    const unreadIn2 = list.reduce((n, c) => n + unreadIn(c), 0), shown = msgTab === "mine" ? mine : list;
+    const empty = msgTab === "mine"
+      ? `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No event chats yet</h2><p class="sp-sub">List an event on the host dashboard and its chat shows up here.</p><div class="as-btns"><a class="btn small" href="/dashboard.html">List an event</a></div></section>`
+      : `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket or join a sponty plan and its chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`;
     app.innerHTML = `<header class="fd-top msg"><span></span><h1 class="cut">${esc(name)}</h1><button type="button" class="sp-ico" data-people aria-label="Find people">${ic("userplus", "1.3em")}</button></header>
-      <div class="mg-cols"><div class="mg-side"><section class="ch-how"><b>Updates from your hosts</b><p>Buy a ticket and the event's chat opens here. Only the host posts updates. Joined a Sponty plan? You're added once the planner accepts you.</p></section>
+      <div class="fd-tabs mg-tabs" role="tablist"><button type="button" role="tab" class="${msgTab === "in" ? "on" : ""}" data-mtab="in" aria-selected="${msgTab === "in"}">events you're in${unreadIn2 ? ` <i class="bl-dot">${unreadIn2}</i>` : ""}</button><button type="button" role="tab" class="${msgTab === "mine" ? "on" : ""}" data-mtab="mine" aria-selected="${msgTab === "mine"}">your events</button></div>
+      <div class="mg-cols"><div class="mg-side"><section class="ch-how"><b>${msgTab === "mine" ? "Your events" : "Updates from your hosts"}</b><p>${msgTab === "mine" ? "This is each event chat you host, as your members see it. Send updates from the host dashboard and check here that they look right." : "Buy a ticket and the event's chat opens here. Only the host posts updates. Joined a Sponty plan? You're added once the planner accepts you."}</p></section>
       <a class="mg-entry" href="#/edit/hosting"><b>Want to host?</b><span>Set up your host profile to run events and group chats</span></a></div>
       <div class="mg-main">
-      ${mine.length || list.length ? chatSection("Your events", mine) + chatSection("Events you're in", list)
-      : `<h2 class="fd-h cut">Group chats</h2><section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket for an event, or get accepted into a sponty plan, and its group chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`}</div></div>`;
+      ${shown.length ? chatSection(msgTab === "mine" ? "Your events" : "Events you're in", shown) : `<h2 class="fd-h cut">${msgTab === "mine" ? "Your events" : "Events you're in"}</h2>${empty}`}</div></div>`;
+    app.querySelectorAll("[data-mtab]").forEach((b) => b.addEventListener("click", () => { msgTab = b.dataset.mtab; renderMessages(); }));
     // Find people buttons here are handled by the shared tap handler in spontysScreens.js (one tap, one window)
     // People who really host or plan (a host role on the account, a hosting or sponty plan post, or a chat they run) get the way into
     // their dashboard instead, with a count of members' doubts waiting for them (never their own questions)
