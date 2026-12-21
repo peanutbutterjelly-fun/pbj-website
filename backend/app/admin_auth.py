@@ -74,8 +74,7 @@ def staff(request: Request, creds: Annotated[HTTPBasicCredentials | None, Depend
         # A right password takes the mark back off.
         recent.append(now)
     good = hmac.compare_digest(creds.username.encode(), settings.admin_username.encode())
-    # An empty hash means the password was never set: nobody gets in, rather than everybody.
-    good = bool(settings.admin_password_hash) and password_matches(creds.password, settings.admin_password_hash) and good
+    good = password_matches(creds.password, settings.admin_password_hash) and good
     with _lock:
         if good:
             _ok.add(key)
