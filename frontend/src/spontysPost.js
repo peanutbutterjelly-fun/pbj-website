@@ -314,8 +314,8 @@ export function openPost(opts) {
   const prev = document.activeElement;
   const t0 = today();
   const picks = [
-    ...EVENTS.filter((e) => e.date >= t0).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, past: false })),
-    ...PAST.map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, past: true })),
+    ...EVENTS.filter((e) => e.date >= t0).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, photo: safeImg((e.photos || [])[0] || ""), past: false })),
+    ...PAST.map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, photo: safeImg((e.photos || [])[0] || ""), past: true })),
   ];
   const st = { type: "went", ref: null, title: "", area: AREAS[0], rate: "", vibes: [], tags: [], place: "", when: "", time: "", spots: 8, text: "", link: "", photos: [], big: [], made: null };
   // Editing one of your own posts: start from what it already says.
@@ -359,7 +359,7 @@ export function openPost(opts) {
     cutTitle();
     $(".po-x").addEventListener("click", close);
     const q = $("#po-q"), list = $("#po-list"), lab = $("#po-lab");
-    const row = (x, i) => `<button type="button" class="po-row" data-i="${i}"><span class="po-pic">${esc(kinds[x.kind] || "🎟️")}</span><span class="po-rt"><b>${esc(x.title)}</b><small>${esc(x.area)}${x.date ? " · " + esc(shortDate(x.date)) : ""}${x.past ? " · past" : ""}</small></span><span class="po-add" aria-hidden="true">${PLUS}</span></button>`;
+    const row = (x, i) => `<button type="button" class="po-row" data-i="${i}"><span class="po-pic">${x.photo ? `<img src="${esc(x.photo)}" alt="" loading="lazy" />` : esc(kinds[x.kind] || "🎟️")}</span><span class="po-rt"><b>${esc(x.title)}</b><small>${esc(x.area)}${x.date ? " · " + esc(shortDate(x.date)) : ""}${x.past ? " · past" : ""}</small></span><span class="po-add" aria-hidden="true">${PLUS}</span></button>`;
     const draw = () => {
       const v = q.value.trim().toLowerCase();
       const hit = v ? picks.filter((x) => (x.title + " " + x.area + " " + x.kind).toLowerCase().includes(v)) : picks;
