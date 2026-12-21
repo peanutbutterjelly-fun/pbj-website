@@ -57,11 +57,14 @@ def my_notifications(user: LoggedIn, db: Db, limit: Annotated[int, Query(ge=1, l
     Send `before` (the id of the oldest one you have) for the next older page. An "@x posted" note also says which post
     (post_id, post_handle), so it can open it; only while the post is still there for me to read (posts.py's rule).
     A "commented on your event" note says which comment (comment_id), so the page can scroll right to it; null once
-    that comment was taken down."""
+    that comment was taken down. A note someone caused (asked to join, joined, commented, posted, is going too) also
+    says who (actor_handle, actor_avatar), so the bell can show their picture."""
     rows = db.execute(
         """select n.id, n.kind, n.body, n.event_id, e.data->>'title' as event_title, n.read_at, n.created_at,
-                  p.id as post_id, a.handle as post_handle, cm.id as comment_id
+                  p.id as post_id, a.handle as post_handle, cm.id as comment_id,
+                  ac.handle as actor_handle, ac.avatar_url as actor_avatar
            from public.notifications n left join public.events e on e.id = n.event_id
+           left join public.profiles ac on ac.id = n.actor_id
            left join public.posts p on p.id = case when n.dedupe_key ~ '^post:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
                                                   then substr(n.dedupe_key, 6)::uuid end
                 and p.deleted_at is null and p.hidden_at is null

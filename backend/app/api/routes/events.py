@@ -110,12 +110,12 @@ def leave_chat(db: Connection, event_id: str, user_id: UUID) -> None:
     )
 
 
-def notify(db: Connection, user_id: UUID, kind: str, event_id: str, body: str) -> None:
+def notify(db: Connection, user_id: UUID, kind: str, event_id: str, body: str, actor: UUID | None = None) -> None:
     if kind in ("requested", "joined") and not db.execute("select notify_requests from public.profiles where id = %s",
                                                           (user_id,)).fetchone()["notify_requests"]:
         return  # the planner switched "Join requests" off in Settings
-    db.execute("insert into public.notifications (user_id, event_id, kind, body) values (%s, %s, %s, %s)",
-               (user_id, event_id, kind, body[:300]))
+    db.execute("insert into public.notifications (user_id, event_id, kind, body, actor_id) values (%s, %s, %s, %s, %s)",
+               (user_id, event_id, kind, body[:300], actor))
 
 
 def name_of(db: Connection, user_id: UUID) -> str:
@@ -266,9 +266,9 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
     if ev["type"] == "guestlist" and status in ("requested", "going"):
         who = name_of(db, user.id)
         if status == "requested":
-            notify(db, ev["host_id"], "requested", event_id, f"{who} asked to join {ev['title']}.")
+            notify(db, ev["host_id"], "requested", event_id, f"{who} asked to join {ev['title']}.", actor=user.id)
         else:
-            notify(db, ev["host_id"], "joined", event_id, f"{who} joined {ev['title']}.")
+            notify(db, ev["host_id"], "joined", event_id, f"{who} joined {ev['title']}.", actor=user.id)
     return {"status": status, "chat_id": join_chat(db, ev, user.id) if status == "going" else None}
 
 
