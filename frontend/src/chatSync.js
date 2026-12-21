@@ -81,7 +81,8 @@ export async function loadOlderNotifications() {
   } catch { return false; }
 }
 
-let chatMeta = new Map(); // chat id -> the listing fingerprint its stored copy was fetched at
+let chatMeta = new Map(); // chat id -> { meta, at }: the listing fingerprint its stored copy was fetched at, and when
+const CHAT_CACHE_MS = 10 * 60 * 1000; // a few things don't move the fingerprint (a member hiding their name, a withdrawn update): cap how long a copy is trusted
 let running = false, again = false;
 let epoch = 0, account = ""; // epoch moves on when someone signs out or the account changes: answers asked for before that are thrown away
 /** Nothing of the last account stays in memory or on screen. */
@@ -108,10 +109,11 @@ export async function syncServerChats() {
     const locals = await Promise.all(chats.map(async (c) => {
       const t = byEvent.get(c.event_id) || {};
       const meta = [c.last_at, c.unread, c.members, c.title, c.role, t.status, t.code, t.starts_on, t.ends_on].join("|");
-      if (chatMeta.get(c.id) === meta) { const kept = chatById("s:" + c.id); if (kept) { next.set(c.id, meta); return kept; } }
+      const had = chatMeta.get(c.id);
+      if (had?.meta === meta && Date.now() - had.at < CHAT_CACHE_MS) { const kept = chatById("s:" + c.id); if (kept) { next.set(c.id, had); return kept; } }
       const f = await apiCall(session, `/api/chats/${c.id}`).catch(() => null);
       if (!f) return chatById("s:" + c.id); // one failed read keeps the old copy; not marked fetched, so the next sync tries again
-      next.set(c.id, meta);
+      next.set(c.id, { meta, at: Date.now() });
       return toLocalChat({ ...f, myRole: c.role }, t);
     }));
     if (stale()) { again = true; return false; }
