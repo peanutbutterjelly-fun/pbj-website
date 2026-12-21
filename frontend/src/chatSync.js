@@ -217,7 +217,8 @@ export async function rsvpState(eventId) {
     const s = await currentSession();
     if (!s) return await fetch(`${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}/api/events/${encodeURIComponent(eventId)}/rsvp`).then((r) => (r.ok ? r.json() : null));
     const st = await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/rsvp`);
-    if (st.me?.ticket === "going") {
+    // the rsvp answer carries my door code; older servers didn't, so fall back to reading my tickets once
+    if (st.me?.ticket === "going" && !st.me.code) {
       const mine = (await apiCall(s, "/api/me/tickets").catch(() => [])).find((t) => t.event_id === eventId);
       st.me.code = doorCode(mine);
     }
