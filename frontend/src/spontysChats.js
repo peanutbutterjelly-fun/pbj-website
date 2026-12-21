@@ -6,7 +6,7 @@ import { markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden }
 import { savedUserId } from "./auth.js";
 import { PREFIX, read, write } from "./spontysStore.js";
 import { myPosts, postsFor } from "./spontysPost.js";
-import { answerParts, notifications, seenAt, canRun, chatList, memberChats, isMine, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
+import { answerParts, notifications, seenAt, canRun, chatList, memberChats, isMine, isHostChat, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d"; };
 
@@ -97,8 +97,9 @@ export function initChats(k) {
     const name = (k.profile().name || "you").toLowerCase(), handle = k.profile().handle;
     // Two sections: the chats this person runs as a host (to see how the thread looks for their members),
     // and the chats of events they're going to or plans they got accepted into.
-    const mine = chatList().filter((c) => canRun(c, handle));
-    const list = memberChats().filter((c) => !canRun(c, handle));
+    const runs = (c) => c.runByMe || isHostChat(c) || canRun(c, handle); // my own event: tagged by the server, made by this device's dashboard, or under my handle
+    const mine = chatList().filter(runs);
+    const list = memberChats().filter((c) => !runs(c));
     app.innerHTML = `<header class="fd-top msg"><span></span><h1 class="cut">${esc(name)}</h1><button type="button" class="sp-ico" data-people aria-label="Find people">${ic("userplus", "1.3em")}</button></header>
       <div class="mg-cols"><div class="mg-side"><section class="ch-how"><b>Updates from your hosts</b><p>Buy a ticket and the event's chat opens here. Only the host posts updates. Joined a Sponty plan? You're added once the planner accepts you.</p></section>
       <a class="mg-entry" href="#/edit/hosting"><b>Want to host?</b><span>Set up your host profile to run events and group chats</span></a></div>
@@ -137,7 +138,7 @@ export function initChats(k) {
   /* ---------- One group chat ---------- */
   let demoN = 0, demoQ = 0;
   function renderChat(id) {
-    const c = chatById(id), mine = isMine(c) ? c : null; // a host's chat opens here only once you have joined it as a member
+    const c = chatById(id), mine = c && (isMine(c) || c.runByMe || isHostChat(c)) ? c : null; // yours as a member, or your own event read the way members read it
     window.__chatMissing = !mine;
     if (!mine) { window.__chatId = id; window.__chatPaint = null; document.title = "Messages — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/messages">← Messages</a><section class="sp-card msg-empty"><h2>We couldn't find that chat</h2><p class="sp-sub">It opens when you get a ticket or are accepted into a plan.</p><a class="btn" href="#/messages">Back to messages</a></section>`; return; }
     document.title = `${c.title} — PeanutButterJelly.fun`;
