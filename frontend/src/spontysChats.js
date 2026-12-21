@@ -88,17 +88,23 @@ export function initChats(k) {
   }
 
   /* ---------- Messages: your group chats ---------- */
+  /** One section of the Messages page: a heading and its chats. Empty sections are left out. */
+  const chatSection = (head, chats) => !chats.length ? "" : `<h2 class="fd-h cut">${head}</h2><div class="ch-list">${chats.map((c) => { const kept = [...c.messages].reverse().filter((x) => !x.retracted), m = kept.find((x) => x.role !== "system") || kept[0], n = unreadIn(c);
+    return `<a class="ch-row ${n ? "unread" : ""}" href="#/chat/${esc(c.id)}">${tile(c)}<span class="ch-mid"><b>${esc(c.title)}</b><small class="ch-last">${m?.role === "update" ? `<span class="ch-tag">Update</span> ` : m?.role === "question" ? `<span class="ch-tag">Question</span> ` : ""}${esc(m ? (m.from === "me" ? "You: " : m.role === "member" ? who(c, m.from) + ": " : "") + m.text : "")}</small><small class="ch-kind">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${c.count ?? c.members.length} going${isClosed(c) ? " · Closed" : ""}${isMuted(c.id) ? " · Muted" : ""}</small></span><span class="ch-end"><small>${m ? ago(m.at) : ""}</small>${n ? `<i class="bl-dot ${isMuted(c.id) ? "muted" : ""}">${n}</i>` : ""}</span></a>`; }).join("")}</div>`;
+
   function renderMessages() {
     document.title = "Messages — PeanutButterJelly.fun";
-    const name = (k.profile().name || "you").toLowerCase(), list = memberChats();
+    const name = (k.profile().name || "you").toLowerCase(), handle = k.profile().handle;
+    // Two sections: the chats this person runs as a host (to see how the thread looks for their members),
+    // and the chats of events they're going to or plans they got accepted into.
+    const mine = chatList().filter((c) => canRun(c, handle));
+    const list = memberChats().filter((c) => !canRun(c, handle));
     app.innerHTML = `<header class="fd-top msg"><span></span><h1 class="cut">${esc(name)}</h1><button type="button" class="sp-ico" data-people aria-label="Find people">${ic("userplus", "1.3em")}</button></header>
       <div class="mg-cols"><div class="mg-side"><section class="ch-how"><b>Updates from your hosts</b><p>Buy a ticket and the event's chat opens here. Only the host posts updates. Joined a Sponty plan? You're added once the planner accepts you.</p></section>
       <a class="mg-entry" href="#/edit/hosting"><b>Want to host?</b><span>Set up your host profile to run events and group chats</span></a></div>
       <div class="mg-main">
-      <h2 class="fd-h cut">Group chats</h2>
-      ${list.length ? `<div class="ch-list">${list.map((c) => { const kept = [...c.messages].reverse().filter((x) => !x.retracted), m = kept.find((x) => x.role !== "system") || kept[0], n = unreadIn(c);
-        return `<a class="ch-row ${n ? "unread" : ""}" href="#/chat/${esc(c.id)}">${tile(c)}<span class="ch-mid"><b>${esc(c.title)}</b><small class="ch-last">${m?.role === "update" ? `<span class="ch-tag">Update</span> ` : m?.role === "question" ? `<span class="ch-tag">Question</span> ` : ""}${esc(m ? (m.from === "me" ? "You: " : m.role === "member" ? who(c, m.from) + ": " : "") + m.text : "")}</small><small class="ch-kind">${c.kind === "plan" ? "Sponty plan" : "Event"} · ${c.count ?? c.members.length} going${isClosed(c) ? " · Closed" : ""}${isMuted(c.id) ? " · Muted" : ""}</small></span><span class="ch-end"><small>${m ? ago(m.at) : ""}</small>${n ? `<i class="bl-dot ${isMuted(c.id) ? "muted" : ""}">${n}</i>` : ""}</span></a>`; }).join("")}</div>`
-      : `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket for an event, or get accepted into a sponty plan, and its group chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`}</div></div>`;
+      ${mine.length || list.length ? chatSection("Your events", mine) + chatSection("Events you're in", list)
+      : `<h2 class="fd-h cut">Group chats</h2><section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket for an event, or get accepted into a sponty plan, and its group chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`}</div></div>`;
     // Find people buttons here are handled by the shared tap handler in spontysScreens.js (one tap, one window)
     // People who really host or plan (a host role on the account, a hosting or sponty plan post, or a chat they run) get the way into
     // their dashboard instead, with a count of members' doubts waiting for them (never their own questions)
