@@ -6,6 +6,7 @@
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
 import { qrSvg } from "./qr.js";
+import { safeImg } from "./spontysStore.js";
 import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, restoreCheckIn, setNotifications, setHidden, notifications, hooks } from "./chats.js";
 
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
@@ -41,6 +42,7 @@ export function toLocalNotifications(n) {
     unread: Number(n?.unread) || 0, // everything unread, including older ones not loaded yet
     items: list.map((x) => ({
       id: x.id, kind: x.kind, title: x.body, body: x.event_title || "", read_at: x.read_at, created_at: x.created_at, event_id: x.event_id || null,
+      face: safeImg(x.actor_avatar || ""), // the picture of whoever did it (asked to join, commented, posted); "" when nobody did
       link: x.post_id && x.post_handle ? `#/u/${encodeURIComponent(x.post_handle)}?post=${encodeURIComponent(x.post_id)}`
         : x.kind === "requested" || x.kind === "joined" ? (x.event_id ? `/dashboard.html#/event/${x.event_id}/requests` : "/dashboard.html")
         : x.event_id && x.kind !== "cancelled" ? `#/e/db-${x.event_id}${x.kind === "comment" ? `?c=${x.comment_id || 1}` : ""}` : "#/notifications", // a comment note scrolls to that comment (c=1: just to the comments); a cancelled event has no page to open
