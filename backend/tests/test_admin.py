@@ -12,7 +12,7 @@ import pytest
 psycopg = pytest.importorskip("psycopg")
 
 from app import admin_auth  # noqa: E402
-from app.config import get_settings  # noqa: E402
+from app.config import Settings, get_settings  # noqa: E402
 from tests.test_events_chats import api, as_person, event, person, token  # noqa: E402,F401  (api is a fixture)
 
 PASSWORD = "correct horse battery staple"
@@ -62,8 +62,8 @@ def test_guesses_sent_at_the_same_moment_still_count(admin, monkeypatch):
 
 
 def test_the_password_itself_is_never_stored():
-    stored = get_settings().admin_password_hash
-    assert stored.startswith("scrypt$") and admin_auth.password_matches("not it", stored) is False
+    # No default hash ships in the repo: it comes from the environment, or the back office stays shut.
+    assert Settings(_env_file=None).admin_password_hash == ""
     fresh = admin_auth.make_hash("abc")
     assert admin_auth.password_matches("abc", fresh) and not admin_auth.password_matches("abd", fresh) and "abc" not in fresh
 
@@ -193,3 +193,11 @@ def test_pilot_calls_are_queued_followed_up_and_cancelled(admin):
     assert [(r["handle"], r["status"], r["note"]) for r in queue()] == [("caller2", "new", None), ("caller1", "new", "Prefers Hindi")]
     c.patch(f"/api/admin/calls/{uid}", json={"status": "done"}, headers=login())
     assert [r["handle"] for r in queue()] == ["caller2"] and [r["handle"] for r in queue("done")] == ["caller1"]
+
+
+def test_no_password_set_means_nobody_gets_in(admin, monkeypatch):
+    """An empty ADMIN_PASSWORD_HASH shuts the back office rather than opening it (there is no default)."""
+    c, _ = admin
+    monkeypatch.setattr(get_settings(), "admin_password_hash", "")
+    for password in ("", "anything", PASSWORD):
+        assert c.post("/api/admin/login", headers=login(password=password)).status_code == 401
