@@ -14,6 +14,7 @@ import { initChats } from "./spontysChats.js";
 import { planState, planStates, requestPlan, chatIdForPlan, onChats as onChatChange } from "./chats.js";
 import { PREFIX, read, write, evId, safeUrl, safeImg } from "./spontysStore.js";
 import { rememberJoin } from "./joinFlow.js";
+import { invitedBy, clearInvite, inviteLink } from "./invite.js";
 
 const FOLLOW = PREFIX + "follow";
 
@@ -71,8 +72,8 @@ export function initScreens(k) {
   const follows = () => read(FOLLOW, []);
 
   const invite = async () => {
-    const url = location.origin + "/";
-    try { if (navigator.share) await navigator.share({ title: "PBJ", text: "Hidden gems around Mumbai", url }); else { await navigator.clipboard.writeText(url); toast("Link copied"); } } catch {}
+    const url = inviteLink(account.session() ? k.profile().handle : ""); // your own link when you're signed in
+    try { if (navigator.share) await navigator.share({ title: "PBJ", text: "Join me on PBJ: hidden gems around Mumbai", url }); else { await navigator.clipboard.writeText(url); toast("Link copied"); } } catch {}
   };
 
   // The one reaction button every event card has: shows your pick, opens the Love / Like / Curious tray
@@ -212,7 +213,15 @@ export function initScreens(k) {
     go.then((r) => { realPeople = (r.people || []).map((h) => Object.assign(addPerson(h), { reason: h.reason })).filter(Boolean); if (/^(#\/?(feed)?|)$/.test(location.hash)) renderFeed(); })
       .catch(() => {}).finally(() => { peopleLoading = false; });
   };
+  /** Whoever's invite link brought you here goes first, until you follow them. */
   const suggest = (n) => {
+    const v = invitedBy();
+    if (v && (isF("@" + v.h) || v.h === String(k.profile().handle || "").toLowerCase())) clearInvite();
+    const list = others(n), mine = invitedBy();
+    if (!mine) return list;
+    return [{ handle: "@" + mine.h, name: mine.name, badge: mine.badge, reason: "Invited you", followers: 0 }, ...list.filter((pe) => pe.handle.toLowerCase() !== "@" + mine.h)].slice(0, n);
+  };
+  const others = (n) => {
     if (realPeople === null) loadSuggested();
     if (realPeople) return realPeople.filter((pe) => !isF(pe.handle)).slice(0, n); // the server answered: real people only, even if that is nobody yet
  const left = BADGE_ORDER.map((b) => PEOPLE.filter((pe) => pe.badge === b && !isF(pe.handle))), out = []; for (let i = 0; out.length < n && left.some((l) => l[i]); i++) left.forEach((l) => { if (l[i] && out.length < n) out.push(l[i]); }); return out; };

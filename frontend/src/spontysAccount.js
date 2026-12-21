@@ -12,6 +12,7 @@ import { openSigninCard } from "./signinCard.js";
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { PREFIX, read, write, clearAll } from "./spontysStore.js";
 import { currentKind } from "./hostKinds.js";
+import { invitedBy } from "./invite.js";
 
 const KEY = PREFIX + "profile", DIRTY = PREFIX + "profile-dirty", OWNER = PREFIX + "profile-owner";
 const BIO_MAX = 600; // the same as the server's limit, so a longer "about you" is never cut short
@@ -232,7 +233,7 @@ export function initAccount({ esc, toast, onProfile }) {
     const draw = () => {
       back.innerHTML = session
         ? `<div class="wd-card" role="dialog" aria-modal="true" aria-label="Your account"><h2>Signed in</h2><p class="sp-sub">${esc(session.user.email || "")}</p><p class="gt-note">Your profile is saved to your account, so it is the same on every device. Signing out clears it from this device.</p><p class="si-msg" id="si-msg" role="status" hidden></p><div class="wd-btns"><button type="button" class="btn small ghost" data-close>Close</button><button type="button" class="btn small" data-out>Sign out</button></div></div>`
-        : `<form class="wd-card" role="dialog" aria-modal="true" aria-label="Sign in" novalidate><h2>Sign in</h2><p class="gt-note">We'll email you a link. Tap it and you're in. No password to remember.</p>
+        : `<form class="wd-card" role="dialog" aria-modal="true" aria-label="Sign in" novalidate><h2>Sign in</h2>${invitedBy() ? `<p class="si-inv"><b>${esc(invitedBy().name)}</b> invited you to PBJ.</p>` : ""}<p class="gt-note">We'll email you a link. Tap it and you're in. No password to remember.</p>
             ${googleButtonHtml()}
             <label class="si-f"><span>Email</span><input name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required /></label>
             <p class="si-msg" id="si-msg" role="status" ${msg ? "" : "hidden"}>${esc(msg)}</p>
