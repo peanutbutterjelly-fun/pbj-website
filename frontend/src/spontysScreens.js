@@ -866,6 +866,7 @@ export function initScreens(k) {
    *  A private profile shows only the name and photo, as on the website, and no posts. */
   const members = new Map(); // handle -> their public profile, as last read
   const memberTried = new Set(); // handles renderPerson already asked the server about (so a missing profile is fetched once)
+  const mcounts = new Map(); // handle -> follower and following counts, as last read
   const mtab = {}; // which tab each member's page is on
   let shownPost = ""; // the post a note opened, brought into view once
   function renderMember(slug) {
@@ -896,11 +897,21 @@ export function initScreens(k) {
       <section class="sp-card sp-head pe-head"><div class="pe-av">${zoomable(pic, me.avatar_url, name)}</div><div class="pe-info">
         <div class="sp-name"><h1 class="cut">${esc(name)}</h1></div>
         <div class="sp-idrow"><p class="sp-handle">${esc(h)}</p>${me.private ? "" : bdg(me.badge)}</div>
+        ${hidden ? "" : `<div class="sp-counts pe-counts"><div role="button" tabindex="0" data-mcount="hosted"><b>${hosted.length}</b><span>hosted</span></div><div role="button" tabindex="0" data-mcount="followers"><b data-mf="followers">${mcounts.get(key)?.followers ?? "…"}</b><span>followers</span></div><div role="button" tabindex="0" data-mcount="following"><b data-mf="following">${mcounts.get(key)?.following ?? "…"}</b><span>following</span></div></div>`}
         ${me.about ? `<p class="sp-bio">${esc(me.about)}</p>` : ""}${me.city ? `<p class="sp-meta">${esc(me.city)}</p>` : ""}
         ${s?.user && me.handle ? `<div class="pe-btns">${fBtn(h, "big")}</div>` : ""}</div></section></div><div class="pe-right">
       <div class="pe-seg" role="tablist"><button type="button" role="tab" class="${mview === "posts" ? "on" : ""}" data-mt="posts" aria-selected="${mview === "posts"}">Posts ${c && !c.private ? `<b>${c.posts.length}</b>` : ""}</button>${hidden ? "" : `<button type="button" role="tab" class="${mview === "hosted" ? "on" : ""}" data-mt="hosted" aria-selected="${mview === "hosted"}">Hosted <b>${hosted.length}</b></button>`}</div>
       <div class="pe-list">${mview === "hosted" && !hidden ? hostedList : list}</div></div></div>`;
     bindZoom();
+    app.querySelectorAll("[data-mcount]").forEach((el) => {
+      const go = () => { const w = el.dataset.mcount; if (w === "hosted") { mtab[h] = "hosted"; renderMember(slug); } else openFollowList(w, h, name); };
+      el.addEventListener("click", go); el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    });
+    if (!hidden && !mcounts.has(key)) apiCall(s, `/api/people/${encodeURIComponent(slug)}/follows`).then((r) => {
+      if (!r || r.private) return; mcounts.set(key, r);
+      if (!app.isConnected || !here()) return;
+      app.querySelectorAll("[data-mf]").forEach((b) => { b.textContent = r[b.dataset.mf]; });
+    }).catch(() => {});
     app.querySelectorAll("[data-mt]").forEach((b) => b.addEventListener("click", () => { mtab[h] = b.dataset.mt; renderMember(slug); }));
     // opened from an "@x posted" note: bring that post into view, once it has loaded
     const want = new URLSearchParams(location.hash.split("?")[1] || "").get("post"), el = want && document.getElementById("post-" + want);
