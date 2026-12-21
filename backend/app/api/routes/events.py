@@ -143,7 +143,7 @@ def fill_spots(db: Connection, ev: dict) -> None:
             if left > 0:
                 db.execute("update public.tickets set status = 'going', decided_at = now() where id = %s", (t["id"],))
                 join_chat(db, ev, t["user_id"])
-                notify(db, t["user_id"], "accepted", ev["id"], f"You're in for {title}. Say hi in the group chat.")
+                notify(db, t["user_id"], "accepted", ev["id"], f"You're in for {title}.")
                 left -= 1
             elif t["status"] == "requested":
                 db.execute("update public.tickets set status = 'waitlist' where id = %s", (t["id"],))
@@ -353,7 +353,7 @@ def accept_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> 
     if cap is None or going_count(db, event_id) >= cap:
         raise HTTPException(409, "All the spots are taken")
     db.execute("update public.tickets set status = 'going', decided_at = now() where id = %s", (ticket_id,))
-    notify(db, t["user_id"], "accepted", event_id, f"You're in for {ev['title']}. Say hi in the group chat.")
+    notify(db, t["user_id"], "accepted", event_id, f"You're in for {ev['title']}.")
     return {"status": "going", "chat_id": join_chat(db, ev, t["user_id"])}
 
 

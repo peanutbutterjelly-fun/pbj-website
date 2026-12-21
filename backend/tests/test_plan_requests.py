@@ -213,3 +213,9 @@ def test_a_join_request_note_says_who_asked(api):
     c.post(f"/api/events/{eid}/guests/{guests(c, host, eid)[0]['ticket_id']}/accept", headers=token(host))
     note = c.get("/api/me/notifications", headers=token(fan)).json()["notifications"][0]
     assert note["kind"] == "accepted" and note["actor_handle"] is None and note["actor_avatar"] is None
+    # a note about an event also carries the event's first photo, so the bell can show the event
+    assert note["event_photo"] is None  # this event has no photos yet
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("""update public.events set data = data || '{"images": ["https://x.co/cover.jpg", "https://x.co/second.jpg"]}'::jsonb where id = %s""", (eid,))
+    note = c.get("/api/me/notifications", headers=token(fan)).json()["notifications"][0]
+    assert note["event_photo"] == "https://x.co/cover.jpg"
