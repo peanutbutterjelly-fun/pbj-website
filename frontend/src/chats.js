@@ -66,6 +66,8 @@ export const memberChats = () => chatList().filter((c) => isMine(c) && !c.runByM
 export const chatIdForEvent = (title) => "e:" + slug(title);
 export const chatIdForPlan = (postId) => "p:" + postId;
 export const hasTicket = (title) => Boolean(store()[chatIdForEvent(title)]);
+/** A ticket for this event: its chat here by title (the demo ones), or a chat that came from the server for the same real event. */
+export const hasTicketFor = (e) => hasTicket(e.title) || Boolean(e.eventId && Object.values(store()).some((c) => c.server && c.eventId === e.eventId));
 
 const seen = () => read(READ, {});
 

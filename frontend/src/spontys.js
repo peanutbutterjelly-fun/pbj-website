@@ -802,6 +802,7 @@ takeInvite().then((v) => {
   if (/^(#\/?(feed)?|)$/.test(location.hash)) route();
   if (!hasSavedSession()) account.openSheet();
 });
+window.addEventListener("pbj-past-events", () => setTimeout(() => { if (/^(#\/?(feed)?|#\/profile.*|)$/.test(location.hash)) route(); }, 400)); // a finished event you had a ticket for arrived: "Did you go?" can show
 loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/profile.*|#\/messages\/?|)$/.test(location.hash)) route(); }).finally(() => { startActivitySync(); startPosts(); }); // follows, picks and "I went" sync once the real events are known
 // Real posts arrive from the server a moment after a screen asks for them (and posts kept in this browser move up to the account on the
 // first sign-in): redraw the screens that show posts, keeping the scroll place
