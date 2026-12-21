@@ -35,7 +35,7 @@ const heroOpen = playHeroOpen({ hero: document.querySelector(".hero"), mascot, l
 // Heavy background work (the About letters) waits until the loading screen and the sandwich opening are both finished, so they never stutter
 let introDone;
 const afterIntro = new Promise((res) => (introDone = res));
-playIntro({ lenis, onDone: () => heroOpen.start(introDone) });
+playIntro({ lenis, onDone: (skipped) => heroOpen.start(introDone, skipped) });
 
 setupEvents(document.querySelector('[data-panel="events"]')); // the paper-cut headline (the old ticket lineup is parked in events.js, unused for now)
 setupLoop(document.querySelector('[data-panel="list"]'), lenis); // the looping sections at the top of List Your Event
