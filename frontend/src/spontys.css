@@ -1061,7 +1061,7 @@ h2.ep-h[data-ic="star"]::before { background-image: url("data:image/svg+xml;utf8
 
 /* Someone's profile: photo on the left, pushed up level with the name; everything else in the column under the name, evenly spaced */
 .pe-head { align-items: start; }
-.pe-av .sp-avatar { width: 11em; height: 11.7em; }
+.pe-av .sp-avatar { width: 14em; height: 14.9em; }
 .pe-av .sp-avatar text { font-size: 42px; }
 .pe-info { display: grid; gap: 1.3em; min-width: 0; }
 .pe-info > *, .pe-info .sp-name h1 { margin: 0; }
@@ -1072,7 +1072,7 @@ h2.ep-h[data-ic="star"]::before { background-image: url("data:image/svg+xml;utf8
 .pe-counts b { margin: 0; }
 .pe-info .pe-btns { margin: 0; }
 .back { display: inline-block; margin: 0.8em 0 0.6em; }
-@media (max-width: 767px) { .pe-av .sp-avatar { width: 8em; height: 8.5em; } .pe-info .sp-counts.pe-counts { justify-content: center; } .pe-info { justify-items: center; text-align: center; } }
+@media (max-width: 767px) { .pe-av .sp-avatar { width: 10em; height: 10.6em; } .pe-info .sp-counts.pe-counts { justify-content: center; } .pe-info { justify-items: center; text-align: center; } }
 @media (max-width: 767px) { .pe-info .sp-name { justify-content: center; } .pe-info .sp-name h1 { text-align: center; } .pe-av { justify-self: center; } }
 
 /* Desktop profile of someone else: photo + name on top, everything else spread across the full width below */
