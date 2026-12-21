@@ -148,6 +148,12 @@ export function initChats(k) {
 
   /* ---------- One group chat ---------- */
   let demoN = 0, demoQ = 0;
+  // One pair of window listeners for the whole app: every chat render used to add its own and never
+  // remove them, so a long session piled up listeners that each re-painted a dead chat's boxes.
+  let chatOffline = null;
+  const connectivity = () => { if (location.hash.startsWith("#/chat/") && chatOffline) chatOffline(); };
+  window.addEventListener("online", connectivity); window.addEventListener("offline", connectivity);
+
   function renderChat(id) {
     const c = chatById(id), mine = c && (isMine(c) || c.runByMe || isHostChat(c)) ? c : null; // yours as a member, or your own event read the way members read it
     window.__chatMissing = !mine;
@@ -209,8 +215,7 @@ export function initChats(k) {
         f.addEventListener("submit", (e) => { e.preventDefault(); const t = f.d.value; f.d.value = ""; if (sendDoubt(id, t)) toast("Sent privately"); else if (t.trim()) toast("Keep it under 160 characters"); });
       }
     };
-    const offline = () => { const o = app.querySelector("#ch-off"); if (o) o.hidden = navigator.onLine; paintCompose(); };
-    window.addEventListener("online", offline); window.addEventListener("offline", offline);
+    chatOffline = () => { const o = app.querySelector("#ch-off"); if (o) o.hidden = navigator.onLine; paintCompose(); };
     app.querySelector("#ch-off").hidden = navigator.onLine;
     app.querySelector("[data-more]").addEventListener("click", () => openOptions(id));
     app.querySelector("[data-going]").addEventListener("click", () => openGoing(id));
