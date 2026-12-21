@@ -54,7 +54,7 @@ export function initChats(k) {
   const noteChat = (x) => (x.kind === "accepted" && x.event_id ? memberChats().find((c) => c.server && c.eventId === x.event_id) : null);
   /** Server notes and unread host updates in one list, newest first. */
   const allNotes = () => { const seen = seenUpdates(); return [
-    ...notifications().items.map((x) => { const c = noteChat(x); return { id: "n" + x.id, nid: x.id, kind: x.kind, title: x.title, body: x.body, at: Date.parse(x.created_at) || 0, unread: !x.read_at, link: c ? `#/chat/${c.id}` : x.link || "#/notifications" }; }),
+    ...notifications().items.map((x) => { const c = noteChat(x); return { id: "n" + x.id, nid: x.id, kind: x.kind, title: x.title, body: x.body, face: x.face || "", at: Date.parse(x.created_at) || 0, unread: !x.read_at, link: c ? `#/chat/${c.id}` : x.link || "#/notifications" }; }),
     ...unreadUpdates(999).map(({ chat: c, msg: m }) => ({ id: "u" + m.id, uid: String(m.id), kind: "update", title: m.text, body: c.title, at: m.at, unread: !seen.has(String(m.id)), link: `#/chat/${c.id}` })),
   ].sort((a, b) => b.at - a.at); };
   function renderNotifications() {
@@ -69,7 +69,7 @@ export function initChats(k) {
     list.forEach((x) => { x.unread = held.has(x.id); });
     let day = "";
     const rows = shown.map((x) => { const d = dayLabel(x.at), head = d !== day ? `<h2 class="fd-h cut nt-day">${d}</h2>` : ""; day = d;
-      return `${head}<a class="ch-row ${x.unread ? "unread" : ""}" href="${esc(x.link)}"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${NOTE_TILE[x.kind] || "🔔"}</span><span class="ch-mid"><b>${esc(x.title)}</b>${x.body ? `<small class="ch-last">${esc(x.body)}</small>` : ""}</span><span class="ch-end"><small title="${esc(full(x.at))}">${ago(x.at)}</small>${x.unread ? `<i class="bl-dot">!</i>` : ""}</span></a>`; }).join("");
+      return `${head}<a class="ch-row ${x.unread ? "unread" : ""}" href="${esc(x.link)}">${x.face ? `<span class="fd-thumb ph" style="background-image:url('${esc(x.face)}')"></span>` : `<span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${NOTE_TILE[x.kind] || "🔔"}</span>`}<span class="ch-mid"><b>${esc(x.title)}</b>${x.body ? `<small class="ch-last">${esc(x.body)}</small>` : ""}</span><span class="ch-end"><small title="${esc(full(x.at))}">${ago(x.at)}</small>${x.unread ? `<i class="bl-dot">!</i>` : ""}</span></a>`; }).join("");
     app.innerHTML = `<header class="fd-top msg"><a class="sp-ico nt-back" href="#/" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 class="cut">Notifications</h1><span></span></header>
       <div class="mg-main nt-page">
       ${groups.length > 1 ? `<div class="fd-chips nt-chips" role="tablist">${groups.map(([id, label]) => `<button type="button" class="fd-chip ${id === noteFilter ? "on" : ""}" data-nf="${id}" aria-pressed="${id === noteFilter}">${label}</button>`).join("")}</div>` : ""}
