@@ -179,3 +179,6 @@
   .km-page { overscroll-behavior-y: none; } /* (no rubber-band pull at the top: on iPhones it showed a cream strip above the coloured top) */
   .km-page::-webkit-scrollbar { display: none; }
 }
+
+/* keyboard-focus outlines: one thin orange line, like the search bars */
+.km-next:focus-visible, .km-card:focus-visible, .km-btn:focus-visible { outline: 1.5px solid #F0A830; outline-offset: 3px; }
