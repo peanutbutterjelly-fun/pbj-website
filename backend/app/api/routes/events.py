@@ -114,8 +114,11 @@ def notify(db: Connection, user_id: UUID, kind: str, event_id: str, body: str, a
     if kind in ("requested", "joined") and not db.execute("select notify_requests from public.profiles where id = %s",
                                                           (user_id,)).fetchone()["notify_requests"]:
         return  # the planner switched "Join requests" off in Settings
-    db.execute("insert into public.notifications (user_id, event_id, kind, body, actor_id) values (%s, %s, %s, %s, %s)",
-               (user_id, event_id, kind, body[:300], actor))
+    # One bell note ever per asker and event: asking, cancelling and asking again cannot flood the planner
+    # (the requests list itself always shows the current asks; this only stops repeat bell rows).
+    dedupe = f"{kind}:{event_id}:{actor}" if kind in ("requested", "joined") and actor else None
+    db.execute("insert into public.notifications (user_id, event_id, kind, body, actor_id, dedupe_key) values (%s, %s, %s, %s, %s, %s) on conflict do nothing",
+               (user_id, event_id, kind, body[:300], actor, dedupe))
 
 
 def name_of(db: Connection, user_id: UUID) -> str:
