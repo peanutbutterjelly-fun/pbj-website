@@ -219,3 +219,15 @@ def test_a_join_request_note_says_who_asked(api):
         conn.execute("""update public.events set data = data || '{"images": ["https://x.co/cover.jpg", "https://x.co/second.jpg"]}'::jsonb where id = %s""", (eid,))
     note = c.get("/api/me/notifications", headers=token(fan)).json()["notifications"][0]
     assert note["event_photo"] == "https://x.co/cover.jpg"
+
+
+def test_ask_cancel_ask_cannot_flood_the_planners_bell(api):
+    """Looping "I'm in" and "give back" on a plan used to add a bell note every round, without limit."""
+    c, pg = api
+    host, fan = person(pg, "planner10"), person(pg, "pr10fan")
+    eid = event(pg, host, kind="guestlist", qty=3)
+    for _ in range(5):
+        ask(c, eid, fan)
+        c.delete(f"/api/events/{eid}/ticket", headers=token(fan))
+    ask(c, eid, fan)
+    assert kinds(c, host) == ["requested"]  # one note, not eleven
