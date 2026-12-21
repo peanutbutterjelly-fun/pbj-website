@@ -862,6 +862,7 @@ export function initScreens(k) {
    *  A private profile shows only the name and photo, as on the website, and no posts. */
   const members = new Map(); // handle -> their public profile, as last read
   const memberTried = new Set(); // handles renderPerson already asked the server about (so a missing profile is fetched once)
+  const mtab = {}; // which tab each member's page is on
   let shownPost = ""; // the post a note opened, brought into view once
   function renderMember(slug) {
     const key = slug.toLowerCase(), me = members.get(key), here = () => location.hash.startsWith("#/u/") && decodeURIComponent(location.hash.slice(4).split("?")[0]).toLowerCase() === key;
@@ -877,6 +878,11 @@ export function initScreens(k) {
     if (me === null) { app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that person</h2><p class="sp-sub">They may have changed their handle.</p><a class="btn" href="#/">Back to the thread</a></section>`; return; }
     const h = "@" + me.handle, c = s && !me.private ? postsFor("@" + me.handle) : null, name = me.full_name || me.handle;
     const pic = bread({ name, photo: me.avatar_url });
+    // Events they host that are listed on PBJ (the same lineup the For you page reads)
+    const hidden = !!(me.private || c?.private), hosted = EVENTS.filter((e) => e.real && e.host === h).sort((a, b) => b.date.localeCompare(a.date));
+    const mview = mtab[h] || "posts", up = hosted.filter((e) => !isPast(e)), past = hosted.filter(isPast);
+    const sect = (t, rows) => rows.length ? `<h3 class="pe-h">${t}</h3><div class="fd-results">${rows.map(evRow).join("")}</div>` : "";
+    const hostedList = hosted.length ? sect("Coming up", up) + sect("Past events", past) : `<div class="empty"><h2>No events hosted yet</h2><p>${esc(name)} hasn't hosted anything yet.</p></div>`;
     const list = !s ? signInCard(`See ${name}'s posts`)
       : me.private || c?.private ? `<div class="empty"><h2>This profile is private</h2><p>${esc(name)} shares their posts with nobody for now.</p></div>`
       : !c ? `<p class="sp-sub">Loading posts…</p>`
@@ -888,8 +894,9 @@ export function initScreens(k) {
         <div class="sp-idrow"><p class="sp-handle">${esc(h)}</p>${me.private ? "" : bdg(me.badge)}</div>
         ${me.about ? `<p class="sp-bio">${esc(me.about)}</p>` : ""}${me.city ? `<p class="sp-meta">${esc(me.city)}</p>` : ""}
         ${s?.user && me.handle ? `<div class="pe-btns">${fBtn(h, "big")}</div>` : ""}</div></section></div><div class="pe-right">
-      <div class="pe-seg" role="tablist"><button type="button" role="tab" class="on" aria-selected="true">Posts ${c && !c.private ? `<b>${c.posts.length}</b>` : ""}</button></div>
-      <div class="pe-list">${list}</div></div></div>`;
+      <div class="pe-seg" role="tablist"><button type="button" role="tab" class="${mview === "posts" ? "on" : ""}" data-mt="posts" aria-selected="${mview === "posts"}">Posts ${c && !c.private ? `<b>${c.posts.length}</b>` : ""}</button>${hidden ? "" : `<button type="button" role="tab" class="${mview === "hosted" ? "on" : ""}" data-mt="hosted" aria-selected="${mview === "hosted"}">Hosted <b>${hosted.length}</b></button>`}</div>
+      <div class="pe-list">${mview === "hosted" && !hidden ? hostedList : list}</div></div></div>`;
+    app.querySelectorAll("[data-mt]").forEach((b) => b.addEventListener("click", () => { mtab[h] = b.dataset.mt; renderMember(slug); }));
     // opened from an "@x posted" note: bring that post into view, once it has loaded
     const want = new URLSearchParams(location.hash.split("?")[1] || "").get("post"), el = want && document.getElementById("post-" + want);
     if (el) el.classList.add("th-hi");
