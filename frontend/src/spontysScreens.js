@@ -535,7 +535,7 @@ export function initScreens(k) {
       app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote ${fol.length ? "has-fol" : ""}"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PBJ is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button></section>
         <div class="fr-wrap" aria-live="polite">${friendsFeed === null ? "" : friendsBlock()}</div>
         <div class="fd-feed b">${body}</div></div>
-        <aside class="fd-side"><div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2></div>${peopleStrip(suggest(6))}</aside></div>`;
+        <aside class="fd-side"><div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>${peopleStrip(suggest(6))}</aside></div>`;
     } else app.innerHTML = head + `
       <div class="fd-chips">${CHIPS.map(([n, c, label]) => `<button type="button" class="fd-chip ${chip === n ? "on" : ""}" data-chip="${n}" aria-pressed="${chip === n}"><i style="background:${c}"></i>${label || n}</button>`).join("")}</div>
       <div class="fd-cols"><div class="fd-main">
@@ -743,11 +743,12 @@ export function initScreens(k) {
       const ans = document.createElement("div"); ans.className = "as-answer fs-card"; ans.dataset.q = q; box.append(ans);
       if (events.length) {
         const main = events.length > 4 ? events.slice(0, 3) : events, rest = events.slice(main.length); shown = events.slice();
-        ans.innerHTML = `<h2 class="fs-h">${esc(q)}</h2>${main.map((e, i) => evBig(e, i + 1)).join("")}
+        ans.innerHTML = `<h2 class="fs-h cut">${esc(q)}</h2>${main.map((e, i) => evBig(e, i + 1)).join("")}
           <div class="fs-help"><span>Was this helpful?</span><button type="button" class="fs-th" data-th="up" aria-label="Yes">${ic("thumb", "1.4em")}</button><button type="button" class="fs-th dn" data-th="down" aria-label="No">${ic("thumb", "1.4em")}</button></div>
           ${rest.length ? `<details class="fs-more"><summary>${plural(rest.length, "more event")} we considered</summary><div class="fd-results">${rest.map((e, i) => evBig(e, main.length + i + 1)).join("")}</div></details>` : ""}
           <button type="button" class="btn fs-find" data-find>find more</button>`;
         addPins(main); flyTo(fitView(pins.map((p) => [p.x, p.y]))); setChips(events, q);
+        k.cut?.(ans); // the question at the top is cut like the site headlines
         // the map only pins the events listed: opening "more events we considered" adds theirs, closing it takes them away
         ans.querySelector(".fs-more")?.addEventListener("toggle", () => {
           if (ans !== [...res.querySelectorAll(".as-answer.fs-card")].at(-1)) return; // an older answer: the map has moved on
@@ -972,6 +973,7 @@ export function initScreens(k) {
   /* ---------- "+" menu ---------- */
   function openPlus(done) {
     const rows = [["circlePlus", "add an event or gem", "post"]];
+    if (rows.length === 1) { done?.(); postSheet(); return null; } // one choice only: no menu to tap through (the menu below comes back when there are more rows)
     const back = document.createElement("div"); back.className = "pl-back";
     back.innerHTML = `<div class="pl-sheet" role="menu">${rows.map(([i, t, a], n) => `<button type="button" role="menuitem" data-a="${esc(a)}" style="--n:${n}">${ic(i, "1.6em")}<span>${esc(t)}</span></button>`).join("")}</div>`;
     const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 220); done?.(); };

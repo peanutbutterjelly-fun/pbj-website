@@ -828,6 +828,7 @@ window.addEventListener("hashchange", route);
 setHdr();
 route();
 // Hosts' published events arrive from the database a moment later: redraw the screens that list them (not Ask FUN, where someone may be typing)
+window.addEventListener("pbj-past-events", () => setTimeout(() => { if (/^(#\/?(feed)?|#\/profile.*|)$/.test(location.hash)) route(); }, 400)); // a finished event you had a ticket for arrived: "Did you go?" can show
 loadRealEvents().then((n) => { if (n && /^(#\/?(feed)?|#\/e\/db-.*|#\/u\/.*|#\/profile.*|#\/messages\/?|)$/.test(location.hash)) route(); }).finally(() => { startActivitySync(); startPosts(); screens.ev.catchUp(); }); // follows, picks and "I went" sync once the real events are known
 // Real posts arrive from the server a moment after a screen asks for them (and posts kept in this browser move up to the account on the
 // first sign-in): redraw the screens that show posts, keeping the scroll place
