@@ -21,6 +21,7 @@ export function toLocalChat(c, ticket = {}) {
   const end = ticket.ends_on || ticket.starts_on || "";
   return {
     id: "s:" + c.id, server: true, serverId: c.id, eventId: c.event_id, kind: "event",
+    runByMe: c.myRole === "host", // my own event's chat: shown under "Your events", never counted as unread for me
     ref: c.title, title: c.title, area: ticket.city || "", when: ticket.starts_on || "", endsOn: end ? String(end).slice(0, 10) : "",
     cancelled: c.event_status === "cancelled", readAt: ms(c.last_read_at), code: doorCode(ticket),
     host, hidden: c.hidden !== false, count: Math.max(1, (Number(c.members) || 0) - 1), // the server counts the host too
@@ -94,8 +95,8 @@ export async function syncServerChats() {
     account = session.user.id;
     const [chats, tickets] = await Promise.all([apiCall(session, "/api/me/chats"), apiCall(session, "/api/me/tickets")]);
     const byEvent = new Map(tickets.map((t) => [t.event_id, t]));
-    // a chat you run as the host is run from the dashboard, not read here
-    const full = await Promise.all(chats.filter((c) => c.role !== "host").map((c) => apiCall(session, `/api/chats/${c.id}`).catch(() => null)));
+    // a chat you run as the host is run from the dashboard; here it appears under "Your events", read the way members read it
+    const full = await Promise.all(chats.map((c) => apiCall(session, `/api/chats/${c.id}`).then((f) => ({ ...f, myRole: c.role })).catch(() => null)));
     if (stale()) { again = true; return false; }
     mergeServerChats(full.filter(Boolean).map((c) => toLocalChat(c, byEvent.get(c.event_id))));
     apiCall(session, `/api/me/notifications?limit=${PAGE}`).then((n) => { if (!stale()) showNotifications(n); }).catch(() => {});

@@ -62,7 +62,7 @@ export const chatById = (id) => store()[id] || null;
 export const isHostChat = (c) => String(typeof c === "string" ? c : c?.id || "").startsWith("h:");
 /** The chats this person is in as a member: event tickets and accepted plans. */
 export const isMine = (c) => Boolean(c) && (!isHostChat(c) || c.members.some((m) => m.handle === "me")); // a host's chat is yours as a member only once you have joined it
-export const memberChats = () => chatList().filter(isMine);
+export const memberChats = () => chatList().filter((c) => isMine(c) && !c.runByMe); // never a chat I run: those sit under "Your events"
 export const chatIdForEvent = (title) => "e:" + slug(title);
 export const chatIdForPlan = (postId) => "p:" + postId;
 export const hasTicket = (title) => Boolean(store()[chatIdForEvent(title)]);
