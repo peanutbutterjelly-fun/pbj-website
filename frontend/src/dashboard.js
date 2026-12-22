@@ -746,10 +746,10 @@ function youtubeEmbed(url) {
 }
 
 // The cropped copy is uploaded like any other photo: only web links are kept in a saved event
-function keepCrop(data, done) {
+function keepCrop(data, done, failed) {
   if (!account.session) return done(data);
   toast("Saving the cropped photo…");
-  fetch(data).then((r) => r.blob()).then((b) => uploadImage(account.session, b, "events")).then(done).catch((err) => toast(imageMessage(err)));
+  fetch(data).then((r) => r.blob()).then((b) => uploadImage(account.session, b, "events")).then(done).catch((err) => { toast(imageMessage(err)); failed?.(); });
 }
 
 // Photos are shrunk before they go in, so a draft stays small
@@ -1313,6 +1313,7 @@ function stepDetails(host) {
   syncPick();
 
   // Images: drag and drop or click; shrunk before saving so a draft stays small
+  draft.images = draft.images.map((x) => x?.was || x); // a crop still uploading when you left this step goes back to the photo as it was
   const drop = $("#drop"), files = $("#files"), thumbs = $("#thumbs");
   const paintThumbs = () => {
     // An entry that is still uploading is an object { preview } rather than a web link: its thumbnail shows at once, dimmed, and firms up when the upload lands
@@ -1345,11 +1346,36 @@ function stepDetails(host) {
   ["dragenter", "dragover"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.add("over"); }));
   ["dragleave", "drop"].forEach((t) => drop.addEventListener(t, (e) => { e.preventDefault(); drop.classList.remove("over"); }));
   drop.addEventListener("drop", (e) => add(e.dataTransfer.files));
+  // The cropped copy is uploaded like a new photo: only web links survive saving. Until it lands, the tile shows the
+  // crop dimmed; if it fails (or you leave the step first), the photo stays as it was before.
+  const recrop = (at) => {
+    const original = draft.images[at], target = draft;
+    openCropModal(original, (data, focus) => {
+      const i = target.images[at] === original ? at : target.images.indexOf(original); // (the same photo can be there twice)
+      if (draft !== target || i < 0) return;
+      const mark = { preview: data, was: original };
+      target.images[i] = mark;
+      paintThumbs();
+      // puts `next` where the mark is; false if it has gone or you have left this screen. (Read from `target`: leaving can empty `draft`.)
+      const settle = (next) => {
+        const j = target.images.indexOf(mark); // by identity: it may have been moved or removed meanwhile
+        const here = draft === target && host.isConnected && j >= 0;
+        if (j >= 0) target.images[j] = here ? next : original;
+        if (here) paintThumbs();
+        return here;
+      };
+      keepCrop(data, (url) => {
+        if (!settle(url)) { removeImages(account.session, [url]); return; }
+        (target.focus ??= {})[imgKey(url)] = focus;
+        paintThumbs();
+      }, () => settle(original));
+    });
+  };
   thumbs.addEventListener("click", (e) => {
     const c = e.target.closest("[data-cover]");
     if (c) { const [img] = draft.images.splice(+c.dataset.cover, 1); draft.images.unshift(img); paintThumbs(); return; }
     const k = e.target.closest("[data-crop]");
-    if (k) { const i = +k.dataset.crop; openCropModal(draft.images[i], (data, focus) => { draft.images[i] = data; (draft.focus ??= {})[imgKey(data)] = focus; paintThumbs(); }); return; }
+    if (k) { recrop(+k.dataset.crop); return; }
     const b = e.target.closest("[data-rm]"); if (b) { const [gone] = draft.images.splice(+b.dataset.rm, 1); if (typeof gone !== "string" && gone?.preview) URL.revokeObjectURL(gone.preview); paintThumbs(); }
   });
 
@@ -1379,7 +1405,7 @@ function stepDetails(host) {
   yt.value = draft.youtube;
   yt.addEventListener("input", () => { draft.youtube = yt.value.trim(); $("#yt-err").style.display = "none"; });
 
-  saveCurrent = () => { draft.images = draft.images.filter((x) => typeof x === "string"); persist(2); }; // a photo still uploading can't be saved yet
+  saveCurrent = () => { draft.images = draft.images.map((x) => (typeof x === "string" ? x : x?.was)).filter(Boolean); persist(2); }; // a photo still uploading can't be saved yet
   $("#prev").addEventListener("click", () => { saveCurrent(); location.hash = "#/create/1"; });
   $("#next").addEventListener("click", () => {
     if (draft.images.some((x) => typeof x !== "string")) { toast("Wait a moment, a photo is still uploading."); return; }
