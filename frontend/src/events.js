@@ -1099,20 +1099,21 @@ function setupObserverLoop(root, LOOP, layered = false) {
   // One scroll moves one section (gesture.js tells one scroll from the next). A scroll made while a section is still
   // sliding is remembered and carried out as soon as it lands, so no scroll is ever ignored.
   let used = 0; // the number of the last scroll that moved a section
-  let queued = 0;
+  let queued = 0; // sections still to move (up is positive)
   const move = (dir) => {
     if (scrollId() === used || tickets.isOpen()) return;
     used = scrollId();
-    if (animating) queued = dir;
+    if (animating) queued += dir;
     else if (current + dir >= 0 && current + dir <= last) gotoSection(current + dir, dir);
   };
   function landed(index) {
     animating = false;
     typers[index]?.play();
-    const dir = queued;
-    queued = 0;
+    const dir = Math.sign(queued);
+    queued -= dir;
     // (in a moment, so the section that has just arrived finishes tidying up first)
-    if (dir && current + dir >= 0 && current + dir <= last) gsap.delayedCall(0.05, () => observer && !animating && gotoSection(current + dir, dir));
+    if (!dir || current + dir < 0 || current + dir > last) { queued = 0; return; } // (never on into the next folder: the end page is always seen)
+    gsap.delayedCall(0.05, () => observer && !animating && !tickets.isOpen() && gotoSection(current + dir, dir));
   }
   const onWheel = (e) => setLock(Math.sign(e.deltaY));
   const onTouchStart = (e) => { touchY = e.touches[0]?.clientY ?? null; };
