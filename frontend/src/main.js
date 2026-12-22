@@ -51,6 +51,7 @@ setupTopbar();
 setupAccount();
 const folders = setupTabs({
   hold: (on) => (on ? lenis.stop() : lenis.start()),
+  heading: () => lenis.targetScroll, // where the smooth scroll is going to come to rest
   onSwitch(name) {
     document.documentElement.dataset.page = name; // (the phone's top bar lets List Your Event's colours show through)
     if (name === "hosts") hosts.show();
