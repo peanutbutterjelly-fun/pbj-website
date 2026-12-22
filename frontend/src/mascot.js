@@ -1012,6 +1012,8 @@ export function createMascot(root) {
   new ResizeObserver(resize).observe(root);
   resize();
 
+  hero.classList.add("stories-ready"); // the layers' words are split up and hidden letter by letter by now
+
   if (reduceMotion) {
     tl.progress(1);
     return { resize, setActive() {} };

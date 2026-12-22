@@ -282,6 +282,7 @@ html.folder-glide::view-transition-old(topbar) { display: none; }
   pointer-events: none;
   z-index: 2;
 }
+.hero:not(.stories-ready) .story { visibility: hidden; } /* until mascot.js (which loads a moment later) takes them over, they would all show on top of each other */
 .story > * { margin: 0; }
 .story-title {
   font-family: "TeX Gyre Heros", "Inter", sans-serif;
