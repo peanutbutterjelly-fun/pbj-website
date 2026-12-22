@@ -228,7 +228,7 @@ html.folder-glide::view-transition-old(topbar) { display: none; }
 /* ---------- Hero + mascot ---------- */
 .hero {
   position: relative;
-  height: calc(100vh - var(--topbar-h));
+  height: calc(100svh - var(--topbar-h));
   overflow: hidden;
 }
 

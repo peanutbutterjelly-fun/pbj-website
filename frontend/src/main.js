@@ -21,7 +21,8 @@ window.addEventListener("scroll", () => ScrollTrigger.update(), { passive: true 
 ScrollTrigger.config({ ignoreMobileResize: true }); // phone address bar sliding must not re-measure and jolt the page
 
 // Smooth scrolling on computers. On phones Lenis leaves normal touch scrolling alone (its default).
-const lenis = new Lenis();
+// When someone turns motion off, scrolling stays native: no lerp, no float.
+const lenis = new Lenis(matchMedia("(prefers-reduced-motion: reduce)").matches ? { smoothWheel: false, lerp: 1 } : {});
 lenis.on("scroll", ScrollTrigger.update);
 gsap.ticker.add((time) => lenis.raf(time * 1000));
 gsap.ticker.lagSmoothing(0);
