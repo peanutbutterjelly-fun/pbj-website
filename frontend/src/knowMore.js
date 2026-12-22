@@ -176,7 +176,7 @@ export function setupKnowMore(panel) {
       return s.y + (s.s * (h * Math.cos(r) + w * Math.sin(r))) / 2;
     }));
     const menuBottom = bar.top + (bar.height + textHeight(menu)) / 2;
-    const off = (menuBottom + innerHeight) / 2 - (top + bottom) / 2;
+    const off = (menuBottom + Math.min(innerHeight, frame.bottom)) / 2 - (top + bottom) / 2; // (on phones the frame can be shorter than the window: stay inside it)
     if (Math.abs(off) > 0.5) root.style.setProperty("--nudge", `${Math.round((parseFloat(root.style.getPropertyValue("--nudge")) || 0) + off)}px`);
   };
   new ResizeObserver(centre).observe(root); // runs when the folder opens too
