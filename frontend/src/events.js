@@ -1633,7 +1633,8 @@ function buildBrowse(root, saved) {
     render();
   };
 
-  host.addEventListener("click", (e) => {
+  // (onclick, not addEventListener: this page is built twice, and two listeners would open a dropdown and shut it again)
+  host.onclick = (e) => {
     const cat = e.target.closest("[data-cat]");
     if (cat) { state.cat = cat.dataset.cat; sync(); return; }
     const dd = e.target.closest(".ev-dd");
@@ -1658,7 +1659,7 @@ function buildBrowse(root, saved) {
     }
     const link = e.target.closest("a[aria-disabled], a[href='#']");
     if (link) e.preventDefault();
-  });
+  };
   // dropdowns close when you click anywhere else or press Escape
   const closeDD = () => host.querySelectorAll(".ev-dd").forEach((d) => {
     d.querySelector(".ev-dd-list").hidden = true;
