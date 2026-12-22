@@ -1,0 +1,39 @@
+"""Find people (GET /api/people), against a real throwaway Postgres with every migration applied.
+What matters: real members are found by name or @handle, and a private profile shows only name and photo."""
+
+import pytest
+
+pytest.importorskip("psycopg")
+import psycopg  # noqa: E402
+
+from tests.test_events_chats import api, person, token  # noqa: E402,F401  (api is a fixture)
+
+
+def found(c, q, who=None):
+    r = c.get("/api/people", params={"q": q}, headers=token(who) if who else None)
+    assert r.status_code == 200
+    return [p["handle"] for p in r.json()["people"]]
+
+
+def test_finds_members_and_keeps_private_ones_to_name_and_photo(api):
+    c, pg = api
+    me, open_one, shut = person(pg, "zeta_me"), person(pg, "zeta_open"), person(pg, "zeta_shut")
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.profiles set full_name = 'Meera Quill' where id = %s", (open_one,))
+        conn.execute("update public.profiles set public_profile = false where id = %s", (shut,))
+    assert set(found(c, "zeta")) == {"zeta_me", "zeta_open", "zeta_shut"}  # no login needed
+    assert set(found(c, "@ZETA", me)) == {"zeta_open", "zeta_shut"}  # any case, with or without @, and never yourself
+    assert found(c, "quill") == ["zeta_open"]  # by name too
+    assert set(c.get("/api/people", params={"q": "quill"}).json()["people"][0]) == {"handle", "full_name", "avatar_url", "private", "badge", "city"}
+    hidden = c.get("/api/people", params={"q": "zeta_shut"}).json()["people"][0]
+    assert hidden["private"] is True and hidden["badge"] is None and hidden["city"] is None
+
+
+def test_needs_two_letters_and_takes_wildcards_literally(api):
+    c, pg = api
+    person(pg, "wqx_zvj")
+    assert found(c, "w") == [] and found(c, "") == []
+    assert found(c, "%%") == []
+    assert found(c, "qx_zv") == ["wqx_zvj"]  # "_" is a real underscore
+    assert found(c, "wq_zv") == []
+    assert c.get("/api/people", params={"q": "x" * 61}).status_code == 422
