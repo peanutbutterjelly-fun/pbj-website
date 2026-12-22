@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { createCutWord, cutVersion, CAP_EM } from "./cutword.js";
+import { skipOnInput } from "./skipOnInput.js";
 
 // Loading intro:
 // 1. Jelly-purple screen with "OOZE THE / FUN" in our headline style
@@ -132,7 +133,15 @@ export function playIntro({ lenis, onDone = () => {} }) {
   ScrollTrigger.addEventListener("refresh", turnBack);
 
   let cleanupSwirl = () => {};
+  let tl; // the intro timeline (either path); killed if the person skips
+  let stopSkip = () => {};
+  let finished = false;
+  let skipped = false; // the person scrolled or tapped: the sandwich opening is skipped too
   const finish = () => {
+    if (finished) return; // reached the end and skipped at the same moment: clean up once
+    finished = true;
+    stopSkip();
+    tl?.kill();
     ScrollTrigger.removeEventListener("refreshInit", straighten);
     ScrollTrigger.removeEventListener("refresh", turnBack);
     cutLines.forEach((w) => w.dispose());
@@ -145,12 +154,13 @@ export function playIntro({ lenis, onDone = () => {} }) {
     } catch (e) {}
     lenis.start();
     ScrollTrigger.refresh();
-    onDone();
+    onDone(skipped);
   };
 
   if (reduceMotion) {
     gsap.set(site, { clearProps: "clipPath" });
-    gsap.timeline({ onComplete: finish }).to(overlay, { opacity: 0, duration: 0.4, delay: 1 });
+    tl = gsap.timeline({ onComplete: finish }).to(overlay, { opacity: 0, duration: 0.4, delay: 1 });
+    stopSkip = skipOnInput(() => { skipped = true; finish(); }); // scrolling or tapping skips straight to the page
     return;
   }
 
@@ -232,8 +242,9 @@ export function playIntro({ lenis, onDone = () => {} }) {
     canvas.remove();
   };
 
-  const tl = gsap.timeline({ onComplete: finish });
+  tl = gsap.timeline({ onComplete: finish });
   if (import.meta.env.DEV) window.introTl = tl; // handy for testing in the browser
+  stopSkip = skipOnInput(() => { skipped = true; finish(); }); // scrolling or tapping skips straight to the page
   tl
     // 1. "Ooze the fun" on jelly purple
     .from(text, { opacity: 0, duration: 0.4 })

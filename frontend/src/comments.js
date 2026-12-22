@@ -31,44 +31,92 @@ export async function commentCounts(ids) {
 
 const avatar = (b) => (safeImg(b.avatar_url) ? `<img class="cm-av" src="${esc(safeImg(b.avatar_url))}" alt="" loading="lazy">` : `<span class="cm-av">${esc((b.full_name || b.handle || "?").slice(0, 1).toUpperCase())}</span>`);
 
-/** The comments box on an event page: the list, a box to write in, and delete for your own (or anything, if it is your event). */
-export function commentsSection(slot, eventId, account, { popup = false, onCount } = {}) {
-  let data = null, busy = false;
+/** The comments box on an event page: the list, a box to write in, and delete for your own (or anything, if it is your event).
+ *  focus: a comment's id (from a bell note): the server sends that one along even when it's past the newest 100, and once
+ *  drawn the page scrolls to it and lights it up for a moment, so the host spots it in a long list. */
+export function commentsSection(slot, eventId, account, { popup = false, onCount, focus = 0 } = {}) {
+  let data = null, busy = false, draft = "";
+  let replyTo = null; // { top: id of the thread, name: who is being answered, text: what the reply starts with }
+  const open = new Set(); // threads whose replies are showing (a thread with one reply always shows it)
+  const reveal = () => { // once, after the first answer from the server
+    if (!focus) return;
+    const el = slot.querySelector(`.cm-item[data-id="${focus}"]`);
+    focus = 0;
+    if (!el) return; // the comment was taken down meanwhile: the page already sits at the comments
+    el.classList.add("cm-hit");
+    el.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+  const form = (reply, ph) => `<form class="cm-form" ${reply ? `data-parent="${reply}"` : ""}><label class="hs-sr" for="cm-box${reply ? "-r" : ""}">${ph}</label><textarea id="cm-box${reply ? "-r" : ""}" maxlength="${MAX}" rows="2" placeholder="${ph}"></textarea>
+        <div class="cm-row"><small class="cm-count">0/${MAX}</small><span class="cm-btns">${reply ? `<button type="button" class="btn small ghost" data-cancel>Cancel</button>` : ""}<button type="submit" class="btn small" disabled>${reply ? "Reply" : "Post"}</button></span></div></form>`;
+  /** The server sends one flat list: top comments (newest first) and replies. Replies go under their comment, oldest first;
+   *  a reply whose comment is past the newest 100 stands on its own. */
+  const threads = () => {
+    const all = data?.comments || [], ids = new Set(all.map((c) => c.id)), kids = new Map();
+    all.filter((c) => c.parent_id && ids.has(c.parent_id)).forEach((c) => kids.set(c.parent_id, [...(kids.get(c.parent_id) || []), c]));
+    return all.filter((c) => !c.parent_id || !ids.has(c.parent_id)).map((c) => ({ c, replies: (kids.get(c.id) || []).sort((x, y) => x.id - y.id) }));
+  };
   const paint = () => {
     if (!slot.isConnected) return;
     const signed = account.isSignedIn();
-    const list = (data?.comments || []).map((c) => `<li class="cm-item" data-id="${c.id}">
+    const row = (c, top, isReply) => `<div class="cm-item ${isReply ? "cm-reply" : ""}" data-id="${c.id}">
       ${c.by.handle ? `<a href="#/u/${esc(c.by.handle)}" aria-label="${esc(c.by.full_name || c.by.handle)}'s profile">${avatar(c.by)}</a>` : avatar(c.by)}
-      <div><p class="cm-who"><a href="#/u/${esc(c.by.handle)}">${esc(c.by.full_name || c.by.handle)}</a> <small>${ago(c.at)}</small></p><p class="cm-text">${esc(c.body)}</p></div>
-      ${c.can_delete ? `<button type="button" class="cm-del" data-del="${c.id}" aria-label="Delete this comment">Delete</button>` : ""}</li>`).join("");
+      <div><p class="cm-who"><a href="#/u/${esc(c.by.handle)}">${esc(c.by.full_name || c.by.handle)}</a>${c.by_host ? ` <span class="cm-host">Host</span>` : ""} <small>${ago(c.at)}</small></p><p class="cm-text">${esc(c.body)}</p>
+        <p class="cm-act"><button type="button" class="cm-rep" data-reply="${top}" data-name="${esc(c.by.full_name || c.by.handle || "")}" data-at="${isReply ? esc(c.by.handle || "") : ""}">Reply</button></p></div>
+      ${c.can_delete ? `<button type="button" class="cm-del" data-del="${c.id}" aria-label="Delete this ${isReply ? "reply" : "comment"}">Delete</button>` : ""}</div>`;
+    const list = threads().map(({ c, replies }) => {
+      const shown = replies.length === 1 || open.has(c.id) || replyTo?.top === c.id;
+      return `<li class="cm-thread" data-thread="${c.id}">${row(c, c.id, false)}
+        ${replies.length > 1 ? `<button type="button" class="cm-tog" data-tog="${c.id}" aria-expanded="${shown}">${shown ? "Hide replies" : `View ${replies.length} replies`}</button>` : ""}
+        ${replies.length && shown ? `<ul class="cm-replies">${replies.map((r) => `<li>${row(r, c.id, true)}</li>`).join("")}</ul>` : ""}
+        ${replyTo?.top === c.id ? `<div class="cm-replies">${form(c.id, `Reply to ${esc(replyTo.name)}`)}</div>` : ""}</li>`;
+    }).join("");
     if (data) onCount?.(data.count);
     slot.innerHTML = `${popup ? "" : `<h2 class="ep-h" data-ic="chat" id="comments">Comments${data?.count ? ` · ${data.count}` : ""}</h2>`}
-      ${signed ? `<form class="cm-form"><label class="hs-sr" for="cm-box">Write a comment</label><textarea id="cm-box" maxlength="${MAX}" rows="2" placeholder="Ask a question or say hi"></textarea>
-        <div class="cm-row"><small class="cm-count">0/${MAX}</small><button type="submit" class="btn small" disabled>Post</button></div></form>`
+      ${signed ? form(0, "Ask a question or say hi")
         : `<p class="sp-sub">Sign in to join in.</p><button type="button" class="btn small" data-signin-cm>Sign in</button>`}
       ${data === null ? `<p class="sp-sub">Loading…</p>` : list ? `<ul class="cm-list">${list}</ul>` : `<p class="sp-sub cm-none">No comments yet. Be the first!</p>`}`;
     slot.querySelector("[data-signin-cm]")?.addEventListener("click", () => account.openSheet());
-    const form = slot.querySelector(".cm-form"), box = form?.querySelector("textarea"), btn = form?.querySelector("button");
-    box?.addEventListener("input", () => { form.querySelector(".cm-count").textContent = `${box.value.length}/${MAX}`; btn.disabled = busy || !box.value.trim(); });
-    form?.addEventListener("submit", async (ev) => {
-      ev.preventDefault(); const text = box.value.trim(); if (!text || busy) return;
-      busy = true; btn.disabled = true;
-      try {
-        await call(`${base(eventId)}/comments`, { method: "POST", body: { body: text } });
-        await load();
-      } catch (e) {
-        busy = false; btn.disabled = false;
-        slot.querySelector(".cm-count").textContent = e.status === 429 ? "That's a lot of comments for now. Try again a little later." : "That didn't send. Try again.";
-        return;
-      }
-      busy = false; paint();
+    slot.querySelectorAll("form.cm-form").forEach((f) => {
+      const parent = f.dataset.parent ? +f.dataset.parent : null, box = f.querySelector("textarea"), btn = f.querySelector("button[type=submit]"), count = f.querySelector(".cm-count");
+      box.value = parent ? replyTo?.text || "" : draft;
+      if (parent) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+      btn.disabled = busy || !box.value.trim(); count.textContent = `${box.value.length}/${MAX}`;
+      box.addEventListener("input", () => { if (!parent) draft = box.value; else if (replyTo) replyTo.text = box.value; count.textContent = `${box.value.length}/${MAX}`; btn.disabled = busy || !box.value.trim(); });
+      f.querySelector("[data-cancel]")?.addEventListener("click", () => { replyTo = null; paint(); });
+      f.addEventListener("submit", async (ev) => {
+        ev.preventDefault(); const text = box.value.trim(); if (!text || busy) return;
+        busy = true; btn.disabled = true;
+        try {
+          await call(`${base(eventId)}/comments`, { method: "POST", body: parent ? { body: text, parent_id: parent } : { body: text } });
+          if (parent) { open.add(parent); replyTo = null; } else draft = "";
+          await load();
+        } catch (e) {
+          busy = false; btn.disabled = false;
+          count.textContent = e.status === 429 ? "That's a lot of comments for now. Try again a little later." : e.status === 404 && parent ? "That comment is gone." : "That didn't send. Try again.";
+          return;
+        }
+        busy = false; paint();
+      });
     });
+    slot.querySelectorAll("[data-reply]").forEach((b) => b.addEventListener("click", () => {
+      if (!account.isSignedIn()) { account.openSheet(); return; }
+      replyTo = { top: +b.dataset.reply, name: b.dataset.name, text: b.dataset.at ? `@${b.dataset.at} ` : "" }; paint();
+      slot.querySelector(`[data-thread="${b.dataset.reply}"] .cm-form`)?.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    }));
+    slot.querySelectorAll("[data-tog]").forEach((b) => b.addEventListener("click", () => { const id = +b.dataset.tog; if (open.has(id)) open.delete(id); else open.add(id); if (replyTo?.top === id) replyTo = null; paint(); }));
     slot.querySelectorAll("[data-del]").forEach((b) => b.addEventListener("click", async () => {
       b.disabled = true;
       try { await call(`/api/comments/${b.dataset.del}`, { method: "DELETE" }); await load(); } catch { b.disabled = false; }
     }));
   };
-  const load = async () => { data = (await call(`${base(eventId)}/comments`).catch(() => null)) || data || { count: 0, comments: [] }; paint(); };
+  const load = async () => {
+    const got = await call(`${base(eventId)}/comments${focus ? `?focus=${focus}` : ""}`).catch(() => null);
+    data = got || data || { count: 0, comments: [] };
+    const hit = focus && data.comments.find((c) => c.id === focus);
+    if (hit?.parent_id) open.add(hit.parent_id); // a bell note for a reply opens its thread
+    paint();
+    if (got) reveal();
+  };
   paint(); load();
 }
 

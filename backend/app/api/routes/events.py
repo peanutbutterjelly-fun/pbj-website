@@ -112,12 +112,15 @@ def leave_chat(db: Connection, event_id: str, user_id: UUID) -> None:
     )
 
 
-def notify(db: Connection, user_id: UUID, kind: str, event_id: str, body: str) -> None:
+def notify(db: Connection, user_id: UUID, kind: str, event_id: str, body: str, actor: UUID | None = None) -> None:
     if kind in ("requested", "joined") and not db.execute("select notify_requests from public.profiles where id = %s",
                                                           (user_id,)).fetchone()["notify_requests"]:
         return  # the planner switched "Join requests" off in Settings
-    db.execute("insert into public.notifications (user_id, event_id, kind, body) values (%s, %s, %s, %s)",
-               (user_id, event_id, kind, body[:300]))
+    # One bell note ever per asker and event: asking, cancelling and asking again cannot flood the planner
+    # (the requests list itself always shows the current asks; this only stops repeat bell rows).
+    dedupe = f"{kind}:{event_id}:{actor}" if kind in ("requested", "joined") and actor else None
+    db.execute("insert into public.notifications (user_id, event_id, kind, body, actor_id, dedupe_key) values (%s, %s, %s, %s, %s, %s) on conflict do nothing",
+               (user_id, event_id, kind, body[:300], actor, dedupe))
 
 
 def name_of(db: Connection, user_id: UUID) -> str:
@@ -145,7 +148,7 @@ def fill_spots(db: Connection, ev: dict) -> None:
             if left > 0:
                 db.execute("update public.tickets set status = 'going', decided_at = now() where id = %s", (t["id"],))
                 join_chat(db, ev, t["user_id"])
-                notify(db, t["user_id"], "accepted", ev["id"], f"You're in for {title}. Say hi in the group chat.")
+                notify(db, t["user_id"], "accepted", ev["id"], f"You're in for {title}.")
                 left -= 1
             elif t["status"] == "requested":
                 db.execute("update public.tickets set status = 'waitlist' where id = %s", (t["id"],))
@@ -175,18 +178,24 @@ def rsvp_state(event_id: EventId, db: Db, user: OptionalUser) -> dict:
     if ev is None or (ev["status"] == "draft" or ev["hidden"]) and (user is None or user.id != ev["host_id"]):
         raise HTTPException(404, "Event not found")
     cap = free_spots(ev["tickets"])
-    going = going_count(db, event_id)
     sponty = ev["type"] == "guestlist"
-    waiting = db.execute("select count(*) as n from public.tickets where event_id = %s and status = 'waitlist'", (event_id,)).fetchone()["n"]
-    # how many the host ticked in at the door: a number only, never names (the event page shows it as the real turnout)
-    checked_in = db.execute("select count(*) as n from public.tickets where event_id = %s and status = 'going' and checked_in_at is not null", (event_id,)).fetchone()["n"]
+    # one pass over the event's tickets for all three numbers (the event page is the busiest public page);
+    # checked_in is a number only, never names (the page shows it as the real turnout)
+    counts = db.execute(
+        """select count(*) filter (where status = 'going') as going,
+                  count(*) filter (where status = 'waitlist') as waiting,
+                  count(*) filter (where status = 'going' and checked_in_at is not null) as checked_in
+           from public.tickets where event_id = %s""", (event_id,)).fetchone()
+    going, waiting, checked_in = counts["going"], counts["waiting"], counts["checked_in"]
     # how many members tapped "I went" (a number only, never names, so a private attended list stays private). None for a cancelled event.
     said_went = 0 if ev["status"] == "cancelled" else db.execute(
         "select count(*) as n from public.attendances where event_id = %s", (event_id,)).fetchone()["n"]
     me = None
     if user is not None:
-        t = db.execute("select status, created_at, date_reply from public.tickets where event_id = %s and user_id = %s", (event_id, user.id)).fetchone()
+        t = db.execute(f"select t.status, t.created_at, t.date_reply, {CODE} as code from public.tickets t where t.event_id = %s and t.user_id = %s", (event_id, user.id)).fetchone()
         me = {"is_host": user.id == ev["host_id"], "ticket": t["status"] if t else None, "chat_id": my_chat(db, event_id, user.id),
+              # the door code comes along so the website needn't fetch every ticket just to show it
+              "code": t["code"] if t and t["status"] == "going" else None,
               # the date moved since they booked, and they haven't said whether they can still come
               "ask_date": bool(t) and t["status"] in ("going", "requested", "waitlist") and t["date_reply"] == "asked" and not ev["postponed"]}
         if user.id == ev["host_id"]:
@@ -276,9 +285,9 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
     if ev["type"] == "guestlist" and status in ("requested", "going"):
         who = name_of(db, user.id)
         if status == "requested":
-            notify(db, ev["host_id"], "requested", event_id, f"{who} asked to join {ev['title']}.")
+            notify(db, ev["host_id"], "requested", event_id, f"{who} asked to join {ev['title']}.", actor=user.id)
         else:
-            notify(db, ev["host_id"], "joined", event_id, f"{who} joined {ev['title']}.")
+            notify(db, ev["host_id"], "joined", event_id, f"{who} joined {ev['title']}.", actor=user.id)
     return {"status": status, "chat_id": join_chat(db, ev, user.id) if status == "going" else None}
 
 
@@ -381,7 +390,7 @@ def accept_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> 
     if cap is None or going_count(db, event_id) >= cap:
         raise HTTPException(409, "All the spots are taken")
     db.execute("update public.tickets set status = 'going', decided_at = now() where id = %s", (ticket_id,))
-    notify(db, t["user_id"], "accepted", event_id, f"You're in for {ev['title']}. Say hi in the group chat.")
+    notify(db, t["user_id"], "accepted", event_id, f"You're in for {ev['title']}.")
     return {"status": "going", "chat_id": join_chat(db, ev, t["user_id"])}
 
 

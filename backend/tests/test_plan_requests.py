@@ -197,19 +197,54 @@ def test_older_notifications_come_a_page_at_a_time(api):
     assert c.get(f"/api/me/notifications?before={2**63}", headers=token(me)).status_code == 422  # too big for the database
 
 
+def test_a_join_request_note_says_who_asked(api):
+    """The bell shows the asker's picture: a requested note carries their handle and photo; a note nobody did (accepted,
+    which the planner's own click caused) carries none, so the website falls back to its little emoji tile."""
+    c, pg = api
+    host, fan = person(pg, "planner9"), person(pg, "pr9fan")
+    photo = f"https://x.supabase.co/storage/v1/object/public/images/{fan}/profile/me.jpg"  # avatars live on our own storage
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.profiles set avatar_url = %s where id = %s", (photo, fan))
+    eid = event(pg, host, kind="guestlist", qty=3)
+    ask(c, eid, fan)
+    note = c.get("/api/me/notifications", headers=token(host)).json()["notifications"][0]
+    assert note["kind"] == "requested"
+    assert note["actor_handle"] == "pr9fan" and note["actor_avatar"] == photo
+    c.post(f"/api/events/{eid}/guests/{guests(c, host, eid)[0]['ticket_id']}/accept", headers=token(host))
+    note = c.get("/api/me/notifications", headers=token(fan)).json()["notifications"][0]
+    assert note["kind"] == "accepted" and note["actor_handle"] is None and note["actor_avatar"] is None
+    # a note about an event also carries the event's first photo, so the bell can show the event
+    assert note["event_photo"] is None  # this event has no photos yet
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("""update public.events set data = data || '{"images": ["https://x.co/cover.jpg", "https://x.co/second.jpg"]}'::jsonb where id = %s""", (eid,))
+    note = c.get("/api/me/notifications", headers=token(fan)).json()["notifications"][0]
+    assert note["event_photo"] == "https://x.co/cover.jpg"
+
+
+def test_ask_cancel_ask_cannot_flood_the_planners_bell(api):
+    """Looping "I'm in" and "give back" on a plan used to add a bell note every round, without limit."""
+    c, pg = api
+    host, fan = person(pg, "planner10"), person(pg, "pr10fan")
+    eid = event(pg, host, kind="guestlist", qty=3)
+    for _ in range(5):
+        ask(c, eid, fan)
+        c.delete(f"/api/events/{eid}/ticket", headers=token(fan))
+    ask(c, eid, fan)
+    assert kinds(c, host) == ["requested"]  # one note, not eleven
+
 def test_a_finished_plans_guest_list_is_only_a_record(api):
     c, pg = api
-    host, going, waiting = (person(pg, n) for n in ("planner9", "pr9a", "pr9b"))
+    host, going, waiting = (person(pg, n) for n in ("planner11", "pr11a", "pr11b"))
     eid = event(pg, host, kind="guestlist", qty=3)
     ask(c, eid, going), ask(c, eid, waiting)
     ids = by_handle(c, host, eid)
     base = f"/api/events/{eid}/guests"
-    c.post(f"{base}/{ids['pr9a']['ticket_id']}/accept", headers=token(host))
+    c.post(f"{base}/{ids['pr11a']['ticket_id']}/accept", headers=token(host))
     with psycopg.connect(pg, autocommit=True) as conn:
         conn.execute("update public.events set starts_on = current_date - 5, ends_on = current_date - 5 where id = %s", (eid,))
-    for who, action in (("pr9b", "accept"), ("pr9b", "decline"), ("pr9a", "remove"), ("pr9a", "check-in")):
+    for who, action in (("pr11b", "accept"), ("pr11b", "decline"), ("pr11a", "remove"), ("pr11a", "check-in")):
         assert c.post(f"{base}/{ids[who]['ticket_id']}/{action}", headers=token(host)).status_code == 409, action
-    assert c.delete(f"{base}/{ids['pr9a']['ticket_id']}/check-in", headers=token(host)).status_code == 409
+    assert c.delete(f"{base}/{ids['pr11a']['ticket_id']}/check-in", headers=token(host)).status_code == 409
     assert c.put(f"/api/events/{eid}/auto-approve", json={"on": True}, headers=token(host)).status_code == 409
     after = by_handle(c, host, eid)
-    assert (after["pr9a"]["status"], after["pr9b"]["status"]) == ("going", "requested")
+    assert (after["pr11a"]["status"], after["pr11b"]["status"]) == ("going", "requested")

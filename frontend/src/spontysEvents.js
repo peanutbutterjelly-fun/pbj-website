@@ -5,13 +5,14 @@
 // medium size; without sign-in they stay in the browser too, so they have to be made small.
 import { EVENTS } from "./eventsData.js";
 import { PAST, PEOPLE, BADGES, personBy, isPast, hostOfEvent } from "./people.js";
-import { hasTicket, chatIdForEvent } from "./chats.js";
+import { hasTicket, hasTicketFor, chatIdForEvent } from "./chats.js";
 import { rsvpState, takeTicket, giveBackTicket, ticketCard } from "./chatSync.js";
+import { rememberJoin } from "./joinFlow.js";
 import { commentsSection } from "./comments.js";
 import { today } from "./assistant.js";
 import { enhanceDates } from "./datepick.js";
 import { openCoverAdjust, spotStyle, cleanSpot } from "./coverAdjust.js";
-import { currentSession } from "./auth.js";
+import { currentSession, apiCall } from "./auth.js";
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { loadMyEvents, eventsOnline } from "./eventsStore.js";
 import { PREFIX, read, write as save, evId, safeImg, safeUrl } from "./spontysStore.js";
@@ -23,6 +24,20 @@ const MAX_PHOTOS = 6;
 // a price typed as a bare number gets the rupee sign
 const money = (p) => { const t = String(p ?? "").trim(); return /^\d[\d,]*(\.\d+)?$/.test(t) ? (/^[0.,]+$/.test(t) ? "Free" : "₹" + t) : t; };
 const PHOTO_SIDE = 2560; // uploaded photos: "medium", the longer side at most this many pixels (sharp, without filling storage fast)
+
+/** A write-up that comes from one of your real PBJ events is also saved on the server, so its photos show in the Gallery on your public profile.
+ *  A write-up for an event that was never on PBJ (no `src`) stays in this browser. Only photos you uploaded to your own folder are sent. */
+async function shareRecap(r, remove) {
+  if (!r?.src) return true;
+  try {
+    const s = await currentSession(); if (!s) return false;
+    const path = `/api/events/${encodeURIComponent(r.src)}/recap`;
+    if (remove) { await apiCall(s, path, { method: "DELETE" }); return true; }
+    const mine = `/${s.user.id}/events/`, body = [String(r.summary || "").trim(), r.best ? `Best moment: ${String(r.best).trim()}` : ""].filter(Boolean).join("\n\n").slice(0, 2000);
+    await apiCall(s, path, { method: "PUT", body: { body, photos: (r.photos || []).filter((u) => typeof u === "string" && u.includes(mine)).slice(0, 10) } });
+    return true;
+  } catch { return false; }
+}
 
 const ADD_BTN = `<div class="hw-acts"><button type="button" class="btn small hw-imp" data-import>Import from my dashboard</button><a class="btn small hw-add" href="#/recap">+ Add an event you hosted</a></div>`;
 const HOW_TITLE = { attended: "How Attended works", hosted: "How Hosted works" };
@@ -130,7 +145,11 @@ export function initEvents(k) {
       ${who.length ? `<div class="ep-who">${who.map((p) => `<a href="#/u/${esc(p.handle.slice(1))}" title="${esc(p.name)}">${bread({ name: p.name })}</a>`).join("")}</div>` : ""}
       ${e.real ? `<section class="cm" id="cm-slot"></section>` : ""}`;
     app.querySelectorAll("[data-went]").forEach((b) => b.addEventListener("click", () => openWent(id, () => renderEvent(id))));
-    if (e.real) { commentsSection(app.querySelector("#cm-slot"), e.eventId, account); if (/[?&]c=1/.test(location.hash)) setTimeout(() => app.querySelector("#cm-slot")?.scrollIntoView({ block: "start" }), 50); } // comments on a host's real event
+    if (e.real) { // comments on a host's real event; ?c=<comment id> (a bell note) scrolls to that comment once loaded, ?c=1 just to the comments
+      const c = Number((location.hash.match(/[?&]c=(\d+)/) || [])[1]) || 0;
+      commentsSection(app.querySelector("#cm-slot"), e.eventId, account, { focus: c > 1 ? c : 0 });
+      if (c) setTimeout(() => app.querySelector("#cm-slot")?.scrollIntoView({ block: "start" }), 50);
+    }
     // A real, finished event: the turnout is the number the host ticked in at the door, not a guess
     // (the line is found before asking, so if the person moves to another event meanwhile, this count lands nowhere)
     const turnout = app.querySelector("#ep-turnout");
@@ -162,6 +181,10 @@ export function initEvents(k) {
         else if (st.open) slot.innerHTML = `<button type="button" class="btn" data-take>${st.waitlist ? (st.spots_left === 0 ? "Join the waiting list" : "I'm in") : "Reserve a spot"}</button>${st.spots_left != null && !(st.waitlist && st.spots_left === 0) ? `<span class="ep-left">${st.spots_left} spot${st.spots_left === 1 ? "" : "s"} left</span>` : ""}${link}`;
         else return;
         slot.querySelector("[data-take]")?.addEventListener("click", async (b) => {
+          // joining needs an account with a name: remember this plan, walk them through sign-in and the
+          // basic-info step, and the join finishes by itself when they're done (resumeJoin in spontys.js)
+          if (account.configured() && !account.isSignedIn()) { rememberJoin({ ev: e.eventId, hash: "#/e/" + evId(e) }); account.openSheet("Sign in to grab your spot. We'll bring you right back."); return; }
+          if (account.isSignedIn() && !profile().name) { rememberJoin({ ev: e.eventId, hash: "#/e/" + evId(e) }); toast("First, tell people who you are"); location.hash = "#/edit"; return; }
           b.currentTarget.disabled = true;
           const r = await takeTicket(e.eventId);
           toast(r.ok ? (r.status === "requested" ? "Request sent!" : r.status === "waitlist" ? "You're on the list" : "You're in!") : r.message);
@@ -182,7 +205,7 @@ export function initEvents(k) {
     app.querySelectorAll("[data-ph]").forEach((b) => b.addEventListener("click", () => viewPhoto(recap.photos[+b.dataset.ph])));
     const del = app.querySelector("[data-del]");
     del?.addEventListener("click", () => {
-      if (del.dataset.sure) { const gone = recaps().find((r) => r.id === id)?.uploaded; if (!save(REC, recaps().filter((r) => r.id !== id))) return toast("Couldn't delete it. Try again."); if (gone) currentSession().then((s) => removeImages(s, gone)); toast("Recap deleted"); location.hash = "#/profile"; }
+      if (del.dataset.sure) { const rec = recaps().find((r) => r.id === id), gone = rec?.uploaded; if (!save(REC, recaps().filter((r) => r.id !== id))) return toast("Couldn't delete it. Try again."); if (gone) currentSession().then((s) => removeImages(s, gone)); shareRecap(rec, true); toast("Recap deleted"); location.hash = "#/profile"; }
       else { del.dataset.sure = "1"; del.title = "Tap again to delete"; del.setAttribute("aria-label", "Tap again to delete"); toast("Tap the bin again to delete"); setTimeout(() => { delete del.dataset.sure; del.title = "Delete recap"; del.setAttribute("aria-label", "Delete recap"); }, 4000); }
     });
   }
@@ -342,15 +365,17 @@ export function initEvents(k) {
       if (!save(REC, old ? recaps().map((x) => (x.id === r.id ? r : x)) : [r, ...recaps()])) { removeImages(session, uploaded); go.disabled = false; go.textContent = send; return bad("That's too many photos for this browser to keep. Remove a few and try again"); }
       const dropped = (old?.uploaded || []).filter((u) => !links.includes(u));
       if (dropped.length) currentSession().then((s) => removeImages(s, dropped)); // photos taken out in this edit
-      if (old) { toast("Changes saved"); location.replace("#/e/" + r.id); } // so "back" doesn't return to the form
-      else { toast("Published to your profile"); location.hash = "#/e/" + r.id; }
+      const shared = await shareRecap(r);
+      if (old) { toast(shared ? "Changes saved" : "Saved here. We couldn't update your public page yet"); location.replace("#/e/" + r.id); } // so "back" doesn't return to the form
+      else { toast(shared ? "Published to your profile" : "Published here. We couldn't update your public page yet"); location.hash = "#/e/" + r.id; }
     });
   }
 
   /* ---------- "Did you go?" ask: events saved as Going whose day has passed ---------- */
   const askList = () => {
     const have = new Set(attended().map((a) => a.ref));
-    return places().filter((x) => x.list === "going" && x.src).map((x) => EVENTS.find((e) => e.title === x.src)).filter((e) => e && isPast(e) && !have.has(evId(e)))
+    const saved = places().filter((x) => x.list === "going" && x.src).map((x) => EVENTS.find((e) => e.title === x.src)), ticketed = EVENTS.filter((e) => e.real && hasTicketFor(e)); // saved as Going, or joined / bought a ticket
+    return [...new Set([...saved, ...ticketed])].filter((e) => e && isPast(e) && !have.has(evId(e)) && !(e.mine || e.host === "me"))
       .sort((a, b) => String(b.endDate || b.date).localeCompare(String(a.endDate || a.date))); // most recent first
   };
   /** A card for the top of For You asking about the most recent finished event. Empty when there is nothing to ask. */
@@ -382,5 +407,14 @@ export function initEvents(k) {
   /** Counts for the tabs on your own profile. */
   const counts = () => ({ attended: attended().length, hosted: recaps().length });
 
-  return { renderEvent, renderRecapForm, ownTab, bindOwn, askCard, counts, evId };
+  /** Once per person and browser: write-ups made before they were shared with the server (from a real event) are sent now, so their photos reach the Gallery. */
+  async function catchUp() {
+    try {
+      const s = await currentSession(); if (!s) return;
+      const flag = PREFIX + "recaps-shared-" + s.user.id; if (localStorage.getItem(flag)) return;
+      let all = true; for (const r of recaps()) if (r.src && !(await shareRecap(r))) all = false;
+      if (all) localStorage.setItem(flag, "1");
+    } catch { /* tries again next time */ }
+  }
+  return { renderEvent, renderRecapForm, ownTab, bindOwn, askCard, counts, evId, catchUp };
 }

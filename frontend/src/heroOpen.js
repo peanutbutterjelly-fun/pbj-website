@@ -1,5 +1,6 @@
 import { gsap } from "gsap";
 import { createCutWord, CAP_EM } from "./cutword.js";
+import { skipOnInput } from "./skipOnInput.js";
 
 // The hero opening, after the loading screen:
 // 1. "PEANUT BUTTER JELLY" sits in one line (dark yellow, light yellow, red)
@@ -107,25 +108,36 @@ export function playHeroOpen({ hero, mascot, lenis }) {
   apply();
   new ResizeObserver(relayout).observe(hero); // re-measure whenever the hero itself changes size
 
-  const start = (onDone = () => {}) => {
+  const start = (onDone = () => {}, skipTo = false) => {
     if (reduceMotion) {
       t = 1;
       apply();
       onDone();
       return;
     }
+    if (skipTo) {
+      // the person skipped the loading screen: open the sandwich at once, nothing else to wait for
+      mascot.settle();
+      t = 1;
+      apply();
+      Object.assign(opening, { zoom: 1, apart: 1 });
+      onDone();
+      return;
+    }
     mascot.settle();
     mascot.hold(true);
     lenis.stop();
+    let done = false;
+    const finish = () => {
+      if (done) return; // reached the end and skipped at the same moment: finish once
+      done = true;
+      stopSkip();
+      mascot.hold(false);
+      lenis.start();
+      onDone();
+    };
     const tl = gsap
-      .timeline({
-        delay: 0.5,
-        onComplete() {
-          mascot.hold(false);
-          lenis.start();
-          onDone();
-        },
-      })
+      .timeline({ delay: 0.5, onComplete: finish })
       .to(
         {},
         {
@@ -139,6 +151,14 @@ export function playHeroOpen({ hero, mascot, lenis }) {
       )
       .to(opening, { zoom: 1, duration: 1.1, ease: "back.out(1.3)" }, "+=0.15")
       .to(opening, { apart: 1, duration: 1.3, ease: "power2.inOut" }, "<0.65");
+    // Scrolling or tapping skips to the opened sandwich: the words settle on their three lines and the page scrolls at once
+    const stopSkip = skipOnInput(() => {
+      tl.kill();
+      t = 1;
+      apply();
+      gsap.set(opening, { zoom: 1, apart: 1 });
+      finish();
+    });
     if (import.meta.env.DEV) window.heroOpenTl = tl; // handy for testing in the browser
   };
   return { start };

@@ -1,7 +1,8 @@
 // One event's own page (/e/<name>-<id>; the older /event.html?id=<id> still works). Reads the event from the database (src/eventsStore.js): anyone can open a listed event,
 // and the host can also preview their own drafts. Everything the host typed is escaped or cleaned before it goes on the page.
 import { fetchEvent, fetchVenue, fetchListedEvents, safeImg as remoteImg, LISTED, eventPath, eventIdFromUrl, locationHidden } from "./eventsStore.js";
-import { currentSession, authReady, apiReady, apiCall, sendLink, googleButtonHtml, wireGoogle } from "./auth.js";
+import { currentSession, authReady, apiReady, apiCall } from "./auth.js";
+import { openSigninCard } from "./signinCard.js";
 import { qrSvg } from "./qr.js";
 const app = document.getElementById("app");
 import { guestPays, rupees, hasGst, gstParts } from "./gst.js";
@@ -141,10 +142,15 @@ function toast(msg) {
   setTimeout(() => { t.classList.remove("show"); setTimeout(() => t.remove(), 400); }, 2200);
 }
 
-// ---- Saved events (a heart): kept in this browser for now ----
+// ---- Saved events (a heart): signed-in people only; the list itself is kept in this browser for now ----
 const SAVED = "pbj-saved-events";
 const savedList = () => { try { return JSON.parse(localStorage.getItem(SAVED)) || []; } catch { return []; } };
 const setSaved = (id, on) => { try { const l = savedList().filter((x) => x !== id); if (on) l.push(id); localStorage.setItem(SAVED, JSON.stringify(l)); } catch { /* private mode: the heart just won't stick */ } };
+// When a signed-out tap on the heart sends someone through sign-in, the wish is remembered here and finished when they're back (goes stale after two days).
+const SAVE_LATER = "pbj-save-after-signin";
+const rememberSave = (id) => { try { localStorage.setItem(SAVE_LATER, JSON.stringify({ id, at: Date.now() })); } catch { /* private mode: they tap the heart again */ } };
+const pendingSave = (id) => { try { const v = JSON.parse(localStorage.getItem(SAVE_LATER) || "null"); return Boolean(v && v.id === id && Date.now() - (v.at || 0) < 48 * 3600 * 1000); } catch { return false; } };
+const clearPendingSave = () => { try { localStorage.removeItem(SAVE_LATER); } catch { /* nothing was kept */ } };
 
 // ---- Add to calendar: a Google Calendar link and a downloadable .ics file (Apple, Outlook and phones) ----
 const pad = (n) => String(n).padStart(2, "0");
@@ -360,7 +366,19 @@ function show(e, others = []) {
   const save = app.querySelector("#ep-save");
   const paintSave = (on) => { save.setAttribute("aria-pressed", on); save.classList.toggle("on", on); save.setAttribute("aria-label", on ? "Remove from saved events" : "Save this event"); };
   paintSave(savedList().includes(e.id));
-  save.addEventListener("click", () => { const on = save.getAttribute("aria-pressed") !== "true"; setSaved(e.id, on); paintSave(on); toast(on ? "Saved" : "Removed from saved"); });
+  const finishSave = (on) => { setSaved(e.id, on); paintSave(on); toast(on ? "Saved" : "Removed from saved"); };
+  save.addEventListener("click", async () => {
+    const on = save.getAttribute("aria-pressed") !== "true";
+    // Saving asks for sign-in first (a local copy with no sign-in set up keeps the heart working as before)
+    if (on && authReady() && !(await currentSession().catch(() => null))) {
+      rememberSave(e.id);
+      openSigninCard({ message: "Saved events stay with your account. Tap the emailed link and you're back here, signed in.", next: location.pathname + location.search });
+      return;
+    }
+    finishSave(on);
+  });
+  // Back from the sign-in link with a save still waiting: finish it for them
+  if (pendingSave(e.id) && authReady()) currentSession().catch(() => null).then((s) => { if (!s) return; clearPendingSave(); if (!savedList().includes(e.id)) finishSave(true); });
   app.querySelector("#ep-share").addEventListener("click", async () => {
     const data = { title: e.title || "Event", text: `${e.title || "Event"} on PeanutButterJelly.fun`, url: location.href };
     if (navigator.share) { try { await navigator.share(data); } catch { /* closed the share sheet */ } return; }
@@ -463,35 +481,8 @@ function show(e, others = []) {
         if (["going", "requested", "waitlist"].includes(t)) paintMine(t, t === "going" ? await myCode(s) : "", st.me.waitlist_position);
       } catch { /* the picker stays as it is */ }
     });
-    /** A small sign-in card: we email a link that brings them back to this event, or Google when it's switched on. */
-    const openSignIn = () => {
-      const here = location.pathname + location.search;
-      const back = document.createElement("div"); back.className = "tk-modal-back";
-      back.innerHTML = `<div class="tk-modal ep-signin" role="dialog" aria-modal="true" aria-label="Sign in to RSVP"><button type="button" class="tk-x" aria-label="Close">×</button>
-        <h3>Sign in to RSVP</h3><p class="tk-note">Your ticket saves to your account. We'll email you a link: tap it and you're back here, signed in.</p>
-        <form novalidate>${googleButtonHtml()}<input type="email" name="email" placeholder="you@example.com" autocomplete="email" inputmode="email" aria-label="Email" required />
-        <button class="btn" type="submit">Send link</button><p class="ep-si-msg" role="status" hidden></p></form></div>`;
-      document.body.append(back);
-      const say = (text, tone = "bad") => { const m = back.querySelector(".ep-si-msg"); m.textContent = text; m.dataset.tone = tone; m.hidden = !text; };
-      const close = () => { document.removeEventListener("keydown", onKey); back.remove(); };
-      const onKey = (k) => { if (k.key === "Escape") close(); };
-      document.addEventListener("keydown", onKey);
-      back.addEventListener("click", (k) => { if (k.target === back || k.target.closest(".tk-x")) close(); });
-      wireGoogle(back, here, say);
-      back.querySelector("form").addEventListener("submit", async (ev2) => {
-        ev2.preventDefault();
-        const input = back.querySelector("input[name=email]"), address = input.value.trim();
-        if (!input.checkValidity() || !address) { say("Type a valid email address."); input.focus(); return; }
-        const b = back.querySelector("[type=submit]"); b.disabled = true;
-        try {
-          const { error } = await sendLink(address, here);
-          if (error) say(error.status === 429 ? "Too many links asked for. Try again in a few minutes." : error.message);
-          else say(`Check ${address} for your sign-in link.`, "good");
-        } catch { say("Couldn't reach the sign-in service. Check your connection and try again."); }
-        b.disabled = false;
-      });
-      back.querySelector("input[name=email]").focus();
-    };
+    // The one shared sign-in card (the same card as the home page's top nav), landing back on this event
+    const openSignIn = () => openSigninCard({ message: "Your ticket saves to your account. Tap the emailed link and you're back here, signed in.", next: location.pathname + location.search });
     buy.addEventListener("click", () => {
       msg.hidden = false;
       const miss = count() ? unanswered() : null;
