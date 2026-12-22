@@ -1313,6 +1313,7 @@ function stepDetails(host) {
   syncPick();
 
   // Images: drag and drop or click; shrunk before saving so a draft stays small
+  draft.images = draft.images.map((x) => x?.was || x); // a crop still uploading when you left this step goes back to the photo as it was
   const drop = $("#drop"), files = $("#files"), thumbs = $("#thumbs");
   const paintThumbs = () => {
     // An entry that is still uploading is an object { preview } rather than a web link: its thumbnail shows at once, dimmed, and firms up when the upload lands
@@ -1350,23 +1351,24 @@ function stepDetails(host) {
   const recrop = (at) => {
     const original = draft.images[at], target = draft;
     openCropModal(original, (data, focus) => {
-      const i = draft.images.indexOf(original);
+      const i = target.images[at] === original ? at : target.images.indexOf(original); // (the same photo can be there twice)
       if (draft !== target || i < 0) return;
       const mark = { preview: data, was: original };
-      draft.images[i] = mark;
+      target.images[i] = mark;
       paintThumbs();
+      // puts `next` where the mark is; false if it has gone or you have left this screen. (Read from `target`: leaving can empty `draft`.)
+      const settle = (next) => {
+        const j = target.images.indexOf(mark); // by identity: it may have been moved or removed meanwhile
+        const here = draft === target && host.isConnected && j >= 0;
+        if (j >= 0) target.images[j] = here ? next : original;
+        if (here) paintThumbs();
+        return here;
+      };
       keepCrop(data, (url) => {
-        const j = draft.images.indexOf(mark); // by identity: it may have been moved or removed meanwhile
-        if (draft !== target || !host.isConnected || j < 0) { removeImages(account.session, [url]); return; }
-        draft.images[j] = url;
-        (draft.focus ??= {})[imgKey(url)] = focus;
+        if (!settle(url)) { removeImages(account.session, [url]); return; }
+        (target.focus ??= {})[imgKey(url)] = focus;
         paintThumbs();
-      }, () => {
-        const j = draft.images.indexOf(mark);
-        if (draft !== target || j < 0) return;
-        draft.images[j] = original;
-        paintThumbs();
-      });
+      }, () => settle(original));
     });
   };
   thumbs.addEventListener("click", (e) => {
