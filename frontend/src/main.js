@@ -105,7 +105,8 @@ document.addEventListener("pbj-tab", (e) => folders.open(e.detail));
       box?.addEventListener("pointerdown", load, { once: true });
     } else {
       // a moment after the folder opens, so its glide stays smooth
-      const soon = () => { if (!about.hidden) setTimeout(load, 1200); };
+      let timer;
+      const soon = () => { clearTimeout(timer); if (!about.hidden) timer = setTimeout(load, 1200); }; // (leaving again cancels it)
       soon(); // (a refresh can bring you straight back to About)
       new MutationObserver(soon).observe(about, { attributes: true, attributeFilter: ["hidden"] });
     }
