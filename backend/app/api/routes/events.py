@@ -194,8 +194,9 @@ def rsvp_state(event_id: EventId, db: Db, user: OptionalUser) -> dict:
     if user is not None:
         t = db.execute(f"select t.status, t.created_at, t.date_reply, {CODE} as code from public.tickets t where t.event_id = %s and t.user_id = %s", (event_id, user.id)).fetchone()
         me = {"is_host": user.id == ev["host_id"], "ticket": t["status"] if t else None, "chat_id": my_chat(db, event_id, user.id),
-              # the door code comes along so the website needn't fetch every ticket just to show it
-              "code": t["code"] if t and t["status"] == "going" else None,
+              # the door code comes along so the website needn't fetch every ticket just to show it.
+              # A Sponty plan's guests never see codes (its door is name-only), and a cancelled event has no door.
+              "code": t["code"] if t and t["status"] == "going" and not sponty and ev["status"] != "cancelled" else None,
               # the date moved since they booked, and they haven't said whether they can still come
               "ask_date": bool(t) and t["status"] in ("going", "requested", "waitlist") and t["date_reply"] == "asked" and not ev["postponed"]}
         if user.id == ev["host_id"]:

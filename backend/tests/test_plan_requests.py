@@ -250,3 +250,14 @@ def test_a_finished_plans_guest_list_is_only_a_record(api):
         assert c.delete(f"/api/events/{eid}/ticket", headers=token(who)).status_code == 409
     after = by_handle(c, host, eid)
     assert (after["pr11a"]["status"], after["pr11b"]["status"]) == ("going", "requested")
+
+
+def test_a_plans_guest_gets_no_door_code(api):
+    """A Sponty plan's door is name-only: the event page must not hand its guests a QR ticket."""
+    c, pg = api
+    host, fan = person(pg, "planner12"), person(pg, "pr12fan")
+    eid = event(pg, host, kind="guestlist", qty=3)
+    ask(c, eid, fan)
+    c.post(f"/api/events/{eid}/guests/{guests(c, host, eid)[0]['ticket_id']}/accept", headers=token(host))
+    me = c.get(f"/api/events/{eid}/rsvp", headers=token(fan)).json()["me"]
+    assert me["ticket"] == "going" and me["code"] is None
