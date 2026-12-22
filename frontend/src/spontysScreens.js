@@ -229,7 +229,7 @@ export function initScreens(k) {
     if (realPeople === null) loadSuggested();
     if (realPeople) return realPeople.filter((pe) => !isF(pe.handle)).slice(0, n); // the server answered: real people only, even if that is nobody yet
  const left = BADGE_ORDER.map((b) => PEOPLE.filter((pe) => pe.badge === b && !isF(pe.handle))), out = []; for (let i = 0; out.length < n && left.some((l) => l[i]); i++) left.forEach((l) => { if (l[i] && out.length < n) out.push(l[i]); }); return out; };
-  const peopleStrip = (list) => !list.length ? `<p class="sp-sub">No one to suggest yet. As people join and host, they show up here.</p>` : `<div class="th-strip">${list.map((pe) => { const n = hostedOf(pe).length; return `<div class="th-card"><a class="th-cav" href="#/u/${esc(pe.handle.slice(1))}">${bread({ name: pe.name })}</a><a class="th-cname" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a>${bdg(pe.badge)}<small>${pe.reason ? esc(pe.reason) : `${pe.followers.toLocaleString("en-IN")} followers${n ? ` · ${n} hosted` : ""}`}</small>${fBtn(pe.handle)}</div>`; }).join("")}</div>`;
+  const peopleStrip = (list) => `<div class="th-strip">${list.map((pe) => { const n = hostedOf(pe).length; return `<div class="th-card"><a class="th-cav" href="#/u/${esc(pe.handle.slice(1))}">${bread({ name: pe.name })}</a><a class="th-cname" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a>${bdg(pe.badge)}<small>${pe.reason ? esc(pe.reason) : `${pe.followers.toLocaleString("en-IN")} followers${n ? ` · ${n} hosted` : ""}`}</small>${fBtn(pe.handle)}</div>`; }).join("")}</div>`;
 
   // The Love / Like / Curious tray
   let tray = null;
@@ -538,6 +538,9 @@ export function initScreens(k) {
     document.title = "For you — PeanutButterJelly.fun";
     const ups = upcoming(), list = filt(ups), hl = highlights(ups).filter((e) => !missedGone.has(e.title)), rest = list.filter((e) => !hl.some((h) => h.title === e.title));
     const fol = follows();
+    // nobody to suggest yet: no empty "People to follow" heading, just a "find people" link by the invite button
+    const sugg = suggest(6), findLink = sugg.length ? "" : `<button type="button" class="fd-link" data-people>find people</button>`;
+    const peopleBlock = sugg.length ? `<div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>${peopleStrip(sugg)}` : "";
     const listedAll = [...ups.filter((e) => e.real)].sort((a, b) => b.listedAt - a.listedAt), listedNow = chip === "listed" ? listedAll : listedAll.slice(0, 4); // newest first: 4 on the main feed, all of them under its own tab
     const head = `<header class="fd-top"><button type="button" class="fd-city" data-cities aria-haspopup="dialog">Mum${ic("chev", "1em")}</button>
       <div class="fd-tabs" role="tablist"><button type="button" role="tab" class="${tab === "foryou" ? "on" : ""}" data-tab="foryou" aria-selected="${tab === "foryou"}">for you</button><button type="button" role="tab" class="${tab === "friends" ? "on" : ""}" data-tab="friends" aria-selected="${tab === "friends"}">friends</button></div>
@@ -563,10 +566,10 @@ export function initScreens(k) {
         ? (!signed ? signInCard("Your friends' posts land here") : !real.c ? loadingLine
           : real.list.map(ownPost).join("") + moreBtn("friends", real.c) || (friendsFeed?.length ? "" : `<p class="sp-sub fd-empty">${real.c.failed ? "Couldn't load posts. Check your connection and try again." : "Nothing new from the people you follow yet. Follow a few people and their posts will land here."}</p>`))
         : thread(mine) || (friendsFeed?.length ? "" : `<p class="sp-sub fd-empty">${fol.length ? "Nothing new from the people you follow yet." : "Nothing here yet. Follow a few people and their posts will land here."}</p>`);
-      app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote ${fol.length ? "has-fol" : ""}"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PBJ is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button></section>
+      app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote ${fol.length ? "has-fol" : ""}"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PBJ is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button>${findLink}</section>
         <div class="fr-wrap" aria-live="polite">${friendsFeed === null ? "" : friendsBlock()}</div>
         <div class="fd-feed b">${body}</div></div>
-        <aside class="fd-side"><div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>${peopleStrip(suggest(6))}</aside></div>`;
+        <aside class="fd-side">${peopleBlock}</aside></div>`;
     } else app.innerHTML = head + `
       <div class="fd-chips">${CHIPS.map(([n, c, label]) => `<button type="button" class="fd-chip ${chip === n ? "on" : ""}" data-chip="${n}" aria-pressed="${chip === n}"><i style="background:${c}"></i>${label || n}</button>`).join("")}</div>
       <div class="fd-cols"><div class="fd-main">
@@ -578,7 +581,7 @@ export function initScreens(k) {
       ${live ? (chipEvents.length && !feedOf("foryou").list.length ? "" : feedBlock(feedOf("foryou"), signed, chip)) : `<div class="fd-feed a">${chip === "trending" ? "" : mineFeed((po) => inChip(po, po.at))}${thread(posts.slice(0, 3)) || (chipEvents.length ? "" : `<p class="sp-sub">Nothing matches that yet. Try another tag.</p>`)}</div>`}
       <div class="fd-feed b">${thread(posts.slice(3))}</div>`}
       </div><aside class="fd-side">
-      <section class="sp-card fd-invite"><div class="fd-bread">${bread({ name: "PB" })}</div><h2>Have friends with good taste?</h2><button type="button" class="btn" data-invite>${ic("send", "1.2em")} Invite them</button></section>
+      <section class="sp-card fd-invite"><div class="fd-bread">${bread({ name: "PB" })}</div><h2>Have friends with good taste?</h2><button type="button" class="btn" data-invite>${ic("send", "1.2em")} Invite them</button>${findLink}</section>
       ${hl.length ? `<div class="fd-hrow"><h2 class="fd-h cut">Don't miss these</h2>${hl.length > 1 ? `<span class="fd-count">${hl.length}</span>` : ""}</div><div class="fd-stack" data-n="${Math.min(hl.length, 3)}">
         ${hl.slice(1, 3).map((_, i) => `<div class="fd-missed back" style="--i:${i + 1}" aria-hidden="true"></div>`).join("")}
         <section class="fd-missed top"><button type="button" class="fd-x" data-gone="${esc(hl[0].title)}" aria-label="Dismiss">${ic("close", "1.1em")}</button>
@@ -590,8 +593,7 @@ export function initScreens(k) {
           ${hl.length > 1 ? `<div class="fd-pill"><button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button></div>` : ""}</div>
         </section></div>` : ""}
       ${listsBlock()}
-      <div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>
-      ${peopleStrip(suggest(6))}
+      ${peopleBlock}
       </aside></div>`;
     ev.bindOwn(app.querySelector(".fd-didgo") || document.createElement("div"), renderFeed);
     app.querySelectorAll("[data-frsel]").forEach((b) => b.addEventListener("click", () => { frSel = frSel === b.dataset.frsel ? null : b.dataset.frsel; if (frSel) frOpen.add(frSel); renderFeed(); }));

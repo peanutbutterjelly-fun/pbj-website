@@ -618,6 +618,7 @@ a.sp-zoom { cursor: pointer; }
 .fd-pbjnote .fd-av .sp-avatar { width: 3.4em; height: 3.6em; }
 .fd-pbjnote p { margin: 0; text-transform: uppercase; line-height: 1.4; }
 .fd-pbjnote .btn { justify-self: end; white-space: nowrap; }
+.fd-pbjnote .fd-link { grid-column: 1 / -1; justify-self: start; }
 .fd-empty { text-align: center; margin: 3em 0; }
 @media (max-width: 767px) { .fd-pbjnote { grid-template-columns: 3.4em 1fr; } .fd-pbjnote .btn { grid-column: 1 / -1; justify-self: start; } }
 .fd-act { display: inline-flex; align-items: center; gap: 0.5em; opacity: 0.65; }
