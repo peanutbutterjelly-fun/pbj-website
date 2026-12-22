@@ -277,3 +277,20 @@ def test_signed_out_visitors_cannot_call_the_privacy_checks(api):
         with psycopg.connect(pg, autocommit=True) as conn:  # signed in, they still work (the database rules need them)
             as_person(conn, person(pg, f"reader_{fn}"))
             assert conn.execute(f"select public.{fn}(%s)", (asha,)).fetchone()[0] in (True, False)
+
+
+def test_hidden_event_recap_is_not_readable_from_the_website(api):
+    """The website reads recaps straight from the database; hiding an event must hide its recap there too."""
+    c, pg = api
+    host, fan = person(pg, "rcphost1"), person(pg, "rcpfan1")
+    eid = event(pg, host, start=-3)
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("insert into public.event_recaps (event_id, body) values (%s, 'What a night')", (eid,))
+        as_person(conn, fan)
+        assert conn.execute("select count(*) from public.event_recaps where event_id = %s", (eid,)).fetchone()[0] == 1
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.events set hidden_at = now() where id = %s", (eid,))
+        as_person(conn, fan)
+        assert conn.execute("select count(*) from public.event_recaps where event_id = %s", (eid,)).fetchone()[0] == 0
+        as_person(conn, host)  # the host keeps their own recap
+        assert conn.execute("select count(*) from public.event_recaps where event_id = %s", (eid,)).fetchone()[0] == 1

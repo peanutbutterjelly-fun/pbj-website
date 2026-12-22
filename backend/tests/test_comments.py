@@ -117,39 +117,52 @@ def reply(c, eid, who, parent, text="Good question!"):
     return c.post(f"/api/events/{eid}/comments", json={"body": text, "parent_id": parent}, headers=token(who))
 
 
-def test_the_host_replies_to_a_comment(api):
+def test_anyone_replies_to_a_comment_one_level_deep(api):
     c, pg = api
     host, asha, ravi = person(pg, "host_c9"), person(pg, "asha_c9"), person(pg, "ravi_c9")
     eid = event(pg, host)
     a = say(c, eid, asha, "Is parking easy?").json()
     assert a["parent_id"] is None and a["by_host"] is False
-    assert reply(c, eid, ravi, a["id"]).status_code == 403  # only the host answers
+    first = reply(c, eid, ravi, a["id"], "I drove, it was fine")  # anyone signed in may reply
+    assert first.status_code == 201 and first.json()["parent_id"] == a["id"]
     r = reply(c, eid, host, a["id"], "Yes, lots of space").json()
     assert r["parent_id"] == a["id"] and r["by_host"] is True
-    assert reply(c, eid, host, r["id"]).status_code == 409  # one level only: no replies to replies
+    deeper = reply(c, eid, asha, r["id"], "Thanks!").json()  # a reply to a reply lands in the same thread
+    assert deeper["parent_id"] == a["id"]
+    assert c.post(f"/api/events/{eid}/comments", json={"body": "hi", "parent_id": a["id"]}).status_code == 401
     assert reply(c, eid, host, 999999).status_code == 404
     other = event(pg, host)
     assert reply(c, other, host, a["id"]).status_code == 404  # the parent must be on this event
-    got = c.get(f"/api/events/{eid}/comments", headers=token(host)).json()
-    assert got["count"] == 2
-    flags = {x["body"]: (x["by_host"], x["can_reply"]) for x in got["comments"]}
-    assert flags == {"Is parking easy?": (False, True), "Yes, lots of space": (True, False)}
-    assert not any(x["can_reply"] for x in c.get(f"/api/events/{eid}/comments", headers=token(asha)).json()["comments"])
-    assert c.delete(f"/api/comments/{a['id']}", headers=token(asha)).status_code == 204  # the parent goes: the reply goes with it
+    got = c.get(f"/api/events/{eid}/comments", headers=token(ravi)).json()
+    assert got["count"] == 4 and all(x["can_reply"] for x in got["comments"])
+    assert c.get(f"/api/events/{eid}/comments").json()["comments"][0]["can_reply"] is False  # not signed in
+    assert c.delete(f"/api/comments/{a['id']}", headers=token(asha)).status_code == 204  # the parent goes: its replies go with it
     assert c.get(f"/api/events/{eid}/comments").json()["count"] == 0
 
 
-def test_the_writer_hears_about_the_hosts_answer(api):
+def notes(pg, uid, like="%"):
+    with psycopg.connect(pg, autocommit=True) as conn:
+        return [r[0] for r in conn.execute("select body from public.notifications where user_id = %s and kind = 'comment' and body like %s order by id", (uid, like)).fetchall()]
+
+
+def test_the_person_answered_hears_about_a_reply(api):
     c, pg = api
-    host, asha = person(pg, "host_c10"), person(pg, "asha_c10")
+    host, asha, ravi = person(pg, "host_c10"), person(pg, "asha_c10"), person(pg, "ravi_c10")
     eid = event(pg, host)
     a = say(c, eid, asha, "What should I bring?").json()
-    reply(c, eid, host, a["id"], "Just yourself")
+    reply(c, eid, ravi, a["id"], "A jacket")  # a guest answers
+    assert len(notes(pg, asha, "%replied to your comment%")) == 1 and "ravi_c10" in notes(pg, asha)[0]
+    reply(c, eid, host, a["id"], "Just yourself")  # the host answers: the note says so
+    assert any("(the host) replied to your comment" in n and "Just yourself" in n for n in notes(pg, asha))
+    reply(c, eid, asha, a["id"], "Thanks")  # answering your own thread tells you nothing
+    assert len(notes(pg, asha)) == 2 and len(notes(pg, ravi)) == 0
     own = say(c, eid, host, "See you all there!").json()
-    reply(c, eid, host, own["id"], "Doors at 7")  # answering your own comment tells nobody
-    with psycopg.connect(pg, autocommit=True) as conn:
-        rows = conn.execute("select user_id, body from public.notifications where kind = 'comment' and event_id = %s and body like '%%(the host) replied%%'", (eid,)).fetchall()
-    assert len(rows) == 1 and str(rows[0][0]) == str(asha) and "Just yourself" in rows[0][1]
+    reply(c, eid, host, own["id"], "Doors at 7")  # the host answering themselves tells nobody
+    assert len(notes(pg, host, "%Doors at 7%")) == 0
+    reply(c, eid, ravi, own["id"], "On my way")  # the host is answered: one note, not two
+    assert len(notes(pg, host, "%On my way%")) == 1 and "replied to your comment" in notes(pg, host, "%On my way%")[0]
+    reply(c, eid, ravi, a["id"], "Me again")  # someone else's thread: the host hears about it as a reply on their event
+    assert len(notes(pg, host, "%Me again%")) == 1
 
 
 # ---- comments on posts ----
@@ -164,7 +177,9 @@ def test_comments_on_a_shared_sample_post(api):
     assert got["count"] == 2 and [x["body"] for x in got["comments"]] == ["Same", "Save me a mug!"]
     assert c.get("/api/comment-counts?ids=post:t1,post:t2").json() == {"post:t1": 2}
     assert c.post("/api/posts/post:t1/comments", json={"body": "hi"}).status_code == 401
-    assert c.post("/api/posts/post:t1/comments", json={"body": "x", "parent_id": r.json()["id"]}, headers=token(ravi)).status_code == 403  # a sample post has nobody who replies
+    rr = c.post("/api/posts/post:t1/comments", json={"body": "x", "parent_id": r.json()["id"]}, headers=token(ravi))  # anyone can reply on a sample post too
+    assert rr.status_code == 201 and rr.json()["parent_id"] == r.json()["id"]
+    assert c.post("/api/posts/post:t2/comments", json={"body": "x", "parent_id": r.json()["id"]}, headers=token(ravi)).status_code == 404  # not across posts
     assert c.post("/api/posts/post:t1/comments", json={"body": "  "}, headers=token(asha)).status_code == 422
     assert c.delete(f"/api/comments/{r.json()['id']}", headers=token(ravi)).status_code == 403  # only your own (no host here)
     assert c.delete(f"/api/comments/{r.json()['id']}", headers=token(asha)).status_code == 204

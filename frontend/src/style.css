@@ -195,12 +195,6 @@ h2 { max-width: 22ch; }
   padding: clamp(4rem, 10vw, 8rem) clamp(1.5rem, 6vw, 6rem);
 }
 
-.cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 1rem;
-  margin-top: 2rem;
-}
 .card {
   background: var(--bread);
   border-radius: var(--radius);
@@ -209,25 +203,6 @@ h2 { max-width: 22ch; }
   transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .card:hover { transform: translateY(-6px) rotate(-1deg); }
-
-.signup-form {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.75rem;
-  margin-top: 2rem;
-}
-.signup-form input {
-  font: inherit;
-  flex: 1 1 260px;
-  max-width: 420px;
-  min-height: 52px;
-  padding: 0 1.25rem;
-  border: 1px solid var(--crust);
-  border-radius: 999px;
-  background: #fff;
-  color: var(--ink);
-}
-.form-note { margin-top: 1rem; }
 
 /* ---------- Hero + mascot ---------- */
 .hero {

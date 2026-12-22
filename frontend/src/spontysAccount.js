@@ -12,6 +12,7 @@ import { openSigninCard } from "./signinCard.js";
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { PREFIX, read, write, clearAll } from "./spontysStore.js";
 import { currentKind } from "./hostKinds.js";
+import { invitedBy } from "./invite.js";
 
 const KEY = PREFIX + "profile", DIRTY = PREFIX + "profile-dirty", OWNER = PREFIX + "profile-owner";
 const BIO_MAX = 600; // the same as the server's limit, so a longer "about you" is never cut short
@@ -28,12 +29,13 @@ const toRemote = (p) => ({
   x_handle: clean(String(p.x || "").replace(/^@/, "")),
   // People pick their badge themselves, except "exclusive": that one is given by the team, so it is never sent
   ...(["vibes", "sponty", "newbie", "pro"].includes(p.badge) ? { badge: p.badge } : {}),
+  ...(["person", "brand", "venue", "community"].includes(p.accountType) ? { account_type: p.accountType } : {}),
   ...(p.handle ? { handle: String(p.handle).toLowerCase() } : {}),
   // (who sees the events you went to is never sent from here: only the drop-down in Settings sends it, see saveAttended)
 });
-const fromRemote = (me) => ({ name: me.full_name || "", handle: me.handle || "", cities: me.city || "Mumbai", bio: me.about || "", instagram: me.instagram || "", youtube: me.youtube || "", x: me.x_handle || "", birthday: me.birthday || "", photo: me.avatar_url || "", badge: me.badge || "vibes", attendedVisibility: me.attended_visibility || "followers" });
+const fromRemote = (me) => ({ name: me.full_name || "", handle: me.handle || "", cities: me.city || "Mumbai", bio: me.about || "", instagram: me.instagram || "", youtube: me.youtube || "", x: me.x_handle || "", birthday: me.birthday || "", photo: me.avatar_url || "", badge: me.badge || "vibes", accountType: me.account_type || "person", attendedVisibility: me.attended_visibility || "followers" });
 /** Does this browser's copy hold anything the person typed (any field, not only the name)? */
-const hasContent = (p) => Boolean(p.name || p.handle || p.bio || p.photo || p.birthday || p.instagram || p.youtube || p.x || (p.cities && p.cities !== "Mumbai") || (p.badge && p.badge !== "vibes"));
+const hasContent = (p) => Boolean(p.name || p.handle || p.bio || p.photo || p.birthday || p.instagram || p.youtube || p.x || (p.cities && p.cities !== "Mumbai") || (p.badge && p.badge !== "vibes") || (p.accountType && p.accountType !== "person"));
 const remoteEmpty = (me) => !me.full_name && !me.handle && !me.about && !me.avatar_url;
 /** A handle the server accepts: 3 to 30 of a-z, 0-9, _ and . */
 const slug = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 30);
@@ -232,7 +234,7 @@ export function initAccount({ esc, toast, onProfile }) {
     const draw = () => {
       back.innerHTML = session
         ? `<div class="wd-card" role="dialog" aria-modal="true" aria-label="Your account"><h2>Signed in</h2><p class="sp-sub">${esc(session.user.email || "")}</p><p class="gt-note">Your profile is saved to your account, so it is the same on every device. Signing out clears it from this device.</p><p class="si-msg" id="si-msg" role="status" hidden></p><div class="wd-btns"><button type="button" class="btn small ghost" data-close>Close</button><button type="button" class="btn small" data-out>Sign out</button></div></div>`
-        : `<form class="wd-card" role="dialog" aria-modal="true" aria-label="Sign in" novalidate><h2>Sign in</h2><p class="gt-note">We'll email you a link. Tap it and you're in. No password to remember.</p>
+        : `<form class="wd-card" role="dialog" aria-modal="true" aria-label="Sign in" novalidate><h2>Sign in</h2>${invitedBy() ? `<p class="si-inv"><b>${esc(invitedBy().name)}</b> invited you to PBJ.</p>` : ""}<p class="gt-note">We'll email you a link. Tap it and you're in. No password to remember.</p>
             ${googleButtonHtml()}
             <label class="si-f"><span>Email</span><input name="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required /></label>
             <p class="si-msg" id="si-msg" role="status" ${msg ? "" : "hidden"}>${esc(msg)}</p>
@@ -306,7 +308,7 @@ export function initAccount({ esc, toast, onProfile }) {
   function forget() { clearAll(); session = null; label(); onProfile?.(); }
 
   /** A card for the top of the profile when signed out. */
-  const nudge = () => (configured() && !session ? `<section class="sp-card si-nudge"><div><b>Sign in to keep your profile</b><p class="sp-sub">It's saved only on this device right now. Sign in and it follows you to any phone or computer.</p></div><button type="button" class="btn small" data-signin>Sign in</button></section>` : "");
+  const nudge = () => (configured() && !session ? `<section class="sp-card si-nudge"><div><b>Sign in to keep your profile</b><p class="sp-sub">Saved on this device only. Sign in to keep it everywhere.</p></div><button type="button" class="btn small" data-signin>Sign in</button></section>` : "");
 
   /* ---------- Wiring ---------- */
   let started = null;

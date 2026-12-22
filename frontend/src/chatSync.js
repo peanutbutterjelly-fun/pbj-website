@@ -6,7 +6,11 @@
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
 import { qrSvg } from "./qr.js";
-import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, restoreCheckIn, setNotifications, setHidden, notifications, hooks } from "./chats.js";
+import { safeImg } from "./spontysStore.js";
+import { EVENTS } from "./eventsData.js";
+import { fetchEventsByIds, isoToday } from "./eventsStore.js";
+import { asLineupEvent } from "./realEvents.js";
+import { mergeServerChats, mergeServerRequests, mergeServerGuests, mergeServerHistory, restoreCheckIn, setNotifications, setHidden, notifications, hooks, chatById } from "./chats.js";
 
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : 0; };
 const at = (h) => (h ? "@" + String(h).replace(/^@/, "") : "@host");
@@ -20,6 +24,7 @@ export function toLocalChat(c, ticket = {}) {
   const end = ticket.ends_on || ticket.starts_on || "";
   return {
     id: "s:" + c.id, server: true, serverId: c.id, eventId: c.event_id, kind: "event",
+    runByMe: c.myRole === "host", // my own event's chat: shown under "Your events", never counted as unread for me
     ref: c.title, title: c.title, area: ticket.city || "", when: ticket.starts_on || "", endsOn: end ? String(end).slice(0, 10) : "",
     cancelled: c.event_status === "cancelled", readAt: ms(c.last_read_at), code: doorCode(ticket),
     host, hidden: c.hidden !== false, count: Math.max(1, (Number(c.members) || 0) - 1), // the server counts the host too
@@ -41,6 +46,8 @@ export function toLocalNotifications(n) {
     unread: Number(n?.unread) || 0, // everything unread, including older ones not loaded yet
     items: list.map((x) => ({
       id: x.id, kind: x.kind, title: x.body, body: x.event_title || "", read_at: x.read_at, created_at: x.created_at, event_id: x.event_id || null,
+      face: safeImg(x.actor_avatar || ""), // the picture of whoever did it (asked to join, commented, posted); "" when nobody did
+      photo: safeImg(x.event_photo || ""), // the event's first photo, for notes nobody did (you're in, reminders, alerts)
       link: x.post_id && x.post_handle ? `#/u/${encodeURIComponent(x.post_handle)}?post=${encodeURIComponent(x.post_id)}`
         : x.kind === "requested" || x.kind === "joined" ? (x.event_id ? `/dashboard.html#/event/${x.event_id}/requests` : "/dashboard.html")
         : x.event_id && x.kind !== "cancelled" ? `#/e/db-${x.event_id}${x.kind === "comment" ? `?c=${x.comment_id || 1}` : ""}` : "#/notifications", // a comment note scrolls to that comment (c=1: just to the comments); a cancelled event has no page to open
@@ -74,10 +81,12 @@ export async function loadOlderNotifications() {
   } catch { return false; }
 }
 
+let chatMeta = new Map(); // chat id -> { meta, at }: the listing fingerprint its stored copy was fetched at, and when
+const CHAT_CACHE_MS = 10 * 60 * 1000; // a few things don't move the fingerprint (a member hiding their name, a withdrawn update): cap how long a copy is trusted
 let running = false, again = false;
 let epoch = 0, account = ""; // epoch moves on when someone signs out or the account changes: answers asked for before that are thrown away
 /** Nothing of the last account stays in memory or on screen. */
-function forgetAccount() { epoch++; account = ""; noOlder = false; mergeServerChats([]); setNotifications(null); }
+function forgetAccount() { epoch++; account = ""; noOlder = false; chatMeta = new Map(); mergeServerChats([]); setNotifications(null); }
 /** Reads the person's chats from the server. Resolves true when it worked, false when signed out, offline or the server said no. */
 export async function syncServerChats() {
   if (!apiReady()) return false;
@@ -88,17 +97,49 @@ export async function syncServerChats() {
     const session = await currentSession();
     if (!session) { mergeServerChats([]); setNotifications(null); return false; } // signed out: nothing of someone else's stays behind
     const stale = () => asked !== epoch || savedUserId() !== session.user.id;
+    if (account && account !== session.user.id) chatMeta = new Map(); // another account: nothing of the old one's is "already fetched"
     account = session.user.id;
     const [chats, tickets] = await Promise.all([apiCall(session, "/api/me/chats"), apiCall(session, "/api/me/tickets")]);
     const byEvent = new Map(tickets.map((t) => [t.event_id, t]));
-    // a chat you run as the host is run from the dashboard, not read here
-    const full = await Promise.all(chats.filter((c) => c.role !== "host").map((c) => apiCall(session, `/api/chats/${c.id}`).catch(() => null)));
+    const gotPast = await addPastTicketed(tickets);
+    // a chat you run as the host is run from the dashboard; here it appears under "Your events", read the way members read it.
+    // The full thread is fetched only for chats whose listing row moved since the last sync (new message, unread count,
+    // member count, title, my ticket); the rest keep the copy already stored, so a poll with nothing new costs no chat reads.
+    const next = new Map();
+    const locals = await Promise.all(chats.map(async (c) => {
+      const t = byEvent.get(c.event_id) || {};
+      const meta = [c.last_at, c.unread, c.members, c.title, c.role, t.status, t.code, t.starts_on, t.ends_on].join("|");
+      const had = chatMeta.get(c.id);
+      if (had?.meta === meta && Date.now() - had.at < CHAT_CACHE_MS) { const kept = chatById("s:" + c.id); if (kept) { next.set(c.id, had); return kept; } }
+      const f = await apiCall(session, `/api/chats/${c.id}`).catch(() => null);
+      if (!f) return chatById("s:" + c.id); // one failed read keeps the old copy; not marked fetched, so the next sync tries again
+      next.set(c.id, { meta, at: Date.now() });
+      return toLocalChat({ ...f, myRole: c.role }, t);
+    }));
     if (stale()) { again = true; return false; }
-    mergeServerChats(full.filter(Boolean).map((c) => toLocalChat(c, byEvent.get(c.event_id))));
+    chatMeta = next;
+    mergeServerChats(locals.filter(Boolean));
+    if (gotPast) window.dispatchEvent(new Event("pbj-past-events")); // the finished event and its chat are both here now: "Did you go?" can show
     apiCall(session, `/api/me/notifications?limit=${PAGE}`).then((n) => { if (!stale()) showNotifications(n); }).catch(() => {});
     if (started) listenLive();
     return true;
   } catch { return false; } finally { running = false; if (again) { again = false; setTimeout(syncServerChats, 0); } }
+}
+
+/** Events you hold a ticket for that have finished are no longer in the lineup (it only lists what is still to come). Load them, so "Did you go?" can ask about them. */
+const askedPast = new Set();
+async function addPastTicketed(tickets) {
+  try {
+    const known = new Set(EVENTS.filter((e) => e.real).map((e) => e.eventId));
+    const today = isoToday();
+    const missing = tickets.filter((t) => t.status === "going" && (t.ends_on || t.starts_on || "9") < today && !known.has(t.event_id) && !askedPast.has(t.event_id)).map((t) => t.event_id).slice(0, 50);
+    if (!missing.length) return 0;
+    missing.forEach((id) => askedPast.add(id));
+    const have = new Set(EVENTS.map((e) => e.title));
+    const add = (await fetchEventsByIds(missing)).filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.title));
+    EVENTS.push(...add);
+    return add.length;
+  } catch { return 0; /* the reminder just waits for next time */ }
 }
 
 /** Starts the refresh loop (once). Returns nothing; it stops itself being noisy when the page is hidden. */
@@ -178,7 +219,8 @@ export async function rsvpState(eventId) {
     const s = await currentSession();
     if (!s) return await fetch(`${(import.meta.env.VITE_API_URL || "").replace(/\/$/, "")}/api/events/${encodeURIComponent(eventId)}/rsvp`).then((r) => (r.ok ? r.json() : null));
     const st = await apiCall(s, `/api/events/${encodeURIComponent(eventId)}/rsvp`);
-    if (st.me?.ticket === "going") {
+    // the rsvp answer carries my door code; older servers didn't, so fall back to reading my tickets once
+    if (st.me?.ticket === "going" && !st.me.code) {
       const mine = (await apiCall(s, "/api/me/tickets").catch(() => [])).find((t) => t.event_id === eventId);
       st.me.code = doorCode(mine);
     }

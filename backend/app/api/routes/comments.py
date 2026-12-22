@@ -2,8 +2,9 @@
   - GET    /api/events/{id}/comments   the comments on an event, newest first (anyone who may see the event);
                                         ?focus=<comment id> brings that one along even when it's past the newest 100
   - POST   /api/events/{id}/comments   write one (signed in); the event's host gets a note in the bell
-                                        with parent_id: the host's answer to a comment (host only, one level
-                                        deep); the comment's writer gets a note in the bell instead
+                                        with parent_id: a reply to a comment (anyone signed in). Replies go one level
+                                        deep: a reply to a reply lands in the same thread. The person answered gets
+                                        a note in the bell (the host then isn't told twice)
   - DELETE /api/comments/{id}          the writer, or the event's host, takes one down
   - GET/POST /api/posts/{key}/comments   the same for a post (key: "post:<post id>" for a real post, "post:t3" for a shared sample
                                           post, "mine:<your id>:<post id>" for one kept on your device)
@@ -37,7 +38,7 @@ EVENT_ID = re.compile(r"^[a-z0-9-]{3,40}$")
 
 class CommentIn(BaseModel):
     body: str = Field(min_length=1, max_length=500)
-    parent_id: int | None = Field(default=None, ge=1)  # set when this is the host's answer to a comment
+    parent_id: int | None = Field(default=None, ge=1)  # set when this is a reply to a comment
 
 
 def _event(db: Connection, event_id: str, viewer) -> dict:
@@ -80,19 +81,15 @@ def _shape(r: dict, viewer_id, host_id) -> dict:
             "by": {"handle": r["handle"], "full_name": r["full_name"], "avatar_url": r["avatar_url"]},
             "mine": r["user_id"] == viewer_id, "by_host": host_id is not None and r["user_id"] == host_id,
             "can_delete": viewer_id is not None and viewer_id in (r["user_id"], host_id),
-            "can_reply": viewer_id is not None and viewer_id == host_id and r["parent_id"] is None}
+            "can_reply": viewer_id is not None}
 
 
-def _parent(db: Connection, parent_id: int, user, host_id, where: str, subject) -> dict:
-    """The comment being answered. Only the host (or a post's writer) replies, and only to a top-level comment."""
-    if host_id is None or user.id != host_id:
-        raise HTTPException(403, "Only the host can reply to a comment")
-    row = db.execute(f"select user_id, parent_id from public.event_comments where id = %s and {where} = %s", (parent_id, subject)).fetchone()
+def _parent(db: Connection, parent_id: int, where: str, subject) -> dict:
+    """The comment being answered, on this same event or post. A reply to a reply lands in the same thread (`top`)."""
+    row = db.execute(f"select id, user_id, parent_id from public.event_comments where id = %s and {where} = %s", (parent_id, subject)).fetchone()
     if row is None:
         raise HTTPException(404, "Comment not found")
-    if row["parent_id"] is not None:
-        raise HTTPException(409, "You can reply to a comment, but not to a reply")
-    return row
+    return {"top": row["parent_id"] or row["id"], "user_id": row["user_id"]}
 
 
 @router.get("/events/{event_id}/comments")
@@ -119,7 +116,7 @@ def list_comments(event_id: EventId, viewer: OptionalUser, db: Db,
 @router.post("/events/{event_id}/comments", status_code=201)
 def add_comment(event_id: EventId, body: CommentIn, user: LoggedIn, db: Db) -> dict:
     ev = _event(db, event_id, user)
-    parent = _parent(db, body.parent_id, user, ev["host_id"], "event_id", event_id) if body.parent_id is not None else None
+    parent = _parent(db, body.parent_id, "event_id", event_id) if body.parent_id is not None else None
     text = body.body.strip()
     if not text:
         raise HTTPException(422, "Write something first")
@@ -130,22 +127,20 @@ def add_comment(event_id: EventId, body: CommentIn, user: LoggedIn, db: Db) -> d
     if me is None or not me["handle"]:
         raise HTTPException(409, "Finish setting up your profile first")
     row = db.execute("insert into public.event_comments (event_id, user_id, body, parent_id) values (%s, %s, %s, %s) returning id, created_at, parent_id",
-                     (event_id, user.id, text, body.parent_id)).fetchone()
+                     (event_id, user.id, text, parent["top"] if parent else None)).fetchone()
     who = (me["full_name"] or "").strip() or me["handle"]
-    # the host hears about it (not about their own comments), unless they switched "Comments" off in Settings
-    if ev["host_id"] != user.id and db.execute("select 1 from public.profiles where id = %s and notify_comments", (ev["host_id"],)).fetchone():
-        db.execute(
-            """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
-               values (%s, %s, 'comment', left(%s, 300), %s) on conflict do nothing""",
-            (ev["host_id"], event_id, f"{who} commented on {ev['title'] or 'your event'}: {text}", f"comment:{row['id']}"),
-        )
-    # a host's answer: the person who asked hears about it (not about answers to their own), with the same Settings switch
-    if parent is not None and parent["user_id"] != user.id and db.execute("select 1 from public.profiles where id = %s and notify_comments", (parent["user_id"],)).fetchone():
-        db.execute(
-            """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
-               values (%s, %s, 'comment', left(%s, 300), %s) on conflict do nothing""",
-            (parent["user_id"], event_id, f"{who} (the host) replied to your comment on {ev['title'] or 'an event'}: {text}", f"comment:{row['id']}"),
-        )
+    answered = parent["user_id"] if parent else None
+    note = """insert into public.notifications (user_id, event_id, kind, body, dedupe_key, actor_id)
+              values (%s, %s, 'comment', left(%s, 300), %s, %s) on conflict do nothing"""
+    wants = "select 1 from public.profiles where id = %s and notify_comments"  # the Settings switch for comment notes
+    title = ev["title"] or "an event"
+    # the person answered hears about it (not about their own replies)
+    if answered and answered != user.id and db.execute(wants, (answered,)).fetchone():
+        by = f"{who} (the host)" if user.id == ev["host_id"] else who
+        db.execute(note, (answered, event_id, f"{by} replied to your comment on {title}: {text}", f"comment:{row['id']}", user.id))
+    # the host hears about every comment and reply (not their own, and not twice when they are the one answered)
+    if ev["host_id"] not in (user.id, answered) and db.execute(wants, (ev["host_id"],)).fetchone():
+        db.execute(note, (ev["host_id"], event_id, f"{who} {'replied on' if parent else 'commented on'} {ev['title'] or 'your event'}: {text}", f"comment:{row['id']}", user.id))
     return _shape({**row, "body": text, "user_id": user.id, **me}, user.id, ev["host_id"])
 
 
@@ -179,12 +174,11 @@ def list_post_comments(key: PostKey, viewer: OptionalUser, db: Db) -> dict:
 @router.post("/posts/{key}/comments", status_code=201)
 def add_post_comment(key: PostKey, body: CommentIn, user: LoggedIn, db: Db) -> dict:
     author = _post(db, key, user, writing=True)
-    if body.parent_id is not None:
-        _parent(db, body.parent_id, user, author, "post_key", key)
+    parent = _parent(db, body.parent_id, "post_key", key) if body.parent_id is not None else None
     text = body.body.strip()
     if not text:
         raise HTTPException(422, "Write something first")
-    row, me = _write(db, user, "post_key", key, text, body.parent_id)
+    row, me = _write(db, user, "post_key", key, text, parent["top"] if parent else None)
     return _shape({**row, "body": text, "user_id": user.id, **me}, user.id, author)
 
 
