@@ -3,8 +3,6 @@ import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { setupTabs } from "./tabs.js";
-import { createMascot } from "./mascot.js";
-import { playIntro } from "./intro.js";
 import { playHeroOpen } from "./heroOpen.js";
 import { setupHosts } from "./hosts.js";
 import { setupEvents, setupLoop } from "./events.js";
@@ -27,15 +25,21 @@ gsap.ticker.add((time) => lenis.raf(time * 1000));
 gsap.ticker.lagSmoothing(0);
 if (import.meta.env.DEV) window.lenis = lenis; // handy for testing in the browser
 
-const mascot = createMascot(document.querySelector(".mascot"));
-// The sandwich starts out tiny and assembled; the hero opening (after the loading screen) grows it and floats the layers apart
+// The 3D sandwich and the loading intro carry three.js, by far the heaviest thing on the page, so they load
+// as their own chunk after this one: the page is readable and scrollable at once, the sandwich pops in a beat later.
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-if (!reduceMotion) Object.assign(mascot.opening, { zoom: 0.001, apart: 0 });
-const heroOpen = playHeroOpen({ hero: document.querySelector(".hero"), mascot, lenis });
+let mascot = null; // null until the 3D chunk lands; everything that pokes it checks first
 // Heavy background work (the About letters) waits until the loading screen and the sandwich opening are both finished, so they never stutter
 let introDone;
 const afterIntro = new Promise((res) => (introDone = res));
-playIntro({ lenis, onDone: (skipped) => heroOpen.start(introDone, skipped) });
+Promise.all([import("./mascot.js"), import("./intro.js")]).then(([m, i]) => {
+  mascot = m.createMascot(document.querySelector(".mascot"));
+  // The sandwich starts out tiny and assembled; the hero opening (after the loading screen) grows it and floats the layers apart
+  if (!reduceMotion) Object.assign(mascot.opening, { zoom: 0.001, apart: 0 });
+  const heroOpen = playHeroOpen({ hero: document.querySelector(".hero"), mascot, lenis });
+  mascot.setActive((document.documentElement.dataset.page || "home") === "home");
+  i.playIntro({ lenis, onDone: (skipped) => heroOpen.start(introDone, skipped) });
+}).catch(() => { document.documentElement.classList.remove("intro"); introDone(); }); // the 3D failed to load: no loading screen, no sandwich, a working page
 
 setupEvents(document.querySelector('[data-panel="events"]')); // the paper-cut headline (the old ticket lineup is parked in events.js, unused for now)
 setupLoop(document.querySelector('[data-panel="list"]'), lenis); // the looping sections at the top of List Your Event
@@ -50,8 +54,8 @@ const folders = setupTabs({
     if (name === "hosts") hosts.show();
     else hosts.hide();
     lenis.scrollTo(0, { immediate: true, force: true }); // (force: List Your Event may be holding Lenis still while a folder is being left)
-    mascot.setActive(name === "home");
-    if (name === "home") mascot.resize();
+    mascot?.setActive(name === "home");
+    if (name === "home") mascot?.resize();
   },
 });
 
