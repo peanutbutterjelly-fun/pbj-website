@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- A slice of bread with a jam stripe: the same bread shape the profile pictures use -->
+  <path d="M50 5C29 5 13 10 7.5 18.5c-4.6 7.3-4.6 14.3-1 18.8 2.3 2.8 3.2 4.6 2.3 6.4-1.8 2.8-1.8 10.3-1.7 23.6l0 15.2c0 5.5 2.2 7.9 7.7 7.9h70.4c5.5 0 7.7-2.4 7.7-7.9l0-15.2c.1-13.3.1-20.8-1.7-23.6-.9-1.8 0-3.6 2.3-6.4 3.6-4.5 3.6-11.5-1-18.8C87 10 71 5 50 5Z" fill="#FFE386" stroke="#8A4B1E" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M22 56h56" stroke="#C2184F" stroke-width="11" stroke-linecap="round"/>
+</svg>
