@@ -186,8 +186,11 @@ let tile = "all", pview = "saved";
 // Your own Gallery: every photo the public Gallery could show, with the ones you hid marked. null = not loaded yet.
 let ownGal = null, galOpen = false, galFor = "";
 const loadOwnGallery = (redo) => {
-  const s = account.session(); if (!s || galFor === s.user.id) return; galFor = s.user.id;
-  apiCall(s, "/api/me/gallery").then((r) => { ownGal = r.photos || []; redo(); }).catch(() => { galFor = ""; ownGal = []; redo(); });
+  const s = account.session(); if (!s || galFor === s.user.id) return; const uid = (galFor = s.user.id);
+  const mine = () => galFor === uid && account.session()?.user.id === uid; // the answer is only for the account that asked for it
+  apiCall(s, "/api/me/gallery").then((r) => { if (!mine()) return; ownGal = r.photos || []; redo(); })
+    // a failed read shows an empty gallery instead of asking again on every repaint, forever
+    .catch(() => { if (!mine()) return; ownGal = []; redo(); });
 };
 const galPic = (ph, hidden) => `<div class="gl-pic gl-own${hidden ? " gl-off" : ""}"><img src="${esc(safeImg(ph.url))}" alt="${esc(ph.title ? "From " + ph.title : "Event photo")}" loading="lazy" /><button type="button" class="gl-x" ${hidden ? "data-gshow" : "data-ghide"}="${esc(ph.url)}" aria-label="${hidden ? "Bring back to your Gallery" : "Hide from your Gallery"}">${hidden ? "↺" : "×"}</button></div>`;
 const ownGallery = () => `<div class="mp-list">${ownGalleryBody()}</div>`;
