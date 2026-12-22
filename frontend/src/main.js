@@ -45,6 +45,7 @@ const hosts = setupHosts(document.querySelector('[data-panel="hosts"]'));
 setupTopbar();
 setupAccount();
 const folders = setupTabs({
+  hold: (on) => (on ? lenis.stop() : lenis.start()),
   onSwitch(name) {
     document.documentElement.dataset.page = name; // (the phone's top bar lets List Your Event's colours show through)
     if (name === "hosts") hosts.show();

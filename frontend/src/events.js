@@ -1,3 +1,4 @@
+import { scrollId } from "./gesture.js";
 import { gsap } from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Observer } from "gsap/Observer";
@@ -1044,12 +1045,12 @@ function setupObserverLoop(root, LOOP, layered = false) {
   // Layered (phones): the new section slides up over the old one; going back, the top section slides away to uncover the one under it
   function gotoLayered(index, direction) {
     animating = true;
-    const dur = calm ? 0.01 : 0.9;
+    const dur = calm ? 0.01 : 0.75;
     const old = current;
     const forward = direction !== -1;
     typers[old]?.reset();
     seen.add(sections[index]);
-    const done = () => { animating = false; typers[index]?.play(); };
+    const done = () => landed(index);
     if (old >= 0) textFxOut(old);
     if (old < 0) { gsap.set(sections[index], { autoAlpha: 1, yPercent: 0, zIndex: 1 }); textFxIn(index, 0.15); done(); current = index; return; }
     if (forward) {
@@ -1069,8 +1070,8 @@ function setupObserverLoop(root, LOOP, layered = false) {
     if (layered) return gotoLayered(index, direction);
     animating = true;
     const d = direction === -1 ? -1 : 1;
-    const dur = calm ? 0.01 : 1.25;
-    const tl = gsap.timeline({ defaults: { duration: dur, ease: "power1.inOut" }, onComplete: () => { animating = false; typers[index]?.play(); } });
+    const dur = calm ? 0.01 : 0.9;
+    const tl = gsap.timeline({ defaults: { duration: dur, ease: "power1.inOut" }, onComplete: () => landed(index) });
     if (current >= 0) {
       const old = current;
       typers[old]?.reset();
@@ -1091,26 +1092,31 @@ function setupObserverLoop(root, LOOP, layered = false) {
   // section, scrolling further in that direction is left to it, so it opens the neighbouring folder
   const root$ = document.documentElement;
   const setLock = (dir) => {
-    const atEnd = (dir > 0 && current === last) || (dir < 0 && current === 0);
+    const atEnd = !animating && ((dir > 0 && current === last) || (dir < 0 && current === 0));
     root$.toggleAttribute("data-loop-lock", !atEnd);
   };
   let touchY = null;
-  // One gesture moves one section. A trackpad keeps sending ever-smaller scrolls for a second or more after the fingers lift (the
-  // "coasting"), which would otherwise be read as another gesture and move a second section. A new gesture is recognised by a pause
-  // in the scrolling, or by the scrolling suddenly getting stronger again (a fresh flick on top of the coasting), so a deliberate
-  // second scroll is never ignored.
-  let used = false;
-  let lastAt = 0;
-  let lastAbs = 0;
-  const onWheel = (e) => {
-    setLock(Math.sign(e.deltaY));
-    const now = performance.now();
-    const abs = Math.abs(e.deltaY);
-    if (now - lastAt > 110 || (abs > 30 && abs > lastAbs * 1.5)) used = false;
-    lastAt = now;
-    lastAbs = abs;
+  // One scroll moves one section (gesture.js tells one scroll from the next). A scroll made while a section is still
+  // sliding is remembered and carried out as soon as it lands, so no scroll is ever ignored.
+  let used = 0; // the number of the last scroll that moved a section
+  let queued = 0; // sections still to move (up is positive)
+  const move = (dir) => {
+    if (scrollId() === used || tickets.isOpen()) return;
+    used = scrollId();
+    if (animating) queued += dir;
+    else if (current + dir >= 0 && current + dir <= last) gotoSection(current + dir, dir);
   };
-  const onTouchStart = (e) => { used = false; touchY = e.touches[0]?.clientY ?? null; };
+  function landed(index) {
+    animating = false;
+    typers[index]?.play();
+    const dir = Math.sign(queued);
+    queued -= dir;
+    // (in a moment, so the section that has just arrived finishes tidying up first)
+    if (!dir || current + dir < 0 || current + dir > last) { queued = 0; return; } // (never on into the next folder: the end page is always seen)
+    gsap.delayedCall(0.05, () => observer && !animating && !tickets.isOpen() && gotoSection(current + dir, dir));
+  }
+  const onWheel = (e) => setLock(Math.sign(e.deltaY));
+  const onTouchStart = (e) => { touchY = e.touches[0]?.clientY ?? null; };
   const onTouchMove = (e) => {
     if (touchY === null || !e.touches[0]) return;
     setLock(Math.sign(touchY - e.touches[0].clientY)); // a finger moving up means "next"
@@ -1122,6 +1128,8 @@ function setupObserverLoop(root, LOOP, layered = false) {
     current = -1;
     seen.clear();
     resetAll();
+    used = scrollId(); // the scroll that brought us here (and its coasting) is spent
+    queued = 0;
     root$.setAttribute("data-loop-lock", "");
     window.addEventListener("wheel", onWheel, { capture: true, passive: true });
     window.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
@@ -1132,8 +1140,8 @@ function setupObserverLoop(root, LOOP, layered = false) {
       tolerance: 10,
       preventDefault: true,
       ignore: ".ev-ticket-wrap", // a ticket that is open keeps its own gestures (and can scroll on small screens)
-      onDown: () => { if (animating || used || current <= 0 || tickets.isOpen()) return; used = true; gotoSection(current - 1, -1); },
-      onUp: () => { if (animating || used || current >= last || tickets.isOpen()) return; used = true; gotoSection(current + 1, 1); },
+      onDown: () => move(-1),
+      onUp: () => move(1),
     });
     // a role chosen in the top bar opens this page straight on that role's section
     const at = Number(root.dataset.startAt);
