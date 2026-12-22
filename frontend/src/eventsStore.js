@@ -54,7 +54,7 @@ function joinEvent(row, priv) {
   const e = { ...(row.data && typeof row.data === "object" ? row.data : {}), id: row.id, status: row.status };
   delete e.mine; // only fetchEvent decides that, from who's signed in
   if (row.reviewed_at || row.created_at) Object.defineProperty(e, "listedAt", { value: row.reviewed_at || row.created_at, enumerable: false }); // when it went public; never saved back with the event
-  e.images = list(e.images).map(safeImg);
+  e.images = list(e.images).map(safeImg).filter(Boolean); // (a picture that never got a web link would show as a blank cover)
   for (const k of ["artists", "partners"]) e[k] = list(e[k]).map((p) => ({ ...p, logo: safeImg(p?.logo) }));
   if (priv) {
     e.organizers = priv.organizers || [];
