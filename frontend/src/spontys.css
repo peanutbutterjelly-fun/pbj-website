@@ -2308,3 +2308,8 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 /* text boxes and dropdown buttons: the border itself turns orange instead of a thick ring */
 .sp-in:focus, .sp-form input:focus, .sp-form textarea:focus, .dd-btn:focus-visible, .dp-btn:focus-visible, .dp.open .dp-btn,
 .sp-form .hs-field input:focus, .fb-form textarea:focus { outline: none; border-color: #F0A830; }
+
+/* A Sponty plan says so in the pill on its cover */
+.ep-st { display: inline-flex; align-items: center; gap: 0.7em; }
+.ep-st:has(.ep-sp) { background: var(--bread); color: var(--brown); }
+.ep-st .ep-sp { font-style: normal; }

@@ -81,10 +81,11 @@ export function initScreens(k) {
   // An event's name as a link to its page. The link stretches over the whole card, so a tap anywhere but the heart opens it.
   const evGo = (e) => `<a class="ev-go" href="#/e/${esc(evId(e))}">${esc(e.title)}</a>`;
   // One event card: little coloured tile, name, kind, area · price, and a save button (saves to "Want to go")
-  // The event's cover if it has one, else the coloured tile: used by every event card so the cover shows everywhere
-  const thumbOf = (e, tile) => (safeImg(e.photos?.[0]) ? `<span class="fd-thumb ph" style="background-image:url('${esc(safeImg(e.photos[0]))}')"></span>` : `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${tile}</span>`);
-  const evCard = (e) => `<div class="fd-ev" data-t="${esc(e.title)}">${thumbOf(e, esc(e.title.slice(0, 1)))}
-    <span class="fd-ev-t"><b>${evGo(e)}</b><em>${esc(e.category)}</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)}</small></span>
+  // the cover photo when the host added one, else a coloured tile; a Sponty plan says so beside its kind
+  const evThumb = (e, glyph) => (safeImg(e.photos?.[0]) ? `<span class="fd-thumb ph" style="background-image:url('${esc(safeImg(e.photos[0]))}')"></span>` : `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${glyph}</span>`);
+  const evCat = (e) => `${e.type === "guestlist" ? '<span class="bd bd-type">Sponty</span> ' : ""}${esc(e.category)}`;
+  const evCard = (e) => `<div class="fd-ev" data-t="${esc(e.title)}">${evThumb(e, `${esc(e.title.slice(0, 1))}`)}
+    <span class="fd-ev-t"><b>${evGo(e)}</b><em>${evCat(e)}</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)}</small></span>
     ${rxBtn(e)}</div>`;
   /* ---------- People: badges, follow buttons, the thread ---------- */
   const KINDS = { music: "🎷", workshop: "🏺", comedy: "🎤", vinyl: "💿", film: "🎬", food: "🍜", art: "🎨", games: "🎲", outdoors: "🚲", market: "🛍️" };
@@ -94,13 +95,13 @@ export function initScreens(k) {
   const isF = (h) => follows().includes(h);
   const fBtn = (h, cls = "") => `<button type="button" class="th-follow ${cls} ${isF(h) ? "on" : ""}" data-f="${esc(h)}" aria-pressed="${isF(h)}">${isF(h) ? "Following" : "Follow"}</button>`;
   // A host's published event (src/realEvents.js): its photo if it has one, else the lineup's coloured tile
-  const listedRow = (e) => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${thumbOf(e, KINDS[e.kind] || "✨")}
-    <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${esc(e.category)}</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)}</small></span><span class="pe-tag">New</span></a>`;
-  const pastRow = (e) => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${thumbOf(e, KINDS[e.kind] || "✨")}
-    <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${esc(e.category)} · past</em><small><span class="ev-wide">${esc(e.area)} · ${esc(e.price)} · ${when(e)}${e.going ? ` · ${e.going} went` : ""}</span><span class="ev-slim">${when(e)} · ${esc(e.area)} · past</span></small></span><span class="pe-tag">Past</span></a>`;
+  const listedRow = (e) => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${evThumb(e, KINDS[e.kind] || "✨")}
+    <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${evCat(e)}</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)}</small></span><span class="pe-tag">New</span></a>`;
+  const pastRow = (e) => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${evThumb(e, KINDS[e.kind] || "✨")}
+    <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${evCat(e)} · past</em><small><span class="ev-wide">${esc(e.area)} · ${esc(e.price)} · ${when(e)}${e.going ? ` · ${e.going} went` : ""}</span><span class="ev-slim">${when(e)} · ${esc(e.area)} · past</span></small></span><span class="pe-tag">Past</span></a>`;
   /** One row for any event: the live ones can be saved with the heart, the past ones show how many went. */
-  const evRow = (e) => (isPast(e) ? pastRow(e) : `<div class="fd-ev pe-ev">${thumbOf(e, KINDS[e.kind] || "✨")}
-    <span class="fd-ev-t"><b>${evGo(e)}</b><em>${esc(e.category)} · coming up</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)} · ${esc(e.time)}</small></span>${rxBtn(e)}</div>`);
+  const evRow = (e) => (isPast(e) ? pastRow(e) : `<div class="fd-ev pe-ev">${evThumb(e, KINDS[e.kind] || "✨")}
+    <span class="fd-ev-t"><b>${evGo(e)}</b><em>${evCat(e)} · coming up</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)} · ${esc(e.time)}</small></span>${rxBtn(e)}</div>`);
   // "I'm in" is a request: the planner accepts, and only then are you in the plan's group chat
   const planBtn = (po) => { const st = planState(po.id);
     return `<button type="button" class="btn small ${st === "none" ? "" : "ghost"}" data-in="${esc(po.id)}" data-st="${st}" aria-pressed="${st !== "none"}">${st === "accepted" ? "You're in ✓ Open chat" : st === "requested" ? "Requested · waiting" : "I'm in"}</button>`; };
@@ -150,15 +151,15 @@ export function initScreens(k) {
     const past = real ? (real_ev && isPast(real_ev) ? real_ev : null) : !ev && po.ref ? PAST.find((e) => e.title === po.ref) : null;
     const meta = [po.area, po.when ? shortDate(po.when) : po.event?.day ? shortDate(po.event.day) : "", po.spots ? po.spots + " spots" : ""].filter(Boolean).join(" · ");
     const card = ev ? evCard(ev) : past ? pastRow(past)
-      : real && po.event ? `<a class="fd-ev" href="${esc(eventHref(po.event))}"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.event.title || po.title)}</b><em>${esc(po.type === "plan" ? "Sponty plan" : "Event")}</em><small>${esc(meta)}</small></span><span></span></a>`
-      : `<${po.type === "plan" ? `a href="${po.eventId ? "#/e/db-" + esc(po.eventId) : "#/plan/" + esc(po.id)}"` : "div"} class="fd-ev"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.title)}</b><em>${esc(t.label)}</em><small>${esc(meta)}</small></span><span></span></${po.type === "plan" ? "a" : "div"}>`;
+      : real && po.event ? `<a class="fd-ev" href="${esc(eventHref(po.event))}"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.event.title || po.title)}</b><em>${po.type === "plan" ? '<span class="bd bd-type">Sponty plan</span>' : "Event"}</em><small>${esc(meta)}</small></span><span></span></a>`
+      : `<${po.type === "plan" ? `a href="${po.eventId ? "#/e/db-" + esc(po.eventId) : "#/plan/" + esc(po.id)}"` : "div"} class="fd-ev"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.title)}</b><em>${po.type === "plan" ? '<span class="bd bd-type">Sponty plan</span>' : esc(t.label)}</em><small>${esc(meta)}</small></span><span></span></${po.type === "plan" ? "a" : "div"}>`;
     const tags = [RATE[po.rate], ...(po.vibes || []), ...(po.tags?.length ? po.tags : po.buddy ? ["👯 Looking for a buddy"] : [])].filter(Boolean);
     const go = ev || past ? `#/e/${evId(ev || past)}` : real && po.event ? eventHref(po.event) : "";
     const link = po.link && safeUrl(po.link) !== "#" ? safeUrl(po.link) : "";
     const side = !real && !postsLive() ? `<span class="th-you">Only you for now</span>` : !mine && by.handle ? fBtn("@" + by.handle) : "";
     return `<article class="fd-post th-post th-own"${real ? ` id="post-${esc(po.id)}"` : ""}${go ? ` data-go="${esc(go)}"` : ""}><a class="fd-av th-av" href="${esc(home)}" aria-label="${esc(mine ? "Your profile" : name + "'s profile")}">${real ? authorPic(by) : bread(me)}</a><div class="fd-body">
       <header class="th-head"><span class="th-who"><a class="th-name" href="${esc(home)}">${esc(name)}</a><small>${esc(handle)} · ${esc(agoOf(po.at))}</small></span>${side}</header>${bdg(real ? by.badge : me.badge)}
-      ${postNote(po)}<p class="th-type">${t.em} ${esc(t.label)}</p>${po.text ? `<p class="fd-text">${esc(po.text)}</p>` : ""}
+      ${postNote(po)}${po.type === "plan" ? "" : `<p class="th-type">${t.em} ${esc(t.label)}</p>`}${po.text ? `<p class="fd-text">${esc(po.text)}</p>` : ""}
       ${po.photos?.length ? `<div class="mp-photos n${po.photos.length}">${po.photos.map((u) => (safeImg(u) ? `<img src="${esc(safeImg(u))}" alt="" loading="lazy" tabindex="0" role="button" aria-label="View photo larger" />` : "")).join("")}</div>` : ""}
       ${tags.length ? `<div class="po-chips mp-tags">${tags.map((x) => `<span class="po-chip">${esc(x)}</span>`).join("")}</div>` : ""}
       ${card}${link ? `<a class="mp-link" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open link ↗</a>` : ""}
@@ -714,7 +715,7 @@ export function initScreens(k) {
     const live = () => { if (!fs.classList.contains("live")) { fs.classList.add("live"); paint(fitView([])); } window.scrollTo({ top: 0 }); };
     const bot = () => { const d = document.createElement("div"); d.className = "as-bot"; res.append(d); return d; };
     const evBig = (e, n) => `<article class="fs-ev" data-n="${n}" data-t="${esc(e.title)}"><div class="fs-art" style="background:${PAPER[e.paper] || "var(--bread)"}"><span>${KIND[e.kind] || "✨"}</span><b>${n}</b></div>
-      <div class="fs-info"><h3>${evGo(e)}</h3><em>${esc(e.category)}</em><small><span>${esc(e.area)}</span> · <span>${esc(e.price)}</span> · <span>${when(e)}</span> · <span>${esc(e.time)}</span></small></div>${rxBtn(e)}</article><p class="fs-blurb">${esc(e.blurb)}</p>`;
+      <div class="fs-info"><h3>${evGo(e)}</h3><em>${evCat(e)}</em><small><span>${esc(e.area)}</span> · <span>${esc(e.price)}</span> · <span>${when(e)}</span> · <span>${esc(e.time)}</span></small></div>${rxBtn(e)}</article><p class="fs-blurb">${esc(e.blurb)}</p>`;
     const setChips = (events, q) => {
       const out = []; if (events[0]) out.push(`more ${events[0].category.toLowerCase()}`);
       out.push(/free/i.test(q) ? "date night under ₹1,000" : "something free to do"); out.push(/weekend/i.test(q) ? "this month" : "this weekend");
