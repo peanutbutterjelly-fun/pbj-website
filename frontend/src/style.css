@@ -1475,3 +1475,11 @@ html:not(.kb) :is(.ev-win-wrap, .km) :focus-visible { outline: none !important; 
 /* Scroll bars are hidden everywhere (owner, 11 Dec 2026). Pages and lists still scroll by wheel, trackpad, touch and keys. */
 * { scrollbar-width: none !important; }
 *::-webkit-scrollbar { display: none !important; }
+
+/* The tear-off's little sign-up form (List Your Event): name + email in the stub, in the ticket's own type */
+.tk2-form { display: grid; gap: 0.45em; margin-top: 0.5em; }
+.tk2-form .hp { position: absolute; left: -5000px; }
+.tk2-form input:not(.hp) { font: inherit; font-size: 0.75em; text-transform: uppercase; padding: 0.6em 0.8em; min-height: 44px; border: 1px solid var(--ink, #463721); border-radius: 0.6em; background: var(--page, #f8f8f0); color: inherit; width: 100%; }
+.tk2-form input:not(.hp):focus { outline: none; border-color: var(--pop, #f0a830); }
+.tk2-err { display: block; min-height: 1.2em; color: var(--jam, #c2184f); text-transform: uppercase; }
+.tk2-done { margin: 0.6em 0 0; text-transform: uppercase; }

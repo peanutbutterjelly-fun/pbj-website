@@ -267,8 +267,32 @@ function setupTickets(stage, sections, LOOP) {
     know.addEventListener("click", () => open(i));
     wrap.querySelector(".ev-ticket-x").addEventListener("click", () => close());
     wrap.querySelector(".ev-ticket-backdrop").addEventListener("click", () => close());
-    // signups are not connected yet (a later step), so for now the button just says so
-    sign.addEventListener("click", () => { sign.textContent = "Coming soon"; setTimeout(() => (sign.textContent = t.stubButton), 1800); });
+    // the tear-off signs you up: name and email land in the leads table (kind "signup"), like the questionnaires
+    sign.addEventListener("click", () => {
+      if (stub.querySelector(".tk2-form")) { stub.querySelector(".tk2-form input").focus(); return; }
+      sign.hidden = true;
+      const f = document.createElement("form");
+      f.className = "tk2-form";
+      f.innerHTML = `<input name="company" tabindex="-1" autocomplete="off" aria-hidden="true" class="hp" />
+        <input name="name" placeholder="Your name" aria-label="Your name" maxlength="120" required />
+        <input name="email" type="email" placeholder="Email" aria-label="Email" maxlength="200" required />
+        <button type="submit" class="tk2-sign">Send</button><small class="tk2-err" role="alert"></small>`;
+      sign.after(f);
+      f.elements.name.focus();
+      f.addEventListener("submit", async (e2) => {
+        e2.preventDefault();
+        const d = Object.fromEntries(new FormData(f));
+        if (d.company) return; // a hidden field only robots fill in
+        const err2 = f.querySelector(".tk2-err"), go = f.querySelector("button");
+        const name = (d.name || "").trim(), email = (d.email || "").trim();
+        if (!name) { err2.textContent = "Please add your name"; return; }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) { err2.textContent = "Please add a valid email"; return; }
+        go.disabled = true; go.textContent = "Sending\u2026";
+        const r = await saveLead({ kind: "signup", role: t.kind || "", name, email, page: location.pathname }, await currentSession().catch(() => null));
+        if (r.ok) { const done = document.createElement("p"); done.className = "tk2-done"; done.textContent = `You\u2019re on the list, ${name.split(" ")[0]}!`; f.replaceWith(done); }
+        else { go.disabled = false; go.textContent = "Send"; err2.textContent = r.reason === "not-connected" ? "Saving isn\u2019t connected yet, so nothing was saved" : "Could not send. Please try again"; }
+      });
+    });
   });
 
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
