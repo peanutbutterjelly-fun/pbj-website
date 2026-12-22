@@ -26,7 +26,7 @@ class Settings(BaseSettings):
     # The back office (staff-only admin screen) login. Only a scrambled fingerprint of the password lives here, never the
     # password itself. To change it, set ADMIN_PASSWORD_HASH on Railway (make one with: python -m app.admin_auth).
     admin_username: str = "drish@peanutbutterjelly.fun"
-    admin_password_hash: str = "scrypt$16384$8$1$scmn1pv5PZnHWoonlMjaOA==$O8cXANz0jhxJ4yahVRwqjVYsv3wFpObayJ9RRUEHN90="
+    admin_password_hash: str = "scrypt$16384$8$1$Fg1pFLHohtHNWQugH/yo/w==$+bngHGx7UD8yqqGwiBjP9j8ol/edueiGsWTDE8pjyFk="
 
     @property
     def supabase_issuer(self) -> str:
