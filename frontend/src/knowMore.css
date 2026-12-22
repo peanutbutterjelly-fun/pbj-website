@@ -11,9 +11,10 @@
 }
 .km.open .km-next { visibility: hidden; }
 
-/* [next] sits just above the cards, at the centre */
+/* [next] sits just above the cards, at the centre. knowMore.js sets --nudge so the two together sit halfway between the menu
+   at the top and the bottom of the screen */
 .km-next {
-  position: absolute; left: 50%; top: calc(54% - var(--ch) / 2 - 3.2em - 14px); transform: translateX(-50%);
+  position: absolute; left: 50%; top: calc(54% - var(--ch) / 2 - 3.2em - 14px + var(--nudge, 0px)); transform: translateX(-50%);
   z-index: 5; display: inline-flex; gap: 0.6em; align-items: center; justify-content: center;
   min-height: 48px; padding: 0 1.2em; border: 0; border-radius: 999px; background: transparent; color: var(--ink);
   font: 400 0.75em/1 var(--mono); text-transform: uppercase; cursor: pointer;
@@ -24,7 +25,7 @@
 
 /* the stack: every card is centred, and the shuffling moves them from there */
 .km-card {
-  position: absolute; left: 50%; top: 54%; width: var(--cw); height: var(--ch);
+  position: absolute; left: 50%; top: calc(54% + var(--nudge, 0px)); width: var(--cw); height: var(--ch);
   margin: calc(var(--ch) / -2) 0 0 calc(var(--cw) / -2);
   border-radius: 22px; background: var(--bg); color: var(--ink);
   overflow: hidden; cursor: pointer; outline: none; /* no will-change: it makes Firefox draw the card flat and then tilt that picture, so the side cards look blurry */
@@ -134,8 +135,8 @@
 @media (max-width: 767px) {
   .km { --cw: min(52vw, calc(50svh * 0.78)); } /* phones: the three cards are fanned like a hand (see knowMore.js), so the middle one is about half the screen wide */
   /* phones: the fan of cards sits in the middle of the space under the top bar (the tilted side cards hang a little lower, so the middle card sits just above centre) */
-  .km-card { top: 48.5%; }
-  .km-next { top: calc(48.5% - var(--ch) / 2 - 3.6em - 8px); }
+  .km-card { top: calc(48.5% + var(--nudge, 0px)); }
+  .km-next { top: calc(48.5% - var(--ch) / 2 - 3.6em - 8px + var(--nudge, 0px)); }
   .km-face { padding: 1em; }
   .km-card { border-radius: 16px; }
   .km-card.is-open { inset: 0.4em 0.5em 0.6em; border-radius: 18px; }

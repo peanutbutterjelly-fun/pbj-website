@@ -161,10 +161,29 @@ export function setupKnowMore(panel) {
     else gsap.to(c, { x: s.x, y: s.y, rotation: s.r, scale: s.s, duration: 0.6, ease: "back.out(1.4)", overwrite: "auto" });
   });
   place(true);
+  // Put [next] and the cards halfway down the frame: the space from the menu's words to [next] matches the space under the cards.
+  // Measured from the layout, not the moving cards, so a shuffle in progress doesn't matter.
+  const menu = document.querySelector(".topbar .tb-btn");
+  const textHeight = (el) => parseFloat(getComputedStyle(el).fontSize);
+  const centre = () => {
+    if (openCard || !menu || !root.offsetHeight) return; // (not on screen)
+    const frame = root.getBoundingClientRect(), bar = menu.getBoundingClientRect();
+    const top = frame.top + nextBtn.offsetTop + (nextBtn.offsetHeight - textHeight(nextBtn)) / 2;
+    const card = cards[0], w = card.offsetWidth, h = card.offsetHeight; // every card has the same box; offsetTop + margin give its middle
+    const middle = frame.top + card.offsetTop + h / 2;
+    const bottom = middle + Math.max(...[0, 1, 2].map((i) => { // the lowest corner of the three, with their tilt, size and drop
+      const s = slotOf(i), r = (Math.abs(s.r) * Math.PI) / 180;
+      return s.y + (s.s * (h * Math.cos(r) + w * Math.sin(r))) / 2;
+    }));
+    const menuBottom = bar.top + (bar.height + textHeight(menu)) / 2;
+    const off = (menuBottom + Math.min(innerHeight, frame.bottom)) / 2 - (top + bottom) / 2; // (on phones the frame can be shorter than the window: stay inside it)
+    if (Math.abs(off) > 0.5) root.style.setProperty("--nudge", `${Math.round((parseFloat(root.style.getPropertyValue("--nudge")) || 0) + off)}px`);
+  };
+  new ResizeObserver(centre).observe(root); // runs when the folder opens too
   // the headline on each card is paper-cut lettering that shakes like our other headings (only while the cards are showing)
   const LOOK = { hosts: ["#f0a830", "var(--brown)"], brands: ["var(--honey)", "var(--brown)"], spontys: ["var(--honey)", "var(--brown)"] }; // the headline colours of each card (the colours were rotated one place: Hosts has the old Brands look, Brands the old Spontys look, Spontys the old Hosts look) Hosts: orange letters (the palette pop; var(--pop) means jam inside this card) with a brown shadow, chosen 10 Dec.
   cards.forEach((c) => cutText(c.querySelector(".km-teaser"), ...LOOK[c.dataset.id], () => !panel.hidden && !openCard));
-  addEventListener("resize", () => { if (!openCard) place(true); });
+  addEventListener("resize", () => { if (!openCard) { place(true); centre(); } });
 
   // [next] (or a swipe left): everything slides one place to the left; the card that was on the far left lifts and travels over the top to
   // the far right. [previous] (a swipe right) does the same the other way round.
