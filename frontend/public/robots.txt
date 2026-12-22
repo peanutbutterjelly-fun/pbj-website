@@ -1,0 +1,5 @@
+# PeanutButterJelly.fun
+User-agent: *
+Disallow: /backoffice
+Disallow: /lab/
+Allow: /
