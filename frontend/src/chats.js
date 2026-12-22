@@ -369,12 +369,12 @@ export const planAuto = (eventId) => Boolean(reqStore()[eventId]?.auto);
 export function setPlanAuto(eventId, on) { const r = reqStore(); (r[eventId] ||= { list: [] }).auto = Boolean(on); write(REQS, r); ping(); }
 export const spotsLeft = (eventId, capacity) => Math.max(0, capacity - planRequests(eventId).filter((q) => q.status === "accepted").length);
 /** The host's view of a real chat: the updates and notices the server holds replace this browser's copies, so they show on every device. */
-export function mergeServerHistory(chatId, messages) {
+export function mergeServerHistory(chatId, talk) {
   const s = store(), c = s[chatId]; if (!c) return;
-  const real = (messages || []).map((m) => ({ id: "s" + m.id, at: ms(m.created_at), from: c.host.handle, role: m.kind === "system" ? "system" : "update", text: m.body }));
-  const next = [...c.messages.filter((m) => m.role !== "update" && m.role !== "system"), ...real].sort((a, b) => a.at - b.at);
-  if (JSON.stringify(next) === JSON.stringify(c.messages)) return;
-  c.messages = next; save(s);
+  const local = c.messages.filter((m) => !["update", "system", "question"].includes(m.role));
+  const next = { messages: [...local, ...talk.messages].sort((a, b) => a.at - b.at), questions: talk.questions, doubts: talk.doubts };
+  if (JSON.stringify(next) === JSON.stringify({ messages: c.messages, questions: c.questions, doubts: c.doubts })) return;
+  Object.assign(c, next); save(s);
 }
 /** Puts the people going (from the server's guest list) into the host's chat, so the guest list and door check-in draw real tickets with real codes. */
 export function mergeServerGuests(chatId, guests) {

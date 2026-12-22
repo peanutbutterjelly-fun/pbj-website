@@ -908,7 +908,7 @@ export function initScreens(k) {
     : `<div class="empty"><h2>No photos yet</h2><p>Photos from ${esc(name)}'s events show up here.</p></div>`;
   const reviewsView = (hp, name) => !hp?.reviews ? `<p class="sp-sub">Loading…</p>`
     : hp.reviews.reviews.length ? `<div class="rv-list">${hp.reviews.reviews.map((r) => `<article class="sp-card rv-card">${stars(r.stars)}${r.note ? `<p class="rv-note">“${esc(r.note)}”</p>` : ""}
-        <div class="rv-by">${r.handle ? `<a class="th-name" href="#/u/${esc(r.handle)}">${esc(r.full_name || r.handle)}</a>` : `<b>A guest</b>`}<small>${r.event_title ? `at ${r.event_id ? `<a href="#/e/db-${esc(r.event_id)}">${esc(r.event_title)}</a>` : esc(r.event_title)}` : ""}</small></div></article>`).join("")}${hp.reviews.next ? `<button type="button" class="btn" data-more-reviews>Show more</button>` : ""}</div>`
+        <div class="rv-by">${r.handle ? `<a class="th-name" href="#/u/${esc(r.handle)}">${esc(r.full_name || r.handle)}</a>` : `<b>A guest</b>`}<small>${r.handle && r.event_title ? `at ${r.event_id ? `<a href="#/e/db-${esc(r.event_id)}">${esc(r.event_title)}</a>` : esc(r.event_title)}` : ""}</small></div></article>`).join("")}${hp.reviews.next ? `<button type="button" class="btn" data-more-reviews>Show more</button>` : ""}</div>`
     : `<div class="empty"><h2>No reviews yet</h2><p>After guests go to ${esc(name)}'s events, what they say shows up here.</p></div>`;
 
   /** A real member's profile (opens from their name on a post or a comment): who they are, and their posts.

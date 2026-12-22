@@ -2,7 +2,7 @@
 // The rules (who can post, who gets updates, how "I'm in" works) are written at the top of chats.js.
 import { EVENTS } from "./eventsData.js";
 import { personBy } from "./people.js";
-import { markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden } from "./chatSync.js";
+import { syncServerChats, sendServerDoubt, answerServerQuestion, markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden } from "./chatSync.js";
 import { savedUserId } from "./auth.js";
 import { PREFIX, read, write } from "./spontysStore.js";
 import { myPosts, postsFor } from "./spontysPost.js";
@@ -42,9 +42,9 @@ export function initChats(k) {
       <div class="fd-upds">${list.map(({ chat: c, msg: m }) => `<a class="fd-upd" href="#/chat/${esc(c.id)}"><span class="ch-tag">${tagFor(c, m)}</span><b>${esc(c.title)}</b><p>${esc(m.text)}</p><small>${esc(who(c, m.from))} · ${ago(m.at)} · open the group chat</small></a>`).join("")}</div>`; };
 
   /* ---------- Notifications: everything the app has told you, newest first (the bell opens this) ---------- */
-  const NOTE_TILE = { event_alert: "✨", reminder: "⏰", friend_activity: "👋", requested: "🙋", joined: "🎟️", accepted: "🎉", declined: "💛", removed: "💛", waitlisted: "⏳", spot_open: "🎈", comment: "💬", update: "📣", changed: "🔁", cancelled: "🚫", saved_low: "⚡", saved_soldout: "🎫", saved_ended: "🏁" };
-  const NOTE_GROUPS = [["all", "All", null], ["events", "Events", ["event_alert", "reminder", "spot_open", "waitlisted", "comment", "changed", "cancelled", "saved_low", "saved_soldout", "saved_ended"]], ["friends", "Friends", ["friend_activity"]],
-    ["requests", "Requests", ["requested", "joined", "accepted", "declined", "removed"]], ["hosts", "Host updates", ["update"]]];
+  const NOTE_TILE = { thanks: "💛", doubt: "❓", event_alert: "✨", reminder: "⏰", friend_activity: "👋", requested: "🙋", joined: "🎟️", accepted: "🎉", declined: "💛", removed: "💛", waitlisted: "⏳", spot_open: "🎈", comment: "💬", update: "📣", changed: "🔁", cancelled: "🚫", saved_low: "⚡", saved_soldout: "🎫", saved_ended: "🏁" };
+  const NOTE_GROUPS = [["all", "All", null], ["events", "Events", ["thanks", "event_alert", "reminder", "spot_open", "waitlisted", "comment", "changed", "cancelled", "saved_low", "saved_soldout", "saved_ended"]], ["friends", "Friends", ["friend_activity"]],
+    ["requests", "Requests", ["requested", "joined", "accepted", "declined", "removed", "doubt"]], ["hosts", "Host updates", ["update"]]];
   const NOTES_SHOWN = 30; let noteFilter = "all", notesFor = ""; // notesFor: "Show older" was pressed by this account
   const held = new Set(); // notes that were unread when the page opened keep their highlight until you leave it
   window.addEventListener("pbj-signout", () => { noteFilter = "all"; notesFor = ""; held.clear(); });
@@ -202,7 +202,7 @@ export function initChats(k) {
     const paintCompose = () => {
       const cur = chatById(id); if (!cur) return;
       if (cur.cancelled || isClosed(cur)) app.querySelector(".ch-col > .tk-card")?.remove(); // cancelled or closed while the chat is open
-      if (cur.server) { compose.innerHTML = cur.cancelled ? `<p class="ch-lock">${ic("chat", "1.2em")}<span>This event was cancelled by the host.</span></p>` : ""; return; } // doubts and quick questions have no server storage yet, so real chats don't offer them
+      if (cur.cancelled) { compose.innerHTML = `<p class="ch-lock">${ic("chat", "1.2em")}<span>This event was cancelled by the host.</span></p>`; return; }
       const inp = compose.querySelector("input"), typing = inp?.value || "", focus = document.activeElement === inp, left = doubtsLeft(cur), mine = myDoubts(cur), who2 = esc(cur.host.name);
       if (isClosed(cur)) { compose.innerHTML = `<p class="ch-lock">${ic("chat", "1.2em")}<span>This chat is closed, so questions and doubts are off. Thanks for coming.</span></p>`; return; }
       compose.innerHTML = `<section class="ch-doubt" aria-labelledby="ch-dh"><h2 id="ch-dh">Last-minute doubt?</h2><p>Ask ${who2} privately. Only they see it. If it helps everyone, they'll post an update here.</p>
@@ -212,7 +212,17 @@ export function initChats(k) {
       if (f) {
         const n = compose.querySelector("#ch-dn"); f.d.value = typing; n.textContent = typing.length; if (focus) f.d.focus();
         f.d.addEventListener("input", () => { n.textContent = f.d.value.length; });
-        f.addEventListener("submit", (e) => { e.preventDefault(); const t = f.d.value; f.d.value = ""; if (sendDoubt(id, t)) toast("Sent privately"); else if (t.trim()) toast("Keep it under 160 characters"); });
+        f.addEventListener("submit", async (e) => {
+          e.preventDefault(); const t = f.d.value, now = chatById(id);
+          if (now.server) {
+            if (!t.trim()) return;
+            f.querySelector("[type=submit]").disabled = true; f.d.value = "";
+            const r = await sendServerDoubt(now, t.trim().slice(0, DOUBT_MAX));
+            toast(r.ok ? "Sent privately" : r.message);
+            paintCompose(); const box2 = compose.querySelector("input"); if (!r.ok && box2) box2.value = t; // what you typed isn't lost
+            return;
+          }
+          f.d.value = ""; if (sendDoubt(id, t)) toast("Sent privately"); else if (t.trim()) toast("Keep it under 160 characters"); });
       }
     };
     chatOffline = () => { const o = app.querySelector("#ch-off"); if (o) o.hidden = navigator.onLine; paintCompose(); };
@@ -220,11 +230,19 @@ export function initChats(k) {
     app.querySelector("[data-more]").addEventListener("click", () => openOptions(id));
     app.querySelector("[data-going]").addEventListener("click", () => openGoing(id));
     paint(); paintCompose();
-    box.addEventListener("click", (e) => { const b = e.target.closest("[data-opt]"); if (!b) return; const card = b.closest("[data-q]"); const f = card.querySelector(".ch-qnote input"); if (answerQuestion(id, card.dataset.q, b.dataset.opt, f?.value || "")) toast("Answer sent"); });
-    box.addEventListener("submit", (e) => { const f = e.target.closest(".ch-qnote"); if (!f) return; e.preventDefault(); const card = f.closest("[data-q]"), cur = chatById(id), q = questionById(cur, card.dataset.q); if (q?.answers.me && answerQuestion(id, q.id, q.answers.me.option, f.n.value)) toast("Note saved"); });
+    const reply = async (qid, option, note, done) => {
+      const now = chatById(id);
+      if (!now.server) { if (answerQuestion(id, qid, option, note)) toast(done); return; }
+      const r = await answerServerQuestion(now, qid, option, note);
+      toast(r.ok ? done : r.message);
+    };
+    box.addEventListener("click", (e) => { const b = e.target.closest("[data-opt]"); if (!b) return; const card = b.closest("[data-q]"); const f = card.querySelector(".ch-qnote input"); reply(card.dataset.q, b.dataset.opt, f?.value || "", "Answer sent"); });
+    box.addEventListener("submit", (e) => { const f = e.target.closest(".ch-qnote"); if (!f) return; e.preventDefault(); const card = f.closest("[data-q]"), cur = chatById(id), q = questionById(cur, card.dataset.q); if (q?.answers.me) reply(q.id, q.answers.me.option, f.n.value, "Note saved"); });
     // Called when a message or a setting changes while this chat is open. It marks read only when something is unread,
     // because markRead itself announces a change, which would call this again forever.
     window.__chatPaint = () => { if (window.__chatId !== id) return; const cur = chatById(id); if (cur && unreadIn(cur) > 0) markRead(id); paint(); paintCompose(); };
+    // Live delivery only announces new messages; while a question is open, look again so closing it and new answers show too
+    const watch = setInterval(() => { if (!box.isConnected) return clearInterval(watch); const cur = chatById(id); if (!document.hidden && cur?.server && openQuestion(cur)) syncServerChats(); }, 15000);
   }
 
   /* ---------- Chat options: mute, report ---------- */

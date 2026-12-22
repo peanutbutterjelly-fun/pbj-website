@@ -204,8 +204,15 @@ export function initEvents(k) {
     app.querySelector("[data-back]")?.addEventListener("click", (ev) => { if (inApp && !e.mine) { ev.preventDefault(); history.back(); } });
     app.querySelectorAll("[data-ph]").forEach((b) => b.addEventListener("click", () => viewPhoto(recap.photos[+b.dataset.ph])));
     const del = app.querySelector("[data-del]");
-    del?.addEventListener("click", () => {
-      if (del.dataset.sure) { const rec = recaps().find((r) => r.id === id), gone = rec?.uploaded; if (!save(REC, recaps().filter((r) => r.id !== id))) return toast("Couldn't delete it. Try again."); if (gone) currentSession().then((s) => removeImages(s, gone)); shareRecap(rec, true); toast("Recap deleted"); location.hash = "#/profile"; }
+    del?.addEventListener("click", async () => {
+      if (del.dataset.sure) {
+        const rec = recaps().find((r) => r.id === id), gone = rec?.uploaded;
+        del.disabled = true; // the server copy goes first: if that fails, the local one stays, so nothing lingers on the profile while the page says deleted
+        if (!(await shareRecap(rec, true))) { del.disabled = false; return toast("We couldn't delete it from your profile just now. Try again in a bit."); }
+        if (!save(REC, recaps().filter((r) => r.id !== id))) { del.disabled = false; return toast("Couldn't delete it. Try again."); }
+        if (gone) currentSession().then((s) => removeImages(s, gone));
+        toast("Recap deleted"); location.hash = "#/profile";
+      }
       else { del.dataset.sure = "1"; del.title = "Tap again to delete"; del.setAttribute("aria-label", "Tap again to delete"); toast("Tap the bin again to delete"); setTimeout(() => { delete del.dataset.sure; del.title = "Delete recap"; del.setAttribute("aria-label", "Delete recap"); }, 4000); }
     });
   }

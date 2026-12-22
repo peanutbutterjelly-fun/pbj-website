@@ -2,10 +2,10 @@ import { createCutLetter } from "./cutword.js";
 import { restoreDrafts, backupDrafts } from "./devBackup.js";
 import { renderHostChat, renderCheckIn, syncEventChat } from "./hostChat.js";
 import { welcomeGate } from "./welcome.js";
-import { signOut } from "./auth.js";
+import { signOut, currentSession, apiCall, apiReady } from "./auth.js";
 import { needVerified } from "./verify.js";
 import { shrinkImage, uploadImage, blobToDataUrl, imageMessage, photoLinks, removeImages } from "./images.js";
-import { loadMyEvents, saveEvents, deleteEvents, liftInlineImages, eventPath } from "./eventsStore.js";
+import { loadMyEvents, saveEvents, deleteEvents, liftInlineImages, eventPath, lastDayOf, moveEvent, isoToday } from "./eventsStore.js";
 import { linkQrSvg } from "./qrLink.js";
 import { DEFAULT_TERMS, CATEGORIES } from "./eventDefaults.js";
 
@@ -223,7 +223,7 @@ const STATUSES = {
   draft: { label: "Drafted", dot: "#8c8a80", pick: "Save as draft", desc: "Hidden until you publish" },
 };
 const statusOf = (e) => (STATUSES[e.status] ? e.status : "draft"); // old "review" events count as drafts
-const isPast = (e) => { const end = e.dateTo || e.dateFrom; return !!end && end < iso(new Date()); };
+const isPast = (e) => { const end = lastDayOf(e); return !!end && end < iso(new Date()); };
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const dayLine = (e) => {
   if (!e.dateFrom) return "Date not set";
@@ -234,7 +234,29 @@ const dayLine = (e) => {
 };
 const eventLink = (e) => `${location.host}${eventPath(e)}`; // the event's real public address (shown without https://)
 const TABS = [["all", "All"], ["published", "Published"], ["cancelled", "Cancelled"], ["soldout", "Sold out"], ["draft", "Drafts"], ["past", "Past"]];
-const inTab = (e, tab) => (tab === "all" ? true : tab === "past" ? isPast(e) : !isPast(e) && statusOf(e) === tab);
+// "Ended" = the date has gone by. A draft stays a draft however old its date, and a cancelled event is listed under Cancelled for good.
+const ended = (e) => isPast(e) && statusOf(e) !== "draft";
+const inTab = (e, tab) => {
+  const st = statusOf(e);
+  if (tab === "all") return true;
+  if (tab === "cancelled" || tab === "draft") return st === tab;
+  if (tab === "past") return ended(e) && st !== "cancelled";
+  if (tab === "published") return !ended(e) && (st === "published" || st === "coming"); // "coming soon" events are listed too
+  return !ended(e) && st === tab;
+};
+// Upcoming first (soonest first), then drafts, then events that happened (latest first), then cancelled ones
+const listRank = (e) => (statusOf(e) === "cancelled" ? 3 : ended(e) ? 2 : statusOf(e) === "draft" ? 1 : 0);
+const sortKey = (e) => (e.postponed || !e.dateFrom ? "9999" : e.dateFrom) + (e.start?.h ? `${e.start.h}`.padStart(2, "0") + `${e.start.m || "00"}`.padStart(2, "0") : "");
+const inListOrder = (list) => list.map((e, i) => [e, i]).sort(([a, i], [b, j]) => listRank(a) - listRank(b) || (listRank(a) >= 2 ? sortKey(b).localeCompare(sortKey(a)) : listRank(a) === 0 ? sortKey(a).localeCompare(sortKey(b)) : 0) || i - j).map(([e]) => e);
+// How many people a host has on an event (needs the server; null when it can't be reached)
+async function guestCount(id) {
+  try {
+    if (!apiReady()) return null;
+    const s = await currentSession(); if (!s) return null;
+    const g = await apiCall(s, `/api/events/${encodeURIComponent(id)}/guests`);
+    return { going: g.going || 0, waiting: g.waiting || 0, asked: (g.guests || []).filter((x) => x.status === "requested").length };
+  } catch { return null; }
+}
 const iconSvg = {
   edit: '<path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/>',
   eye: '<path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -271,8 +293,11 @@ const eventQr = (e) => { const svg = linkQrSvg(location.origin + eventPath(e), `
 function renderList() {
   document.title = "My events — PeanutButterJelly.fun";
   const events = load();
-  let tab = "all", query = "", openMenu = null;
+  // The section (All, Past, Drafts…) is remembered, so Back from an event lands where you were, even after "View event"
+  let tab = sessionStorage.getItem("pbj-events-tab") || "all", query = "", openMenu = null;
+  if (!TABS.some(([k]) => k === tab)) tab = "all";
   const flipped = new Set(); // tickets currently turned over to show the QR side
+  const opened = new Set(); // phone cards showing all their options
   app.innerHTML = `
     <div class="dash-head">
       <div><h1 class="cut">My events</h1><p>Manage your events and see how they're doing.</p></div>
@@ -283,15 +308,15 @@ function renderList() {
     <div class="event-list"></div>`;
   const tabsEl = app.querySelector(".ev-tabs"), listEl = app.querySelector(".event-list");
   const card = (e) => {
-    const st = statusOf(e), S = STATUSES[st], past = isPast(e), done = !!e.submitted;
+    const st = statusOf(e), S = STATUSES[st], past = ended(e), done = !!e.submitted;
     const paid = (e.tickets || []).some((t) => t.paid);
     const img = (e.images || []).filter(Boolean)[0];
     const menu = openMenu === `st-${e.id}`, kebab = openMenu === `k-${e.id}`;
-    return `<article class="ev-card ticket ${past ? "past" : ""} ${flipped.has(e.id) ? "flipped" : ""}" data-id="${e.id}"><div class="tk">
+    return `<article class="ev-card ticket ${past ? "past" : ""} ${flipped.has(e.id) ? "flipped" : ""} ${opened.has(e.id) ? "open" : ""}" data-id="${e.id}"><div class="tk">
       <div class="tk-face front"><div class="tk-bgw"><div class="tk-edge"></div><div class="tk-bg"></div></div>
-      <div class="tk-stub img" ${img ? `style="background-image:url(${img});${e.focus?.[imgKey(img)] ? `background-position:${e.focus[imgKey(img)]}` : ""}"` : ""}>${img ? "" : `<span>${esc((e.title || "?").trim().slice(0, 1).toUpperCase())}</span>`}${past ? '<i class="ev-past">Past</i>' : ""}<button type="button" class="flip" data-act="flip" aria-label="Turn the ticket over to see the QR code for your event page" title="Show event QR code">${ic("flip", "1.2em")}</button></div>
+      <div class="tk-stub img" ${img ? `style="background-image:url(${img});${e.focus?.[imgKey(img)] ? `background-position:${e.focus[imgKey(img)]}` : ""}"` : ""}>${img ? "" : `<span>${esc((e.title || "?").trim().slice(0, 1).toUpperCase())}</span>`}${past ? `<i class="ev-past">${st === "cancelled" ? "Cancelled" : "Past"}</i>` : ""}<button type="button" class="flip" data-act="flip" aria-label="Turn the ticket over to see the QR code for your event page" title="Show event QR code">${ic("flip", "1.2em")}</button></div>
       <div class="ev-main">
-        <div class="ev-top"><div><h3>${esc(e.title || "Untitled event")}</h3><p class="ev-date">${ic("cal", "1.1em")}${dayLine(e)}</p></div>
+        <div class="ev-top"><div><h3>${esc(e.title || "Untitled event")}</h3><p class="ev-date">${ic("cal", "1.1em")}${e.postponed ? "Postponed · date to be announced" : dayLine(e)}</p>${e.moved && !e.postponed && !past ? `<p class="ev-replies" data-replies="${e.id}"></p>` : ""}</div>
           <div class="ev-ctl">
             ${past ? "" : `<div class="st-wrap"><button type="button" class="st-btn" data-act="status" aria-haspopup="menu" aria-expanded="${menu}"><i class="dot" style="background:${S.dot}"></i>${S.label}${ic("chev", "1em")}</button>
               <div class="st-menu" ${menu ? "" : "hidden"}><span class="st-h">Change status</span>
@@ -300,30 +325,44 @@ function renderList() {
             <div class="st-wrap"><button type="button" class="kebab" data-act="kebab" aria-label="More options" aria-haspopup="menu" aria-expanded="${kebab}">${ic("dots", "1.3em")}</button>
               <div class="st-menu small" ${kebab ? "" : "hidden"}><button type="button" data-act="dup"><span><b>Duplicate</b></span></button><button type="button" data-act="del" class="dangerous"><span><b>Delete</b></span></button></div></div>
           </div></div>
-        <div class="ev-tags"><span class="tag dark1">${esc(typeClash(e) ? "Fix event type" : TYPE_SHORT[e.type] || "No type")}</span>${(e.tickets || []).length ? `<span class="tag ${paid ? "dark2" : "free"}">${paid ? "Paid" : "Free"}</span>` : ""}${!done ? `<span class="tag soft">Step ${Math.min(e.step ?? 0, STEPS.length - 1) + 1} of ${STEPS.length}</span>` : ""}${past ? '<span class="tag soft">Past</span>' : ""}</div>
+        <div class="ev-tags"><span class="tag dark1">${esc(typeClash(e) ? "Fix event type" : TYPE_SHORT[e.type] || "No type")}</span>${(e.tickets || []).length ? `<span class="tag ${paid ? "dark2" : "free"}">${paid ? "Paid" : "Free"}</span>` : ""}${!done ? `<span class="tag soft">Step ${Math.min(e.step ?? 0, STEPS.length - 1) + 1} of ${STEPS.length}</span>` : ""}${past ? `<span class="tag soft">${st === "cancelled" ? "Cancelled" : "Past"}</span>` : ""}${!done && isPast(e) && st === "draft" ? '<span class="tag soft">Date passed</span>' : ""}${!done && e.againOf ? '<span class="tag soft">Next run</span>' : ""}</div>
         ${e.type === "guestlist" ? "" : `<div class="sold">${ic("ticket", "1.2em")}<b>0</b> sold</div>`}
         ${done ? `<div class="ev-link">${ic("link", "1.1em")}<span>${eventLink(e)}</span><button type="button" data-act="copy">${ic("copy", "1.1em")}Copy</button></div>` : ""}
         <div class="ev-actions">
           ${past ? "" : `<button type="button" class="act primary" data-act="edit">${ic("edit")}${done ? "Edit" : "Continue"}</button>`}
           <button type="button" class="act" data-act="view">${ic("eye")}View event</button>
           ${e.type === "guestlist" ? "" : `<button type="button" class="act outline" data-act="sales">${ic("chart")}View sales</button>`}
-          ${done ? `<button type="button" class="act" data-act="chat">${ic("chat")}Run chat</button>` : ""}
-          ${done && e.type === "guestlist" ? `<button type="button" class="act" data-act="requests">${ic("check")}Requests</button>` : ""}
-          ${done && !past ? `<button type="button" class="act" data-act="checkin">${ic("ticket")}Check-in</button>` : ""}
-          ${past || e.type === "guestlist" ? "" : `<button type="button" class="act" data-act="coupons">${ic("tag")}Coupons</button>`}
-        </div></div></div>
+          ${done || st !== "draft" ? `<button type="button" class="act" data-act="chat">${ic("chat")}${past && st !== "cancelled" ? "Summary" : "Run chat"}</button>` : ""}
+          ${!past && (done || st !== "draft") && e.type === "guestlist" ? `<button type="button" class="act" data-act="requests">${ic("check")}Requests</button>` : ""}
+          ${past && done ? `<button type="button" class="act" data-act="again">${ic("copy")}Run it again</button>` : ""}
+          ${done && !past && st !== "cancelled" ? `<button type="button" class="act" data-act="checkin">${ic("ticket")}Check-in</button>` : ""}
+          ${done && !past && ["published", "coming", "soldout"].includes(st) && e.dateFrom ? `<button type="button" class="act" data-act="postpone">${ic("cal")}${e.postponed ? "Add new date" : "Postpone"}</button>` : ""}
+          ${past || e.type === "guestlist" || !paid ? "" : `<button type="button" class="act" data-act="coupons">${ic("tag")}Coupons</button>`}
+        </div>
+        <button type="button" class="ev-more" data-act="more" aria-expanded="${opened.has(e.id)}"><span>${opened.has(e.id) ? "Hide" : "Show more"}</span>${ic("chev", "1.1em")}</button></div></div>
       <div class="tk-face tk-back"><div class="tk-bgw"><div class="tk-edge"></div><div class="tk-bg dark"></div></div>
+        <div class="bk-flip"><button type="button" class="flip" data-act="flip" aria-label="Turn the ticket over to see the QR code for your event page" title="Show event QR code">${ic("flip", "1.2em")}</button></div>
         <div class="tk-stub qrside"><span class="qr-link">${eventQr(e)}</span><span class="qr-cap">Event page</span><small>${done ? "Scan to open" : "Works once published"}</small></div>
-        <div class="ev-main bk"><h3 class="bk-title">${esc(e.title || "Untitled event")}</h3>
+        <div class="ev-main bk${img ? " has-photo" : ""}">${img ? `<div class="bk-photo" role="img" aria-label="Cover photo" style="background-image:url(${img});${e.focus?.[imgKey(img)] ? `background-position:${e.focus[imgKey(img)]}` : ""}"></div>` : ""}<h3 class="bk-title">${esc(e.title || "Untitled event")}</h3>
           <p class="bk-text">${done ? "Scan to open your event page. Put it on posters, flyers or your Instagram story." : "This code opens your event page once it's published. Put it on posters, flyers or your Instagram story."}</p>
           ${done ? `<div class="ev-link light">${ic("link", "1.1em")}<span>${eventLink(e)}</span><button type="button" data-act="copy">${ic("copy", "1.1em")}Copy</button></div>` : ""}
-          <div class="ev-actions"><button type="button" class="act flipback" data-act="flip">${ic("flip")}Flip back</button></div></div></div>
+          <div class="ev-actions"><button type="button" class="act flipback" data-act="flip" aria-label="Flip back">${ic("flip")}<span>Flip back</span></button></div></div></div>
       </div></article>`;
   };
+  // how guests answered after a date change: fetched once per event, then reused while the list repaints
+  const replies = new Map();
+  const showReplies = () => listEl.querySelectorAll("[data-replies]").forEach(async (el) => {
+    const id = el.dataset.replies;
+    if (!apiReady()) return;
+    if (!replies.has(id)) replies.set(id, currentSession().then((s) => (s ? apiCall(s, `/api/events/${encodeURIComponent(id)}/rsvp`) : null)).then((r) => r?.me?.date_replies).catch(() => null));
+    const r = await replies.get(id);
+    if (r && r.yes + r.waiting > 0) el.textContent = `New date: ${r.yes} still coming · ${r.waiting} not answered`;
+  });
+  new MutationObserver(showReplies).observe(listEl, { childList: true });
   const paint = () => {
     tabsEl.innerHTML = TABS.map(([k, n]) => `<button type="button" role="tab" class="ev-tab ${tab === k ? "on" : ""}" data-tab="${k}" aria-selected="${tab === k}">${n}<b>${events.filter((e) => inTab(e, k)).length}</b></button>`).join("");
     const q = query.trim().toLowerCase();
-    const shown = events.filter((e) => inTab(e, tab) && (!q || (e.title || "").toLowerCase().includes(q)));
+    const shown = inListOrder(events.filter((e) => inTab(e, tab) && (!q || (e.title || "").toLowerCase().includes(q))));
     if (!shown.length) {
       listEl.innerHTML = `<div class="empty"><h2 class="cut" data-fill="var(--brown)" data-shadow="var(--cream)">${events.length ? "Nothing here" : "No events yet"}</h2>
         <p>${events.length ? "No events match this tab or search." : "Got something worth finding? Create your first event and share it with Mumbai."}</p></div>`;
@@ -333,7 +372,7 @@ function renderList() {
   paint();
   cutHeadings();
   app.querySelector("#ev-q").addEventListener("input", (e) => { query = e.target.value; paint(); });
-  tabsEl.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; paint(); } });
+  tabsEl.addEventListener("click", (e) => { const b = e.target.closest("[data-tab]"); if (b) { tab = b.dataset.tab; sessionStorage.setItem("pbj-events-tab", tab); paint(); } });
   const find = (el) => events.find((x) => x.id === el.closest(".ev-card")?.dataset.id);
   const outside = (e) => { if (!app.isConnected || !app.querySelector(".event-list")) { document.removeEventListener("click", outside); return; } if (openMenu && !e.target.closest(".st-wrap")) { openMenu = null; paint(); } };
   document.addEventListener("click", outside);
@@ -351,6 +390,20 @@ function renderList() {
     else if (what === "edit") { draft = e; location.hash = `#/create/${e.submitted ? 1 : Math.min(e.step ?? 0, STEPS.length - 1)}`; }
     else if (what === "view") { location.href = eventPath(e); }
     else if (what === "flip") { const art = act.closest(".ev-card"); if (art.classList.toggle("flipped")) flipped.add(e.id); else flipped.delete(e.id); }
+    else if (what === "more") {
+      const open = act.closest(".ev-card").classList.toggle("open");
+      if (open) opened.add(e.id); else opened.delete(e.id);
+      act.setAttribute("aria-expanded", open); act.querySelector("span").textContent = open ? "Hide" : "Show more";
+    }
+    else if (what === "postpone") {
+      const choice = await postponeDialog(e);
+      if (!choice) return;
+      if (choice.later) e.postponed = true;
+      else { moveEvent(e, choice.date); delete e.postponed; e.moved = true; }
+      save(events); paint();
+      toast(choice.later ? "Postponed. Guests have been told." : "New date saved. Guests have been asked if they can still come.");
+    }
+    else if (what === "again") runAgain(e);
     else if (what === "coupons") location.hash = `#/event/${e.id}/coupons`;
     else if (what === "sales") location.hash = `#/event/${e.id}/sales`;
     else if (what === "chat") location.hash = `#/event/${e.id}/chat`;
@@ -359,7 +412,45 @@ function renderList() {
     else if (what === "soon") toast(`${act.dataset.what} comes later`);
     else if (what === "copy") { try { await navigator.clipboard.writeText(location.origin + eventPath(e)); toast("Link copied"); } catch { toast(eventLink(e)); } }
     else if (what === "dup") { const c = JSON.parse(JSON.stringify(e)); c.id = newId(); c.title = `${e.title || "Untitled event"} (copy)`; c.status = "draft"; c.submitted = false; c.step = 1; events.unshift(c); save(events); openMenu = null; paint(); toast("Event duplicated as a draft"); }
-    else if (what === "del") { openMenu = null; if (await ask({ title: "Delete this event?", message: "This can't be undone.", ok: "Delete" })) { save(events.filter((x) => x.id !== e.id)); renderList(); } else paint(); }
+    else if (what === "del") {
+      openMenu = null;
+      const g = e.submitted ? await guestCount(e.id) : null, n = g ? g.going + g.waiting + g.asked : 0;
+      const upcoming = !ended(e) && statusOf(e) !== "cancelled";
+      const message = !n ? "This can't be undone."
+        : upcoming ? `${n} ${n === 1 ? "person has" : "people have"} a spot, are waiting or asked to join. They will be told it is gone, and lose their tickets and the group chat. To call it off but keep the record, set the status to Cancelled instead. This can't be undone.`
+        : `Its guest list (${n} ${n === 1 ? "person" : "people"}), summary and chat go with it. Download the guest list first if you want to keep it. This can't be undone.`;
+      if (await ask({ title: "Delete this event?", message, ok: "Delete" })) { save(events.filter((x) => x.id !== e.id)); renderList(); } else paint();
+    }
+  });
+}
+
+// Postpone: a new date now, or "I'll announce it later". Resolves null if the host keeps things as they are.
+function postponeDialog(e) {
+  return new Promise((resolve) => {
+    const back = document.createElement("div");
+    back.className = "modal-back centered";
+    back.innerHTML = `<div class="modal small" role="dialog" aria-modal="true" aria-label="${e.postponed ? "Add the new date" : "Postpone this event"}">
+      <div class="modal-head"><div><h3 class="cut">${e.postponed ? "Add the new date" : "Postpone this event?"}</h3></div><button type="button" class="modal-x" data-no aria-label="Close">×</button></div>
+      <div class="modal-body">
+        <label class="pp-choice"><input type="radio" name="pp" value="date" checked /><span><b>I have a new date</b><small>Guests confirm again</small></span></label>
+        <input class="box" type="date" id="pp-date" min="${isoToday()}" aria-label="New date" />
+        ${e.postponed ? "" : `<label class="pp-choice"><input type="radio" name="pp" value="later" /><span><b>I'll announce it later</b><small>Ticket sales pause</small></span></label>`}
+        <p class="pp-err" role="alert" hidden>Pick the new date.</p></div>
+      <div class="modal-foot pp-foot"><button type="button" class="btn ghost" data-no>Keep current date</button><button type="button" class="btn ask-ok" data-yes>${e.postponed ? "Save date" : "Postpone"} and tell guests</button></div></div>`;
+    document.body.append(back);
+    const headLetters = cutHeadings(back), when = back.querySelector("#pp-date"), err = back.querySelector(".pp-err");
+    const later = () => back.querySelector('[name="pp"]:checked').value === "later";
+    const done = (v) => { headLetters.forEach((l) => l.dispose()); document.removeEventListener("keydown", onKey); back.remove(); resolve(v); };
+    const onKey = (ev) => { if (ev.key === "Escape") done(null); };
+    document.addEventListener("keydown", onKey);
+    back.querySelectorAll('[name="pp"]').forEach((r) => r.addEventListener("change", () => { when.hidden = later(); err.hidden = true; }));
+    back.querySelectorAll("[data-no]").forEach((b) => b.addEventListener("click", () => done(null)));
+    back.querySelector("[data-yes]").addEventListener("click", () => {
+      if (later()) return done({ later: true });
+      if (!when.value || when.value < isoToday() || (!e.postponed && when.value === e.dateFrom)) { err.hidden = false; return; }
+      done({ date: when.value });
+    });
+    when.focus();
   });
 }
 
@@ -401,6 +492,7 @@ function stepper(current) {
 
 // Each step sets this so that clicking a step in the bar keeps what was typed so far
 let saveCurrent = () => {};
+let leaveCheck = async () => true; // a step can hold the host back with a question before they leave it
 
 function persist(step) {
   const list = load();
@@ -420,13 +512,16 @@ function renderCreate(step) {
     <div class="create-head"><h1 class="cut">Create an event</h1><p>Share your event with the PBJ community.</p></div>
     ${stepper(step)}
     <div class="card" id="step"></div>`;
-  app.querySelector("[data-back]").addEventListener("click", () => { saveCurrent(); draft = null; location.hash = "#/"; });
+  // On a narrow screen the step bar scrolls sideways: bring the step you're on into the middle of it
+  const bar = app.querySelector(".stepper"), at = bar.querySelector('[aria-current="step"]');
+  if (at) bar.scrollLeft += at.getBoundingClientRect().left - bar.getBoundingClientRect().left - (bar.clientWidth - at.offsetWidth) / 2;
+  leaveCheck = async () => true;
+  app.querySelector("[data-back]").addEventListener("click", async () => { if (!(await leaveCheck())) return; saveCurrent(); draft = null; location.hash = "#/"; });
   saveCurrent = () => { if (draft.type || draft.reached) persist(step); };
   app.querySelector(".stepper").addEventListener("click", (e) => {
     const b = e.target.closest("[data-go]");
     if (!b || +b.dataset.go === step) return;
-    saveCurrent();
-    location.hash = `#/create/${b.dataset.go}`;
+    leaveCheck().then((ok) => { if (!ok) return; saveCurrent(); location.hash = `#/create/${b.dataset.go}`; });
   });
   const host = app.querySelector("#step");
   if (step === 0) stepType(host);
@@ -451,8 +546,9 @@ function addSaveDraft(host) {
   b.type = "button"; b.className = "btn"; b.id = "save"; b.textContent = "Save draft";
   nav.classList.remove("single"); nav.classList.add("three");
   nav.append(b);
-  b.addEventListener("click", () => {
+  b.addEventListener("click", async () => {
     if (!draft.type) { toast("Pick an event type first, then save your draft"); return; }
+    if (!(await leaveCheck())) return;
     saveCurrent(); toast("Draft saved"); draft = null; location.hash = "#/";
   });
 }
@@ -566,7 +662,11 @@ function openCropModal(src, onDone) {
   document.addEventListener("keydown", onKey);
   back.querySelectorAll("[data-no]").forEach((b) => b.addEventListener("click", close));
   im.onload = () => { nw = im.naturalWidth; nh = im.naturalHeight; layout(false); };
-  im.src = src;
+  // A photo already saved online is fetched as a file first: drawn straight from its web address, the browser
+  // won't let us save the cropped copy
+  if (/^https?:/.test(src)) fetch(src, { cache: "reload" }).then((r) => { if (!r.ok) throw new Error(); return r.blob(); })
+    .then((b) => { im.src = URL.createObjectURL(b); }).catch(() => { toast("Couldn't load that photo. Check your connection and try again."); close(); });
+  else im.src = src;
 
   let drag = null;
   frame.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, ox, oy }; frame.setPointerCapture(e.pointerId); frame.classList.add("grab"); });
@@ -643,6 +743,13 @@ function clean(html) {
 function youtubeEmbed(url) {
   const m = url.match(/(?:youtu\.be\/|youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/))([\w-]{11})/);
   return m ? `<iframe width="560" height="315" src="https://www.youtube-nocookie.com/embed/${m[1]}" title="Video" frameborder="0" allowfullscreen style="max-width:100%"></iframe>` : "";
+}
+
+// The cropped copy is uploaded like any other photo: only web links are kept in a saved event
+function keepCrop(data, done) {
+  if (!account.session) return done(data);
+  toast("Saving the cropped photo…");
+  fetch(data).then((r) => r.blob()).then((b) => uploadImage(account.session, b, "events")).then(done).catch((err) => toast(imageMessage(err)));
 }
 
 // Photos are shrunk before they go in, so a draft stays small
@@ -1304,7 +1411,7 @@ const timeSelects = (id) => `<div class="time-row">${timeCombo(id, "h", "HH")}${
 
 function stepSchedule(host) {
   if (draft.dates?.length) { draft.dateFrom = draft.dates[0]; draft.dateTo = draft.dates[draft.dates.length - 1]; } // older drafts
-  delete draft.dates; draft.dateFrom ??= ""; draft.dateTo ??= ""; draft.start ??= { h: "", m: "" }; draft.end ??= { h: "", m: "" }; draft.showEnd ??= false;
+  delete draft.dates; const cameWith = draft.dateFrom || ""; draft.dateFrom ??= ""; draft.dateTo ??= ""; draft.start ??= { h: "", m: "" }; draft.end ??= { h: "", m: "" }; draft.showEnd ??= false;
   host.innerHTML = `
     <h2 class="section-title cut">Schedule</h2>
     <div class="field" id="f-dates">
@@ -1463,9 +1570,27 @@ function stepSchedule(host) {
   showEnd();
   $("#showend").addEventListener("change", (e) => { draft.showEnd = e.target.checked; showEnd(); refreshSum(); });
 
-  saveCurrent = () => persist(3);
-  $("#prev").addEventListener("click", () => { saveCurrent(); location.hash = "#/create/2"; });
-  $("#next").addEventListener("click", () => {
+  // Changing the date of an event that's already out there also answers a postponement, and asks guests again
+  const wasOn = cameWith, wasTo = draft.dateTo || "";
+  const noteMove = () => {
+    if (!["published", "coming", "soldout"].includes(draft.status) || !draft.dateFrom || draft.dateFrom === wasOn) return;
+    delete draft.postponed; draft.moved = true;
+  };
+  saveCurrent = () => { noteMove(); persist(3); };
+  // Moving the date of a live event asks everyone with a spot (or waiting) whether it still suits them, so say so first
+  let okMove = "";
+  leaveCheck = async () => {
+    if (!["published", "coming", "soldout"].includes(draft.status) || !draft.dateFrom || draft.dateFrom === wasOn || okMove === draft.dateFrom) return true;
+    const g = await guestCount(draft.id), n = g ? g.going + g.waiting + g.asked : 0;
+    if (!n) { okMove = draft.dateFrom; return true; }
+    const yes = await ask({ title: `Move to ${dmy(draft.dateFrom)}?`, message: `${n} ${n === 1 ? "person" : "people"} with a spot, waiting or asking to join will be asked if the new date still works. If you only want to tell them it's postponed for now, use Postpone on My events.`, ok: "Move it", cancel: "Keep the old date" });
+    if (yes === true) { okMove = draft.dateFrom; return true; }
+    if (yes === false) { draft.dateFrom = wasOn; draft.dateTo = wasTo; toast("Kept the old date"); return true; } // leaves without moving it
+    return false; // window closed: stay and decide
+  };
+  $("#prev").addEventListener("click", async () => { if (!(await leaveCheck())) return; saveCurrent(); location.hash = "#/create/2"; });
+  $("#next").addEventListener("click", async () => {
+    if (!(await leaveCheck())) return;
     if (draft.dateFrom && draft.dateFrom < today) { draft.dateFrom = ""; draft.dateTo = ""; }
     if (draft.dateFrom && !draft.dateTo) draft.dateTo = draft.dateFrom;
     label();
@@ -1477,6 +1602,7 @@ function stepSchedule(host) {
     if (bad) { bad.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
     draft.repeat.slots = draft.repeat.slots.filter((t) => t.from && t.st.h && t.st.m);
     if (!draft.repeat.slots.length) draft.repeat.on = false;
+    noteMove();
     persist(4);
     location.hash = "#/create/4";
   });
@@ -2116,7 +2242,7 @@ function stepOrganizer(host) {
   $("#o-msme").addEventListener("input", (e) => { e.target.value = e.target.value.toUpperCase(); $("#of-msme").classList.remove("bad"); });
   $("#o-msme-on").addEventListener("change", (e) => { form.msmeOn = e.target.checked; $("#of-msme").hidden = !form.msmeOn; });
   const paint = () => {
-    list.innerHTML = draft.organizers.length ? `<h3 class="made-h">Organizers</h3>` + draft.organizers.map((o, i) => `<div class="made-row"><div class="made-info"><b>${esc(o.holder)}</b><span class="made-meta">${o.pbj ? `@${esc(o.pbj)} · ` : ""}${esc(o.email)} · ${esc(o.phone)} · ${o.accountType === "current" ? "Current" : o.accountType === "savings" ? "Savings" : ""} ${o.account ? " A/c ••••" + esc(o.account.slice(-4)) : ""}${o.msme ? " · MSME" : ""}</span></div><div class="made-ctl"><button type="button" class="icon-btn danger" data-rm-o="${i}" aria-label="Remove ${esc(o.holder)}" title="Remove"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></div></div>`).join("") : "";
+    list.innerHTML = draft.organizers.length ? `<h3 class="made-h">Organizers</h3>` + draft.organizers.map((o, i) => `<div class="made-row"><div class="made-info"><b>${esc(o.holder)}</b><span class="made-meta">${[o.pbj && `@${esc(o.pbj)}`, o.email && esc(o.email), o.phone && esc(o.phone), [o.accountType === "current" ? "Current" : o.accountType === "savings" ? "Savings" : "", o.account ? "A/c ••••" + esc(o.account.slice(-4)) : ""].filter(Boolean).join(" "), o.msme && "MSME"].filter(Boolean).join(" · ")}</span></div><div class="made-ctl"><button type="button" class="icon-btn danger" data-rm-o="${i}" aria-label="Remove ${esc(o.holder)}" title="Remove"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button></div></div>`).join("") : "";
   };
   paint();
   $("#o-add").addEventListener("click", () => {
@@ -2215,7 +2341,7 @@ function stepReview(host) {
     ${section("Schedule", 3, eventSlots(d).map((sl, i, all) => `<div class="rv-slot">${all.length > 1 ? `<p class="rv-slot-h">Slot ${i + 1}</p>` : ""}<div class="rv-grid four">${field("Start date", dmy(sl.from))}${field("End date", dmy(sl.to))}${field("Start time", hm(sl.st))}${field("End time", hm(sl.en))}</div></div>`).join(""), eventSlots(d).length > 1 ? `(${eventSlots(d).length} slots)` : "")}
     ${section("Tickets", 4, tickets.length ? tickets.map((t) => `<div class="rv-row"><div><b>${esc(t.name)}</b><span>Qty: ${ticketQtyText(t, eventSlots(d).length)}${ticketSlotText(t, eventSlots(d).length) ? ` · ${ticketSlotText(t, eventSlots(d).length)}` : ""}${(t.tag || t.label1) ? ` · ${esc(t.tag || t.label1)}` : ""}${t.includes ? ` · ${esc(t.includes)}` : ""}</span></div><b class="rv-price">${priceOf(t)}</b></div>`).join("") + (eventSlots(d).length > 1 && tickets.length ? `<div class="slot-tot"><p class="slot-tot-h">Tickets per slot</p>${slotTotals(tickets, eventSlots(d).length).map((n, i) => `<div class="slot-line"><div>${esc(slotName(eventSlots(d)[i], i))}</div><strong>${n} tickets</strong></div>`).join("")}</div>` : "") : "<b>—</b>", `(${tickets.length} type${tickets.length === 1 ? "" : "s"})`)}
     ${section("Artists & partners", 5, people.length ? `<div class="rv-people">${people.map((p) => `<div class="pa-person"><span class="avatar" ${p.logo ? `style="background-image:url(${p.logo})"` : ""}>${p.logo ? "" : esc(p.name.trim().slice(0, 1).toUpperCase())}</span><div class="pa-who"><b>${esc(p.name)}</b><span>${p.role}</span></div></div>`).join("")}</div>` : "<b>—</b>", `(${people.length})`)}
-    ${section("Organizer & banking", 6, orgs.length ? orgs.map((o) => `<div class="rv-grid">${field("Organizer name", esc(o.holder))}${field("Email", `<span class="keep">${esc(o.email)}</span>`)}${field("Phone", esc(o.phone))}${o.account ? field("Account type", o.accountType === "current" ? "Current" : o.accountType === "savings" ? "Savings" : "—") + field("Account number", "••••" + esc(o.account.slice(-4))) + field("IFSC", esc(o.ifsc)) : ""}${o.gst ? field("GST no.", esc(o.gst)) : ""}</div>`).join("<hr />") : field("Organizer name", "—"))}
+    ${section("Organizer & banking", 6, orgs.length ? orgs.map((o) => `<div class="rv-grid">${field("Organizer name", esc(o.holder))}${field("Email", o.email ? `<span class="keep">${esc(o.email)}</span>` : "—")}${field("Phone", o.phone ? esc(o.phone) : "—")}${o.account ? field("Account type", o.accountType === "current" ? "Current" : o.accountType === "savings" ? "Savings" : "—") + field("Account number", "••••" + esc(o.account.slice(-4))) + field("IFSC", esc(o.ifsc)) : ""}${o.gst ? field("GST no.", esc(o.gst)) : ""}</div>`).join("<hr />") : field("Organizer name", "—"))}
     ${missing.length
       ? `<div class="notice warn miss"><b>Almost there</b><span>Still needed:</span><ul class="miss-list">${missing.map((m) => `<li><button type="button" class="linkish" data-go-step="${m[2]}">${m[1]}</button></li>`).join("")}</ul></div>`
       : `<p class="notice ready"><b>Ready to submit.</b> After you create the event, you'll choose its status.</p>`}
@@ -2465,6 +2591,8 @@ const clock = (t) => (t && t.h && t.m ? `${t.h}:${t.m}` : "—");
 function renderCoupons(id) {
   const events = load(), ev = events.find((e) => e.id === id);
   if (!ev) { location.hash = "#/"; return; }
+  // Nothing to discount on a free event, so there is no coupons page for it
+  if (!(ev.tickets || []).some((t) => t.paid)) { location.replace("#/"); return; }
   ev.coupons ??= [];
   document.title = "Coupons — PeanutButterJelly.fun";
   let query = "";
@@ -2611,9 +2739,9 @@ function openCouponModal(ev, existing, onSave) {
 // PBJ doesn't sell tickets yet, so every number here is zero. The page is ready for when sales exist.
 const SALES_TABS = [["overview", "Overview"], ["analytics", "Analytics"], ["tickets", "Ticket wise"]];
 // A small graph that draws itself in, then keeps a gentle motion going (stops for people who turn motion off). Shape only for now: it becomes real once there are sales.
-const spark = (color, delay = 0, down = false) => {
-  const pts = down ? "M2 7 L16 12 L30 8 L44 18 L58 13 L76 22" : "M2 22 L16 17 L30 21 L44 11 L58 16 L76 7"; // up for sales, down for refunds
-  const y = down ? 22 : 7;
+const spark = (color, delay = 0, down = false, flat = false) => {
+  const pts = flat ? "M2 22 L76 22" : down ? "M2 7 L16 12 L30 8 L44 18 L58 13 L76 22" : "M2 22 L16 17 L30 21 L44 11 L58 16 L76 7"; // up for sales, down for refunds
+  const y = down || flat ? 22 : 7; // nothing yet: a level line, not a trend
   return `<svg class="spark" viewBox="0 0 80 28" aria-hidden="true" style="--c:${color}; --d:${delay}s"><path class="sp-area" d="${pts} L76 28 L2 28 Z" fill="${color}"/><path class="sp-line" pathLength="100" d="${pts}" fill="none" stroke="${color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><circle class="sp-dot" cx="76" cy="${y}" r="2.6" fill="${color}"/><circle class="sp-ring" cx="76" cy="${y}" r="2.6" fill="none" stroke="${color}" stroke-width="1.5"/></svg>`;
 };
 
@@ -2622,8 +2750,8 @@ function renderSales(id) {
   if (!ev) { location.hash = "#/"; return; }
   document.title = "Sales — PeanutButterJelly.fun";
   let tab = "overview";
-  const st = statusOf(ev), past = isPast(ev);
-  const badge = past ? ["Event ended", "off"] : st === "published" ? ["Event live", "live"] : [STATUSES[st].label, st === "soldout" || st === "cancelled" ? "out" : st === "coming" ? "soon" : "off"];
+  const st = statusOf(ev), past = ended(ev);
+  const badge = st === "cancelled" ? ["Cancelled", "out"] : past ? ["Event ended", "off"] : st === "published" ? ["Event live", "live"] : [STATUSES[st].label, st === "soldout" || st === "cancelled" ? "out" : st === "coming" ? "soon" : "off"];
   app.innerHTML = `
     <div class="sub-head sales-head">
       <button type="button" class="back-pill" data-back>‹ Back</button>
@@ -2633,7 +2761,7 @@ function renderSales(id) {
     <div class="ev-tabs" role="tablist">${SALES_TABS.map(([k, n]) => `<button type="button" role="tab" class="ev-tab" data-tab="${k}">${n}</button>`).join("")}</div>
     <div id="sales-body"></div>`;
   const body = app.querySelector("#sales-body");
-  const tile = (label, value, cap, color, delay = 0, extra = "", down = false) => `<div class="an-tile"><div class="an-top"><span>${label}</span>${spark(color, delay, down)}</div><b class="an-num">${value}</b><small>${cap}</small>${extra}</div>`;
+  const tile = (label, value, cap, color, delay = 0, extra = "", down = false) => `<div class="an-tile"><div class="an-top"><span>${label}</span>${spark(color, delay, down, /^₹?0$/.test(value))}</div><b class="an-num">${value}</b><small>${cap}</small>${extra}</div>`;
   const empty = (title, text) => `<div class="empty"><h2 class="cut" data-fill="var(--brown)" data-shadow="var(--cream)">${title}</h2><p>${text}</p></div>`;
   const draw = () => {
     app.querySelectorAll("[data-tab]").forEach((b) => { const on = b.dataset.tab === tab; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); });
@@ -2862,12 +2990,28 @@ async function drawMap(host) {
 }
 
 /* ---------- Run the event's group chat ---------- */
+// A finished event, set up again as a draft: everything is kept except the dates, which the host picks fresh
+function runAgain(old) {
+  const events = load(), c = JSON.parse(JSON.stringify(old));
+  // pressing it twice picks up the copy already started, instead of piling up look-alike drafts
+  const started = events.find((x) => x.againOf === old.id && statusOf(x) === "draft" && !x.submitted);
+  if (started) { draft = started; location.hash = `#/create/${Math.min(started.step ?? 1, STEPS.length - 1)}`; toast("Opened the copy you already started."); return; }
+  c.id = newId(); c.status = "draft"; c.submitted = false; c.step = 1; c.againOf = old.id;
+  for (const key of ["dateFrom", "dateTo", "saleEndAt", "saleStartAt", "postponed", "moved", "slug", "liveAt"]) delete c[key];
+  if (c.saleEnd) delete c.saleEnd.date;
+  if (c.saleStart) delete c.saleStart.date;
+  if (c.repeat) c.repeat = { ...c.repeat, on: false, slots: [] };
+  events.unshift(c); save(events);
+  draft = c; location.hash = "#/create/1";
+  toast("Copied as a new draft. Pick the new date.");
+}
+
 function renderChat(id, startTab = "", door = false) {
   const ev = load().find((e) => e.id === id);
   if (!ev) { location.hash = "#/"; return; }
-  const st = statusOf(ev), past = isPast(ev);
-  const badge = past ? ["Event ended", "off"] : st === "published" ? ["Event live", "live"] : [STATUSES[st].label, st === "soldout" || st === "cancelled" ? "out" : st === "coming" ? "soon" : "off"];
-  const k = { app, esc, toast, ic, dayLine, badge, ask };
+  const st = statusOf(ev), past = ended(ev);
+  const badge = st === "cancelled" ? ["Cancelled", "out"] : past ? ["Event ended", "off"] : st === "published" ? ["Event live", "live"] : [STATUSES[st].label, st === "soldout" || st === "cancelled" ? "out" : st === "coming" ? "soon" : "off"];
+  const k = { app, esc, toast, ic, dayLine, badge, ask, runAgain };
   if (door) renderCheckIn(k, ev); else renderHostChat(k, ev, startTab);
   cutHeadings();
 }
@@ -2879,13 +3023,13 @@ function route() {
   // A person has one profile, in For You: old links to the dashboard's profile page go there
   if (location.hash === "#/profile" && account.session) { location.replace("/account#/profile"); return; }
   const m = location.hash.match(/^#\/create\/(\d)$/);
-  const ev = location.hash.match(/^#\/event\/([^/]+)\/(coupons|sales|chat|requests|checkin)$/);
+  const ev = location.hash.match(/^#\/event\/([^/]+)\/(coupons|sales|chat|requests|doubts|checkin)$/);
   document.querySelector('[data-nav="list"]').classList.toggle("on", !m);
   if (ev) {
     draft = null;
     // Sponty plans are free, so they have no sales or coupons page: send people to the plan's requests instead
     if ((ev[2] === "sales" || ev[2] === "coupons") && load().find((x) => x.id === ev[1])?.type === "guestlist") { location.hash = `#/event/${ev[1]}/requests`; return; }
-    if (ev[2] === "coupons") renderCoupons(ev[1]); else if (ev[2] === "chat" || ev[2] === "requests") renderChat(ev[1], ev[2] === "requests" ? "requests" : "");
+    if (ev[2] === "coupons") renderCoupons(ev[1]); else if (ev[2] === "chat" || ev[2] === "requests" || ev[2] === "doubts") renderChat(ev[1], ev[2] === "chat" ? "" : ev[2]);
     else if (ev[2] === "checkin") renderChat(ev[1], "", true); else renderSales(ev[1]);
     window.scrollTo({ top: 0 });
   } else if (m) {

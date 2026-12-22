@@ -2203,6 +2203,7 @@ button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
 @media (max-width: 767px) { .cm-av { height: 2.35em; } }
 /* "Riya invited you to PBJ." at the top of the sign-in card */
 .si-inv { margin: 0 0 0.6em; padding: 0.8em 1em; border-radius: 16px; background: var(--bread); color: var(--brown); line-height: 1.4; }
+
 /* A host's rating, gallery and reviews on their profile */
 .pe-rate { margin: 0.8em 0 0; display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; }
 .pe-rate span:not(.rv-stars) { opacity: 0.6; }
@@ -2313,3 +2314,6 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 .ep-st { display: inline-flex; align-items: center; gap: 0.7em; }
 .ep-st:has(.ep-sp) { background: var(--bread); color: var(--brown); }
 .ep-st .ep-sp { font-style: normal; }
+
+/* "Riya invited you to PBJ." at the top of the sign-in card */
+.si-inv { margin: 0 0 0.6em; padding: 0.8em 1em; border-radius: 16px; background: var(--bread); color: var(--brown); line-height: 1.4; }

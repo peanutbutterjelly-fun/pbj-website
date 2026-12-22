@@ -21,6 +21,7 @@
 .ep-tags i { font-style: normal; background: var(--bread); padding: 0.4em 1em; border-radius: 999px; line-height: 1.2; }
 .ep-tags i:first-child { background: var(--ink); color: var(--cream); }
 .ep-info h1 { margin: 0 0 0.5em; font-size: var(--h); line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
+.ep-info h1.cut { line-height: 1.1; }
 
 .ep-facts { margin: 0 0 2.4em; padding: 1.6em 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); display: grid; gap: 1.4em; }
 .ep-facts div { display: grid; grid-template-columns: 6em 1fr; gap: 1.5em; align-items: baseline; }
@@ -61,8 +62,12 @@
 .ep-miss p { margin: 0 0 2em; }
 
 @media (max-width: 991px) {
-  .ep-grid { grid-template-columns: 1fr; gap: 2em; }
-  .ep-media { position: static; }
+  /* One column: the title and category come first, then the photos, then the rest in order */
+  .ep-grid { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .ep-info { display: contents; }
+  .ep-info > h1 { order: -2; margin: 0 0 0.5em; }
+  .ep-info > .ep-top { order: -1; margin-bottom: 1.2em; }
+  .ep-media { position: static; margin-bottom: 2em; }
   .ep-hero { aspect-ratio: 1 / 1; }
 }
 @media (max-width: 767px) {
@@ -395,3 +400,16 @@
 .ep-si-msg { margin: 0; }
 .ep-si-msg[data-tone="bad"] { color: var(--strawberry); }
 .ep-si-msg[data-tone="good"] { color: inherit; }
+#ep-buy.ep-ended, #ep-buy.ep-ended:hover { background: #e6e3d6; border-color: #e6e3d6; color: #6f6857; box-shadow: none; transform: none; animation: none; opacity: 1; filter: none; cursor: default; }
+
+/* A finished event's tickets look like live ones, with a rubber stamp across the middle */
+.ep-tickets li.tk.ended .ep-step button:disabled { opacity: 1; cursor: default; background: transparent; box-shadow: none; transform: none; animation: none; }
+.ep-tickets li.tk.ended .tk-stamp { position: absolute; left: 50%; top: 50%; width: min(17em, 66%); height: auto; transform: translate(-50%, -50%) rotate(-8deg); color: var(--jam); fill: currentColor; font-family: var(--display); font-weight: 800; pointer-events: none; }
+@media (max-width: 767px) { .ep-tickets li.tk.ended .tk-stamp { width: 52%; } }
+
+/* The date moved: ask the guest whether they can still come */
+.ep-moved { margin: 0 0 1.4em; padding: 1.2em 1.3em; border: 2px solid var(--brown); border-radius: 14px; background: var(--card); }
+.ep-moved p { margin: 0.4em 0 0.9em; }
+.ep-moved div { display: flex; flex-wrap: wrap; gap: 0.7em; }
+.ep-moved .ep-link { display: block; margin-top: 0.9em; }
+.ep-moved small { display: block; margin-top: 0.3em; opacity: 0.65; }
