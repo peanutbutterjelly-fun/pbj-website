@@ -307,6 +307,8 @@ def give_back_ticket(event_id: EventId, user: LoggedIn, db: Db) -> dict:
     """Not going any more (or withdrawing a request, or leaving the waiting list): frees the spot and leaves the group chat
     (the host stays in it). A freed spot in a Sponty plan goes to its waiting list."""
     ev = facts(db, event_id, lock=True)
+    if ev is not None:
+        still_to_come(ev)  # a finished event's guest list is a record: guests can't quietly drop off it either
     left = db.execute(
         "update public.tickets set status = 'cancelled' where event_id = %s and user_id = %s and status in ('requested', 'waitlist', 'going') returning status",
         (event_id, user.id)).fetchone()

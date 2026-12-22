@@ -246,5 +246,7 @@ def test_a_finished_plans_guest_list_is_only_a_record(api):
         assert c.post(f"{base}/{ids[who]['ticket_id']}/{action}", headers=token(host)).status_code == 409, action
     assert c.delete(f"{base}/{ids['pr11a']['ticket_id']}/check-in", headers=token(host)).status_code == 409
     assert c.put(f"/api/events/{eid}/auto-approve", json={"on": True}, headers=token(host)).status_code == 409
+    for who in (going, waiting):  # guests can't quietly drop off the record either
+        assert c.delete(f"/api/events/{eid}/ticket", headers=token(who)).status_code == 409
     after = by_handle(c, host, eid)
     assert (after["pr11a"]["status"], after["pr11b"]["status"]) == ("going", "requested")
