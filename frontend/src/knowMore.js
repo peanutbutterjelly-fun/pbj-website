@@ -157,7 +157,7 @@ export function setupKnowMore(panel) {
     const s = slotOf(i);
     c.style.zIndex = String(i === 1 ? 3 : 2);
     c.classList.toggle("front", i === 1);
-    if (instant || calm) { gsap.killTweensOf(c); gsap.set(c, { x: s.x, y: s.y, rotation: s.r, scale: s.s }); } // (set at once, so it can be measured right away)
+    if (instant || calm) { gsap.killTweensOf(c); gsap.set(c, { x: s.x, y: s.y, rotation: s.r, scale: s.s, force3D: false }); } // (set at once, so it can be measured right away)
     else gsap.to(c, { x: s.x, y: s.y, rotation: s.r, scale: s.s, duration: 0.6, ease: "back.out(1.4)", overwrite: "auto" });
   });
   place(true);

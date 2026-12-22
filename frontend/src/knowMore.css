@@ -27,7 +27,7 @@
   position: absolute; left: 50%; top: 54%; width: var(--cw); height: var(--ch);
   margin: calc(var(--ch) / -2) 0 0 calc(var(--cw) / -2);
   border-radius: 22px; background: var(--bg); color: var(--ink);
-  overflow: hidden; cursor: pointer; will-change: transform; outline: none;
+  overflow: hidden; cursor: pointer; outline: none; /* no will-change: it makes Firefox draw the card flat and then tilt that picture, so the side cards look blurry */
 }
 .km-card:focus-visible { outline: 3px solid var(--strawberry); outline-offset: 3px; }
 .km-card.no-ring:focus-visible { outline: none; } /* back from a page by tap or click: no ring */
