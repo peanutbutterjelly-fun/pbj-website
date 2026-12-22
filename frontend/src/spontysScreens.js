@@ -7,7 +7,7 @@ import { openPost, myPosts, TYPES, shortDate, postsLive, postsFor, morePosts, po
 import { EVENTS } from "./eventsData.js";
 import { apiCall, currentSession } from "./auth.js";
 import { upcoming, priceNum, lookUp, searchPicks, words, stepOutside, STEPS } from "./assistant.js";
-import { PEOPLE, SAMPLE_REVIEWS, ACCOUNT_TYPES, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf, addPerson } from "./people.js";
+import { PEOPLE, ACCOUNT_TYPES, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf, addPerson } from "./people.js";
 import { initEvents } from "./spontysEvents.js";
 import { picksLoaded, livePicks } from "./featured.js";
 import { initChats } from "./spontysChats.js";
@@ -378,8 +378,7 @@ export function initScreens(k) {
       apiCall(s, "/api/me/following").then((r) => { if (back.isConnected) paint([...sample(r), ...r]); }).catch(() => { if (back.isConnected) say("Couldn't load this list. Check your connection and try again."); });
       return;
     }
-    if (personBy("@" + slug.toLowerCase())) say(`${name || "This person"} is a sample profile, so these numbers are made up. Real followers show up here once real people join.`);
-    else if (!s) say("Sign in to see this list.");
+    if (!s) say("Sign in to see this list.");
     else apiCall(s, `/api/people/${encodeURIComponent(slug)}/${kind}`).then((r) => {
       if (!back.isConnected) return;
       if (r.private) return say("This profile is private.");
@@ -571,8 +570,7 @@ export function initScreens(k) {
       ${listsBlock()}
       <div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>
       ${peopleStrip(suggest(6))}
-      </aside></div>
-      <p class="sp-sub fd-note">Sample people and events for now. The real ones arrive with PBJ's hosts.</p>`;
+      </aside></div>`;
     ev.bindOwn(app.querySelector(".fd-didgo") || document.createElement("div"), renderFeed);
     app.querySelectorAll("[data-frsel]").forEach((b) => b.addEventListener("click", () => { frSel = frSel === b.dataset.frsel ? null : b.dataset.frsel; if (frSel) frOpen.add(frSel); renderFeed(); }));
     app.querySelectorAll("[data-fropen]").forEach((b) => b.addEventListener("click", () => { const h = b.dataset.fropen; frOpen.has(h) ? frOpen.delete(h) : frOpen.add(h); renderFeed(); }));
@@ -848,7 +846,7 @@ export function initScreens(k) {
     const posts = pe.real ? (srv && !srv.private ? srv.posts : []) : POSTS.filter((po) => po.by === h);
     const view = ptab[h] || (posts.length ? "posts" : hosted.length ? "hosted" : "attended"), on = isF(h), plans = POSTS.filter((po) => po.by === h && po.plan);
     const hp = pe.real ? hostPage(slug.toLowerCase(), slug, () => { if (location.hash.toLowerCase().startsWith("#/u/" + slug.toLowerCase())) renderPerson(slug); })
-      : { card: { private: false, account_type: pe.type || "person", ratings: pe.rating ? 1 : 0, rating: pe.rating || null }, gallery: { photos: [] }, reviews: { reviews: (SAMPLE_REVIEWS[h] || []).map(([st, note, by, ev]) => ({ stars: st, note, handle: by.slice(1), full_name: personBy(by)?.name, event_title: ev, event_id: null })), ratings: (SAMPLE_REVIEWS[h] || []).length } }; // sample people: the same screen, with their sample type and rating and nothing to show in Gallery or Reviews
+      : { card: { private: false, account_type: pe.type || "person", ratings: 0, rating: null }, gallery: { photos: [] }, reviews: { reviews: [], ratings: 0 } };
     const sect = (t, rows) => rows.length ? `<h3 class="pe-h">${t}</h3><div class="fd-results">${rows.map(evRow).join("")}</div>` : "";
     app.innerHTML = `${backLink("← Back to the thread")}<div class="pe-cols"><div class="pe-left">
       <section class="sp-card sp-head pe-head"><div class="pe-av">${zoomable(bread({ name: pe.name, photo: avatar }), avatar, pe.name)}</div><div class="pe-info">

@@ -4,13 +4,11 @@ import { lastDayOf } from "./eventsStore.js";
 //   Plans:   Requests, Updates, Question, Doubts, Going.
 // Same rules as the member chat (see chats.js): only the host posts, members answer a quick question or send a private doubt.
 // Email and text counts show who an update WILL reach. Nothing is sent by email or text yet.
-import { PEOPLE } from "./people.js";
 import { apiReady } from "./auth.js";
 import { mountAfter } from "./afterEvent.js";
 import { postServerUpdate, askServerQuestion, closeServerQuestion, dismissServerDoubt, loadGuests, decideGuest, setAutoApprove } from "./chatSync.js";
-import { answerParts, chatById, ensureHostChat, addSampleGuests, postUpdate, askQuestion, closeQuestion, openQuestion, tally, plannerNotes, pendingDoubts, dismissDoubt, receiveDoubt, reach, onChats, CHAT_LIFE_DAYS, attendees, checkIn, checkInByCode, postSystem, clearSuggestion, canEdit, pinUpdate, editUpdate, retractUpdate, EDIT_WINDOW_MIN, planRequests, planAuto, setPlanAuto, spotsLeft, receiveRequest, decideRequest, removeFromPlan, closesAt, isClosed } from "./chats.js";
+import { answerParts, chatById, ensureHostChat, postUpdate, askQuestion, closeQuestion, openQuestion, tally, plannerNotes, pendingDoubts, dismissDoubt, reach, onChats, CHAT_LIFE_DAYS, attendees, checkIn, checkInByCode, postSystem, clearSuggestion, canEdit, pinUpdate, editUpdate, retractUpdate, EDIT_WINDOW_MIN, planRequests, planAuto, setPlanAuto, spotsLeft, decideRequest, removeFromPlan, closesAt, isClosed } from "./chats.js";
 
-const SAMPLE_DOUBTS = ["Is there parking nearby?", "I might be 10 minutes late, is that okay?", "Can I bring a friend who hasn't booked?"];
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago"; };
 const fmt = (d) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const isPlan = (ev) => ev.type === "guestlist";
@@ -93,7 +91,7 @@ export function renderHostChat(k, ev, startTab) {
   const reachStrip = (c) => { const r = reach(c);
     if (plan) return `<div class="hc-stats one">${stats([[r.inApp, "In the app", "Instant"]]).replace(/^<div class="hc-stats">|<\/div>$/g, "")}</div><p class="hc-note hc-plan-note">Sponty plans work only in the app. Nobody's email or phone is shared.</p>`;
     return stats([[r.inApp, "In the app", "Instant"], [r.email, "By email", "Not sent yet", 1], [r.sms, "By text", "Not sent yet", 1]]); };
-  const noOne = `<div class="empty hc-empty"><h2>${plan ? "Nobody has joined yet" : "Nobody has a ticket yet"}</h2><p>${plan ? "People you accept show up here." : "Ticket holders show up here."}</p></div>${apiReady() ? "" : `<p class="hc-demo"><button type="button" class="btn small ghost" data-sample>Demo: add sample ${plan ? "people" : "guests"}</button></p>`}`;
+  const noOne = `<div class="empty hc-empty"><h2>${plan ? "Nobody has joined yet" : "Nobody has a ticket yet"}</h2><p>${plan ? "People you accept show up here." : "Ticket holders show up here."}</p></div>`;
 
   const results = (c, q, action = "") => { const t = tally(q), total = t.reduce((n, o) => n + o.n, 0) || 1, notes = plannerNotes(c, q.id);
     return `<div class="hc-opts">${t.map((o) => `<div class="hc-opt"><span class="hc-fill" style="width:${Math.round((o.n / total) * 100)}%"></span><span>${esc(o.label)}</span><b>${o.n}</b></div>`).join("")}</div>
@@ -146,8 +144,7 @@ export function renderHostChat(k, ev, startTab) {
         ${pend.length ? `<p class="hc-note">Press Answer to reply to a doubt. Everyone gets the same update.</p>
           <ul class="hc-dl">${pend.map((d) => `<li data-doubt="${esc(d.id)}"><div class="hc-dq"><b>${esc(who(d.from))}</b> <i>${ago(d.at)}</i><em>${esc(d.text)}</em></div><span class="hc-acts"><button type="button" class="hc-link" data-dismiss="${esc(d.id)}"${lock}>Set aside</button><button type="button" class="btn small" data-reply="${esc(d.id)}" aria-pressed="false"${lock}>Answer</button></span></li>`).join("")}</ul>
           <form id="hc-ans"><fieldset${lock}><textarea name="a" maxlength="600" placeholder="Your update for everyone" aria-label="Your update for everyone"></textarea><p class="hc-err" id="hc-aerr" role="alert" hidden></p><div class="hc-row"><small><span id="hc-an">0</span>/600</small><button type="submit" class="btn small">Post update to everyone</button></div></fieldset></form>`
-          : `<p class="hc-none">No doubts yet.</p>`}
-        ${!apiReady() && c.members.some((m) => m.handle !== "me") ? `<p class="hc-demo"><button type="button" class="hc-link" data-doubts>Demo: add sample doubts</button></p>` : ""}</section>`;
+          : `<p class="hc-none">No doubts yet.</p>`}</section>`;
     },
     guests(c) {
       const all = appPeople(c, plan);
@@ -171,7 +168,7 @@ export function renderHostChat(k, ev, startTab) {
           <div><h3 class="hc-lab">Accepted (${acc.length})</h3>
             ${acc.length ? `<ul class="hc-reqs">${acc.map((q) => who(q, "", `<button type="button" class="hc-link" data-rem="${esc(q.id)}"${lock}>Remove</button>`)).join("")}</ul>` : `<p class="hc-none">No one yet.</p>`}</div>
         </div>
-        <p class="hc-demo">${dec ? `${dec} declined` : ""}${closed || isOver(ev) || apiReady() ? "" : `${dec ? " · " : ""}<button type="button" class="hc-link" data-samplereq>Demo: add sample requests</button>`}</p></section>`;
+        ${dec ? `<p class="hc-demo">${dec} declined</p>` : ""}</section>`;
     },
   };
   const tidy = (t) => esc(t).replace(/\n{2,}/g, "\n").trim();
@@ -191,8 +188,6 @@ export function renderHostChat(k, ev, startTab) {
     await loadGuests(ev.id); toast(done); paint(true); return true;
   };
   const wire = (c) => {
-    body.querySelector("[data-sample]")?.addEventListener("click", () => { addSampleGuests(id, plan); toast("Sample people added"); });
-    body.querySelector("[data-doubts]")?.addEventListener("click", () => { const m = c.members.filter((x) => x.handle !== "me"); SAMPLE_DOUBTS.slice(0, Math.min(3, m.length)).forEach((t, i) => receiveDoubt(id, m[i].handle, t)); });
     // Updates
     const upd = body.querySelector("#hc-upd");
     if (upd) {
@@ -284,7 +279,6 @@ export function renderHostChat(k, ev, startTab) {
     body.querySelectorAll("[data-acc]").forEach((b) => b.addEventListener("click", () => { if (viaServer) return answer(b, "accept", "Accepted. They're in the chat"); if (!decideRequest(ev.id, b.dataset.acc, true, cap)) toast("The plan is full"); else toast("Accepted. They're in the chat"); }));
     body.querySelectorAll("[data-dec]").forEach((b) => b.addEventListener("click", () => { if (viaServer) return answer(b, "decline", "Declined"); decideRequest(ev.id, b.dataset.dec, false, cap); toast("Declined"); }));
     body.querySelectorAll("[data-rem]").forEach((b) => b.addEventListener("click", async () => { if (await ask({ title: "Remove this person?", message: "They leave the plan's chat and the spot opens up.", ok: "Remove" })) { if (viaServer) return answer(b, "remove", "Removed"); removeFromPlan(ev.id, b.dataset.rem, cap); toast("Removed"); } }));
-    body.querySelector("[data-samplereq]")?.addEventListener("click", () => { const have = new Set(planRequests(ev.id).map((q) => q.handle)); PEOPLE.filter((p) => !have.has(p.handle)).slice(0, 4).forEach((p) => receiveRequest(ev.id, { handle: p.handle, name: p.name }, cap)); });
     }
   };
   const paint = (force = false) => {
