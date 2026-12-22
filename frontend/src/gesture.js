@@ -22,9 +22,9 @@ window.addEventListener("wheel", (e) => {
   last = size;
 }, { capture: true, passive: true });
 window.addEventListener("touchstart", () => id++, { capture: true, passive: true });
-// a drag with the mouse counts once it has actually moved, so that a plain click is not mistaken for a scroll
+// a drag with the mouse or a pen counts once it has actually moved, so that a plain click is not mistaken for a scroll
 let down = null;
-window.addEventListener("pointerdown", (e) => (down = e.pointerType === "mouse" ? e.clientY : null), { capture: true, passive: true });
+window.addEventListener("pointerdown", (e) => (down = e.pointerType !== "touch" ? e.clientY : null), { capture: true, passive: true });
 window.addEventListener("pointerup", () => (down = null), { capture: true, passive: true });
 window.addEventListener("pointermove", (e) => {
   if (down === null || !e.buttons || Math.abs(e.clientY - down) < 6) return;
