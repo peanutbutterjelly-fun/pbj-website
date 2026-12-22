@@ -1,6 +1,6 @@
 // One event's own page (/e/<name>-<id>; the older /event.html?id=<id> still works). Reads the event from the database (src/eventsStore.js): anyone can open a listed event,
 // and the host can also preview their own drafts. Everything the host typed is escaped or cleaned before it goes on the page.
-import { fetchEvent, fetchVenue, fetchListedEvents, safeImg as remoteImg, LISTED, eventPath, eventIdFromUrl, locationHidden } from "./eventsStore.js";
+import { fetchEvent, fetchVenue, fetchListedEvents, safeImg as remoteImg, LISTED, eventPath, eventIdFromUrl, locationHidden, isoToday, lastDayOf } from "./eventsStore.js";
 import { currentSession, authReady, apiReady, apiCall } from "./auth.js";
 import { openSigninCard } from "./signinCard.js";
 import { qrSvg } from "./qr.js";
@@ -567,7 +567,8 @@ function show(e, others = []) {
 
 // The date moved after this person booked: ask whether they can still make it
 async function askAboutNewDate(e) {
-  if (!apiReady() || !e.moved || e.postponed || e.status === "cancelled") return;
+  const gone = lastDayOf(e) && lastDayOf(e) < isoToday(); // already happened: nothing to still come to
+  if (!apiReady() || !e.moved || e.postponed || e.status === "cancelled" || gone) return;
   const session = await currentSession().catch(() => null);
   if (!session) return;
   const url = `/api/events/${encodeURIComponent(e.id)}`;
