@@ -178,10 +178,10 @@ def friend_planning(db: Connection, user_id: UUID, event_id: str) -> int:
     told. Never for a private profile or a private attended list, and never for Sponty plans or women-only events.
     """
     return db.execute(
-        """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
+        """insert into public.notifications (user_id, event_id, kind, body, dedupe_key, actor_id)
            select f.follower_id, e.id, 'friend_activity',
                   left(coalesce(nullif(btrim(me.full_name), ''), me.handle, 'Someone') || ' is going to ' || (e.data->>'title') || ' too', 300),
-                  'friendplan:' || me.id || ':' || e.id
+                  'friendplan:' || me.id || ':' || e.id, me.id
            from public.follows f
            join public.follows back on back.follower_id = f.followee_id and back.followee_id = f.follower_id
            join public.profiles me on me.id = f.followee_id
@@ -211,8 +211,8 @@ def friend_posted(db: Connection, post_id: UUID) -> int:
     line and cut to 80 characters (public.host_words); the author is named by their handle, which is letters and digits only.
     """
     return db.execute(
-        """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
-           select f.follower_id, ev.id, 'friend_activity', left('@' || me.handle || ' posted: ' || public.host_words(p.title), 300), 'post:' || p.id
+        """insert into public.notifications (user_id, event_id, kind, body, dedupe_key, actor_id)
+           select f.follower_id, ev.id, 'friend_activity', left('@' || me.handle || ' posted: ' || public.host_words(p.title), 300), 'post:' || p.id, me.id
            from public.posts p
            join public.profiles me on me.id = p.author_id
            join public.follows f on f.followee_id = p.author_id

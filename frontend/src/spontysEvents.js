@@ -7,6 +7,7 @@ import { EVENTS } from "./eventsData.js";
 import { PAST, PEOPLE, BADGES, personBy, isPast, hostOfEvent } from "./people.js";
 import { hasTicket, hasTicketFor, chatIdForEvent } from "./chats.js";
 import { rsvpState, takeTicket, giveBackTicket, ticketCard } from "./chatSync.js";
+import { rememberJoin } from "./joinFlow.js";
 import { commentsSection } from "./comments.js";
 import { today } from "./assistant.js";
 import { enhanceDates } from "./datepick.js";
@@ -129,7 +130,7 @@ export function initEvents(k) {
     const inApp = !firstPage(); // only step back when the last page was inside the app, never off the site
     const back = e.mine ? "← Back to profile" : inApp ? "← Back" : "← Back to the thread";
     app.innerHTML = `<a class="back" href="${e.mine ? "#/profile" : "#/"}" data-back>${back}</a>
-      <section class="ep-hero" style="${cover(e) ? (e.spot ? "" : `background-image:url('${esc(cover(e))}')`) : `background:${PAPER[e.paper] || "var(--bread)"};color:${ink(e)}`}">${cover(e) && e.spot ? `<img class="ep-cover" src="${esc(cover(e))}" alt="" style="${spotStyle(e.spot)}" />` : ""}<span class="ep-emoji">${cover(e) ? "" : emoji(e)}</span><span class="ep-st">${past ? "Past event" : "Coming up"}</span></section>
+      <section class="ep-hero" style="${cover(e) ? (e.spot ? "" : `background-image:url('${esc(cover(e))}')`) : `background:${PAPER[e.paper] || "var(--bread)"};color:${ink(e)}`}">${cover(e) && e.spot ? `<img class="ep-cover" src="${esc(cover(e))}" alt="" style="${spotStyle(e.spot)}" />` : ""}<span class="ep-emoji">${cover(e) ? "" : emoji(e)}</span>${past || e.type === "guestlist" ? `<span class="ep-st">${e.type === "guestlist" ? `<i class="ep-sp">Sponty plan</i>` : ""}${past ? "Past event" : ""}</span>` : ""}</section>
       <div class="ep-side"><header class="ep-head"><h1 class="cut">${esc(e.title)}</h1><p class="ep-meta">${when(e)}${e.time ? " · " + esc(e.time) + (e.endTime ? " – " + esc(e.endTime) : "") : ""} · ${esc(e.area || "Mumbai")} · ${esc(e.price || "Free")}</p>
         <div class="ep-tiles"><div><span>When</span><b>${when(e)}</b></div>${e.time ? `<div><span>Time</span><b>${esc(e.time)}${e.endTime ? " – " + esc(e.endTime) : ""}</b></div>` : ""}<div><span>Where</span><b>${esc(e.area || "Mumbai")}</b></div><div><span>Price</span><b>${esc(e.price || "Free")}</b></div></div>
         <div class="ep-host">${e.mine || (host && me.handle && host.handle.toLowerCase() === ("@" + me.handle).toLowerCase().replace("@@", "@")) ? `<a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(me.name || "You")}</b><small>Hosted by you</small></span>` : host ? `<a class="ep-hav" href="#/u/${esc(host.handle.slice(1))}">${bread({ name: host.name })}</a><span><span class="ep-nm"><a class="th-name" href="#/u/${esc(host.handle.slice(1))}">${esc(host.name)}</a>${fBtn(host.handle)}</span><span class="ep-idrow"><small>${esc(host.handle)}</small>${bdg(host.badge)}</span></span>` : e.hostName ? `<div class="ep-hav">${bread({ name: e.hostName })}</div><span><b>${esc(e.hostName)}</b><small>Host</small></span>` : ""}</div></header>
@@ -144,7 +145,11 @@ export function initEvents(k) {
       ${who.length ? `<div class="ep-who">${who.map((p) => `<a href="#/u/${esc(p.handle.slice(1))}" title="${esc(p.name)}">${bread({ name: p.name })}</a>`).join("")}</div>` : ""}
       ${e.real ? `<section class="cm" id="cm-slot"></section>` : ""}`;
     app.querySelectorAll("[data-went]").forEach((b) => b.addEventListener("click", () => openWent(id, () => renderEvent(id))));
-    if (e.real) { commentsSection(app.querySelector("#cm-slot"), e.eventId, account); if (/[?&]c=1/.test(location.hash)) setTimeout(() => app.querySelector("#cm-slot")?.scrollIntoView({ block: "start" }), 50); } // comments on a host's real event
+    if (e.real) { // comments on a host's real event; ?c=<comment id> (a bell note) scrolls to that comment once loaded, ?c=1 just to the comments
+      const c = Number((location.hash.match(/[?&]c=(\d+)/) || [])[1]) || 0;
+      commentsSection(app.querySelector("#cm-slot"), e.eventId, account, { focus: c > 1 ? c : 0 });
+      if (c) setTimeout(() => app.querySelector("#cm-slot")?.scrollIntoView({ block: "start" }), 50);
+    }
     // A real, finished event: the turnout is the number the host ticked in at the door, not a guess
     // (the line is found before asking, so if the person moves to another event meanwhile, this count lands nowhere)
     const turnout = app.querySelector("#ep-turnout");
@@ -176,6 +181,10 @@ export function initEvents(k) {
         else if (st.open) slot.innerHTML = `<button type="button" class="btn" data-take>${st.waitlist ? (st.spots_left === 0 ? "Join the waiting list" : "I'm in") : "Reserve a spot"}</button>${st.spots_left != null && !(st.waitlist && st.spots_left === 0) ? `<span class="ep-left">${st.spots_left} spot${st.spots_left === 1 ? "" : "s"} left</span>` : ""}${link}`;
         else return;
         slot.querySelector("[data-take]")?.addEventListener("click", async (b) => {
+          // joining needs an account with a name: remember this plan, walk them through sign-in and the
+          // basic-info step, and the join finishes by itself when they're done (resumeJoin in spontys.js)
+          if (account.configured() && !account.isSignedIn()) { rememberJoin({ ev: e.eventId, hash: "#/e/" + evId(e) }); account.openSheet("Sign in to grab your spot. We'll bring you right back."); return; }
+          if (account.isSignedIn() && !profile().name) { rememberJoin({ ev: e.eventId, hash: "#/e/" + evId(e) }); toast("First, tell people who you are"); location.hash = "#/edit"; return; }
           b.currentTarget.disabled = true;
           const r = await takeTicket(e.eventId);
           toast(r.ok ? (r.status === "requested" ? "Request sent!" : r.status === "waitlist" ? "You're on the list" : "You're in!") : r.message);

@@ -35,7 +35,7 @@ const heroOpen = playHeroOpen({ hero: document.querySelector(".hero"), mascot, l
 // Heavy background work (the About letters) waits until the loading screen and the sandwich opening are both finished, so they never stutter
 let introDone;
 const afterIntro = new Promise((res) => (introDone = res));
-playIntro({ lenis, onDone: () => heroOpen.start(introDone) });
+playIntro({ lenis, onDone: (skipped) => heroOpen.start(introDone, skipped) });
 
 setupEvents(document.querySelector('[data-panel="events"]')); // the paper-cut headline (the old ticket lineup is parked in events.js, unused for now)
 setupLoop(document.querySelector('[data-panel="list"]'), lenis); // the looping sections at the top of List Your Event
@@ -80,20 +80,6 @@ document.addEventListener("pointerdown", () => document.documentElement.classLis
 
 // Know More's "See events" opens a tab by name
 document.addEventListener("pbj-tab", (e) => folders.open(e.detail));
-
-// "Join the list" jumps smoothly to the signup
-document.querySelectorAll('a[href^="#"]').forEach((link) =>
-  link.addEventListener("click", (e) => {
-    e.preventDefault();
-    lenis.scrollTo(link.getAttribute("href"), { offset: -40 });
-  })
-);
-
-// Signups aren't connected yet (that's a later step)
-document.querySelector(".signup-form").addEventListener("submit", (e) => {
-  e.preventDefault();
-  document.querySelector(".form-note").hidden = false;
-});
 
 // About: the PBJ letters are heavy (three 3D scenes built from photos), so a light picture of them shows at once and the
 // 3D ones come in over it. On computers they load quietly a few seconds after the page opens (or at once if someone opens

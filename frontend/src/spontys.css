@@ -1061,7 +1061,7 @@ h2.ep-h[data-ic="star"]::before { background-image: url("data:image/svg+xml;utf8
 
 /* Someone's profile: photo on the left, pushed up level with the name; everything else in the column under the name, evenly spaced */
 .pe-head { align-items: start; }
-.pe-av .sp-avatar { width: 11em; height: 11.7em; }
+.pe-av .sp-avatar { width: 14em; height: 14.9em; }
 .pe-av .sp-avatar text { font-size: 42px; }
 .pe-info { display: grid; gap: 1.3em; min-width: 0; }
 .pe-info > *, .pe-info .sp-name h1 { margin: 0; }
@@ -1072,7 +1072,7 @@ h2.ep-h[data-ic="star"]::before { background-image: url("data:image/svg+xml;utf8
 .pe-counts b { margin: 0; }
 .pe-info .pe-btns { margin: 0; }
 .back { display: inline-block; margin: 0.8em 0 0.6em; }
-@media (max-width: 767px) { .pe-av .sp-avatar { width: 8em; height: 8.5em; } .pe-info .sp-counts.pe-counts { justify-content: center; } .pe-info { justify-items: center; text-align: center; } }
+@media (max-width: 767px) { .pe-av .sp-avatar { width: 10em; height: 10.6em; } .pe-info .sp-counts.pe-counts { justify-content: center; } .pe-info { justify-items: center; text-align: center; } }
 @media (max-width: 767px) { .pe-info .sp-name { justify-content: center; } .pe-info .sp-name h1 { text-align: center; } .pe-av { justify-self: center; } }
 
 /* Desktop profile of someone else: photo + name on top, everything else spread across the full width below */
@@ -1882,6 +1882,10 @@ body > .toast { bottom: calc(env(safe-area-inset-bottom, 0px) + max(6.5rem, 7.6e
 .cm-count { opacity: 0.6; }
 .cm-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.8em; }
 .cm-item { display: grid; grid-template-columns: 2.6em minmax(0, 1fr) auto; gap: 0.9em; align-items: start; background: var(--card); border: 1px solid var(--line); border-radius: 22px; padding: 0.8em 1em; }
+/* The comment a bell note points at: a jam border, and a wash of jam that fades out (just the border when motion is off) */
+.cm-item.cm-hit { border-color: var(--jam, #C2184F); animation: cm-hit 2.4s ease-out both; }
+@keyframes cm-hit { 0%, 40% { background: color-mix(in srgb, var(--jam, #C2184F) 12%, var(--card)); } 100% { background: var(--card); } }
+@media (prefers-reduced-motion: reduce) { .cm-item.cm-hit { animation: none; } }
 .cm-av { display: grid; place-items: center; width: 2.6em; height: 2.6em; border-radius: 50%; object-fit: cover; background: var(--bread); color: var(--brown); text-decoration: none; }
 .cm-who { margin: 0 0 0.3em; } .cm-who a { color: inherit; font-weight: 700; text-decoration: none; } .cm-who small { opacity: 0.6; }
 .cm-text { margin: 0; overflow-wrap: anywhere; text-align: left; }
@@ -2166,6 +2170,40 @@ button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
 .sp .fd-signin :is(p, .btn) { font-size: calc(var(--u) * 0.75); line-height: 1.2; letter-spacing: normal; }
 .sp .fd-signin p { margin: 1em 0 1.4em; text-align: justify; }
 
+/* The one-step note on Edit profile while a plan join is waiting to be finished */
+.sp-resume { background: var(--bread, #ffe386); color: var(--brown, #463721); border-radius: 0.8em; padding: 0.75em 1em; margin: 0 0 0.5em; }
+
+/* Replies under a comment (src/comments.js): indented, with "View N replies" when a thread has two or more */
+.cm-thread { display: grid; gap: 0.6em; }
+.cm-act { margin: 0.4em 0 0; }
+.cm-rep, .cm-tog { border: 0; background: none; cursor: pointer; font: inherit; font-size: 0.85em; color: var(--jam); padding: 0.4em 0.2em; min-height: 2.4em; }
+.cm-rep:hover, .cm-tog:hover { text-decoration: underline; }
+.cm-tog { justify-self: start; margin-left: 1.6em; }
+.cm-replies { list-style: none; margin: 0 0 0 1.6em; padding: 0 0 0 1em; border-left: 2px solid var(--line); display: grid; gap: 0.6em; }
+.cm-reply { border-radius: 18px; grid-template-columns: 2.1em minmax(0, 1fr) auto; }
+.cm-reply .cm-av { width: 2.1em; height: 2.1em; }
+.cm-host { background: var(--bread); color: var(--ink); border-radius: 6px; padding: 0.05em 0.5em; font-size: 0.8em; font-weight: 700; text-transform: uppercase; }
+.cm-btns { display: flex; gap: 0.5em; }
+@media (prefers-reduced-motion: no-preference) { .cm-replies { animation: cm-in .2s ease-out; } @keyframes cm-in { from { opacity: 0; transform: translateY(-4px); } } }
+@media (max-width: 767px) { .cm-replies { margin-left: 0.8em; padding-left: 0.7em; } .cm-tog { margin-left: 0.8em; } }
+
+/* Messages: events you're in / your events, centred under the title like the For you tabs */
+.mg-tabs { justify-content: center; gap: 3.4em; margin: 0 0 2em; flex-wrap: wrap; }
+.mg-tabs button .bl-dot { font-size: 0.6em; margin-left: 0.3em; vertical-align: middle; }
+/* Messages heading: truly centred and the same size as "Ask FUN" on phones and tablets */
+@media (max-width: 991px) {
+  .fd-top.msg { grid-template-columns: 1fr auto 1fr; }
+  .fd-top.msg h1 { font-size: calc(var(--h) * 1.05); }
+}
+
+
+/* Profile pictures are always bread shaped */
+.cm-av { border-radius: 0; height: 2.8em; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.cm-reply .cm-av { height: 2.25em; }
+@media (max-width: 767px) { .cm-av { height: 2.35em; } }
+/* "Riya invited you to PBJ." at the top of the sign-in card */
+.si-inv { margin: 0 0 0.6em; padding: 0.8em 1em; border-radius: 16px; background: var(--bread); color: var(--brown); line-height: 1.4; }
+
 /* A host's rating, gallery and reviews on their profile */
 .pe-rate { margin: 0.8em 0 0; display: flex; flex-wrap: wrap; gap: 0.5em; align-items: center; }
 .pe-rate span:not(.rv-stars) { opacity: 0.6; }
@@ -2271,5 +2309,11 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 /* text boxes and dropdown buttons: the border itself turns orange instead of a thick ring */
 .sp-in:focus, .sp-form input:focus, .sp-form textarea:focus, .dd-btn:focus-visible, .dp-btn:focus-visible, .dp.open .dp-btn,
 .sp-form .hs-field input:focus, .fb-form textarea:focus { outline: none; border-color: #F0A830; }
+
+/* A Sponty plan says so in the pill on its cover */
+.ep-st { display: inline-flex; align-items: center; gap: 0.7em; }
+.ep-st:has(.ep-sp) { background: var(--bread); color: var(--brown); }
+.ep-st .ep-sp { font-style: normal; }
+
 /* "Riya invited you to PBJ." at the top of the sign-in card */
 .si-inv { margin: 0 0 0.6em; padding: 0.8em 1em; border-radius: 16px; background: var(--bread); color: var(--brown); line-height: 1.4; }

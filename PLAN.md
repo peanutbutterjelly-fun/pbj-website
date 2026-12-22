@@ -20,12 +20,7 @@ Six folder tabs: **Home, Events, About, List Your Event, Meet Our Hosts, Know Mo
 
 **Home** (top to bottom)
 1. Loading screen (first visit only): jelly-purple screen with "ooze the fun" swirls into a gooey hole like a jelly black hole, then the hero swirls back out of the hole
-2. Hero: our mascot, front and centre, with a "Join the list" button
-3. Short intro that spins into view as people scroll
-4. What PBJ is all about
-5. Pre-launch host lineup
-6. Early perks
-7. Email signup, then the Instagram link and "stay tuned for dates"
+2. Hero: our mascot, front and centre. Home ends here; scrolling on past the built sandwich opens Events.
 
 **Events:** "PBJ-approved events happening around you until we mine exclusive hidden gems for you."
 - Curated picks from around Mumbai (not everything), filterable by neighbourhood, price (low to high), date and category
@@ -60,7 +55,6 @@ Decided by the owner on 8 Dec 2026. All three are needed for launch.
 - [ ] **Say it in the terms:** how PBJ may use members' photos on its socials, and how to switch it off. The terms and privacy pages still have to be written (Settings > Legal says "coming soon").
 
 ## Where Email Signups Go
-- **Home:** at the bottom, plus a "Join the list" button in the hero that jumps to it (guest list)
 - **Events:** "Get notified about events like this" on each event card (guest list)
 - **List Your Event:** host interest signup (hosts and partners list)
 - **Our Secret:** a "reach out" contact button instead of a signup
