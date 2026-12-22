@@ -209,12 +209,13 @@ export function initScreens(k) {
   // "People to follow": real members ranked by the server (trending, plus people close to your own likes, saves, plans and follows).
   // The sample people are only a stand-in when the server can't be reached.
   let realPeople = null, peopleLoading = false;
+  let suggesting = Promise.resolve();
   const loadSuggested = () => {
-    const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, ""); if (!base || peopleLoading) return;
+    const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, ""); if (!base || peopleLoading) return suggesting;
     peopleLoading = true;
     const go = currentSession().catch(() => null).then((s) => (s ? apiCall(s, "/api/suggested-people?limit=12") : fetch(base + "/api/suggested-people?limit=12").then((r) => (r.ok ? r.json() : Promise.reject(r)))));
-    go.then((r) => { realPeople = (r.people || []).map((h) => Object.assign(addPerson(h), { reason: h.reason })).filter(Boolean); if (/^(#\/?(feed)?|)$/.test(location.hash)) renderFeed(); })
-      .catch(() => {}).finally(() => { peopleLoading = false; });
+    return (suggesting = go.then((r) => { realPeople = (r.people || []).map((h) => Object.assign(addPerson(h), { reason: h.reason })).filter(Boolean); if (/^(#\/?(feed)?|)$/.test(location.hash)) renderFeed(); })
+      .catch(() => {}).finally(() => { peopleLoading = false; }));
   };
   /** Whoever's invite link brought you here goes first, until you follow them. */
   const suggest = (n) => {
@@ -321,29 +322,50 @@ export function initScreens(k) {
   const backLink = (fallback) => fromFind ? `<a class="back" href="${esc(fromFind)}" data-back-people>← Back to find people</a>` : `<a class="back" href="#/">${fallback}</a>`;
   /* ---------- Find people (the person+ button on Messages) ---------- */
   function openPeople() {
-    const people = PEOPLE.map((pe) => ({ name: pe.name, handle: pe.handle, badge: pe.badge }));
+    const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
     const back = document.createElement("div"); back.className = "pp-back";
     back.innerHTML = `<div class="pp-card" role="dialog" aria-modal="true" aria-label="Find people"><h2 class="pp-title cut">Find people</h2><button type="button" class="pp-x" aria-label="Close">${ic("close", "1.6em")}</button>
-      <div class="pp-list" aria-live="polite"><p class="pp-tag">Find your friends, and their friends, and everyone else!</p></div>
-      <label class="pp-bar"><input type="search" placeholder="Search" aria-label="Search people by name" autocomplete="off" /></label></div>`;
+      <div class="pp-list" aria-live="polite"></div>
+      <label class="pp-bar"><input type="search" placeholder="Search by name or @handle" aria-label="Search people by name" autocomplete="off" maxlength="60" /></label></div>`;
     document.body.append(back);
     let letters = k.cut ? k.cut(back) : []; // the title is cut like the site's headlines
     const list = back.querySelector(".pp-list"), input = back.querySelector("input");
+    const row = (p) => { const on = isF(p.handle); return `<div class="pp-row"><a class="pp-av" href="#/u/${esc(p.handle.slice(1))}" data-close>${bread({ name: p.name, photo: p.photo })}</a><a class="pp-who" href="#/u/${esc(p.handle.slice(1))}" data-close><b>${esc(p.name)}</b><small>${esc(p.handle)}</small>${p.private ? `<small class="pp-role">Private account</small>` : badgeOf(p.badge) ? `<small class="pp-role">${esc(BADGES[badgeOf(p.badge)].label)}</small>` : ""}</a><button type="button" class="pp-follow ${on ? "on" : ""}" data-h="${esc(p.handle)}" aria-pressed="${on}">${on ? "Following" : "Follow"}</button></div>`; };
+    const tag = (t) => `<p class="pp-tag">${esc(t)}</p>`;
+    const inviteBtn = `<p class="pp-invite"><button type="button" class="btn small" data-invite>Invite your friends</button></p>`;
+    const show = (head, people) => { list.innerHTML = (head ? tag(head) : "") + people.map(row).join("") + inviteBtn; };
+    const known = () => PEOPLE.map((pe) => ({ name: pe.name, handle: pe.handle, badge: pe.badge }));
+    // Before a search: the people suggested to you. With the server: the answer is everyone it knows, not only the ones seen on this visit.
+    const start = () => show("Find your friends, and their friends, and everyone else!", (base ? realPeople || [] : known()));
+    let asked = 0, wait = 0; // only the newest search may draw
     const paint = (q) => {
-      const t = q.trim().toLowerCase().replace(/^@/, "");
-      const fol = follows(), hits = people.filter((p) => p.name.toLowerCase().includes(t) || p.handle.toLowerCase().includes(t));
-      list.innerHTML = hits.length ? hits.map((p) => { const on = fol.includes(p.handle); return `<div class="pp-row"><a class="pp-av" href="#/u/${esc(p.handle.slice(1))}" data-close>${bread({ name: p.name })}</a><a class="pp-who" href="#/u/${esc(p.handle.slice(1))}" data-close><b>${esc(p.name)}</b><small>${esc(p.handle)}</small>${badgeOf(p.badge) ? `<small class="pp-role">${esc(BADGES[badgeOf(p.badge)].label)}</small>` : ""}</a><button type="button" class="pp-follow ${on ? "on" : ""}" data-h="${esc(p.handle)}" aria-pressed="${on}">${on ? "Following" : "Follow"}</button></div>`; }).join("") : `<p class="pp-tag">No one found. Try a different name.</p>`;
+      clearTimeout(wait);
+      const n = ++asked, t = q.trim().replace(/^@/, "").toLowerCase();
+      if (!base) { // a copy of the site without the server: only the people this visit already knows
+        const hits = known().filter((p) => p.name.toLowerCase().includes(t) || p.handle.toLowerCase().includes(t));
+        return t && !hits.length ? show("No one by that name yet.", []) : t ? show("", hits) : start();
+      }
+      if (t.length < 2) return start();
+      wait = setTimeout(() => {
+        list.innerHTML = tag("Searching…");
+        currentSession().catch(() => null)
+          .then((s) => (s ? apiCall(s, `/api/people?q=${encodeURIComponent(t)}`) : fetch(`${base}/api/people?q=${encodeURIComponent(t)}`).then((r) => (r.ok ? r.json() : Promise.reject(r)))))
+          .then((r) => { if (n !== asked || !back.isConnected) return; const hits = r.people.map((h) => ({ name: h.full_name || h.handle, handle: "@" + h.handle, badge: h.badge, private: h.private, photo: h.avatar_url })); show(hits.length ? "" : "No one by that name yet.", hits); })
+          .catch(() => { if (n === asked && back.isConnected) show("Couldn't search just now. Check your connection and try again.", []); });
+      }, 250);
     };
     paint("");
     if (resumeQ) { input.value = resumeQ; resumeQ = ""; paint(input.value); } // coming back from a profile: your search is still there
+    if (base && realPeople === null) loadSuggested().then(() => { if (back.isConnected && input.value.trim().length < 2) start(); });
     input.addEventListener("input", () => paint(input.value));
     list.addEventListener("click", (e) => {
+      if (e.target.closest("[data-invite]")) return void invite();
       if (e.target.closest("[data-close]")) { if (e.target.closest("a[href^=\"#/u/\"]")) fromFind = location.hash; fromFindQ = input.value; close(); return; }
       const b = e.target.closest("[data-h]"); if (!b) return;
       const set = new Set(follows()); set.has(b.dataset.h) ? set.delete(b.dataset.h) : set.add(b.dataset.h); write(FOLLOW, [...set]);
       const on = set.has(b.dataset.h); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.textContent = on ? "Following" : "Follow";
     });
-    const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); };
+    const close = () => { clearTimeout(wait); document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); };
     const onKey = (e) => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
     back.querySelector(".pp-x").addEventListener("click", close);
