@@ -1447,7 +1447,8 @@ a.acct-btn { display: grid; place-items: center; text-align: center; text-decora
 /* Sign in opens in the middle of the screen, over a soft dim. Tapping the dim (or Escape) closes it. */
 .tb-layer .tb-pop.tb-acct { position: fixed; top: 50%; left: 50% !important; translate: -50% -50%; width: 19em; transform-origin: center; }
 .tb-layer:has(.tb-acct:not([hidden]))::before { content: ""; position: fixed; inset: 0; background: rgba(70, 55, 33, 0.35); pointer-events: auto; }
-@media (max-width: 767px) { .tb-layer .tb-pop.tb-acct { top: 50%; width: calc(100vw - 2.4rem); } }
+/* phones: the folder tabs and menu fill the top, so the box is centred in the space between the menu and the bottom of the screen */
+@media (max-width: 767px) { .tb-layer .tb-pop.tb-acct { top: calc(50% + (var(--bar) + var(--topbar-h)) / 2 - 8px); width: calc(100vw - 2.4rem); } }
 /* A bit bigger on computers */
 @media (min-width: 768px) {
   .tb-layer .tb-pop.tb-acct { font-size: 1.3em; padding: 1.3em 1.1em 1.1em; }
