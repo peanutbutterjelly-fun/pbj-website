@@ -18,7 +18,7 @@ from tests.test_events_chats import api, as_person, event, person, token  # noqa
 PASSWORD = "correct horse battery staple"
 
 
-def login(user="pbj-admin", password=PASSWORD) -> dict:
+def login(user="drish@peanutbutterjelly.fun", password=PASSWORD) -> dict:
     return {"Authorization": "Basic " + base64.b64encode(f"{user}:{password}".encode()).decode()}
 
 
@@ -36,7 +36,7 @@ def test_only_the_back_office_login_gets_in(admin):
     member = person(pg, "admmember1")
     for headers in ({}, token(member), login(password="wrong"), login(user="admin")):  # a normal member's login isn't enough
         assert c.get("/api/admin/overview", headers=headers).status_code == 401
-    assert c.post("/api/admin/login", headers=login()).json() == {"ok": True, "username": "pbj-admin"}
+    assert c.post("/api/admin/login", headers=login()).json() == {"ok": True, "username": "drish@peanutbutterjelly.fun"}
     assert c.get("/api/admin/overview", headers=login()).json()["people"] >= 1
 
 
