@@ -1,19 +1,14 @@
 # PBJ backend
 
-The server for PeanutButterJelly.fun, built with [FastAPI](https://fastapi.tiangolo.com/) (Python). This is a starter for now: one health check route, settings, and a test.
+The server for PeanutButterJelly.fun, built with [FastAPI](https://fastapi.tiangolo.com/) (Python): accounts and profiles, tickets and waiting lists, group chats with questions and doubts, posts and comments, notifications and reminders, postponing, after-event thanks, and the back office.
 
 ## Run it
 
-```bash
-cd backend
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements-dev.txt
-cp .env.example .env
-uvicorn app.main:app --reload
-```
+**Use `../run_local.sh` (at the repo root).** It starts a local database and sign-in (Supabase in Docker), this server and the website together, and touches nothing live. `./run_local.sh seed` fills it with dummy data; `./run_local.sh check` must pass before a PR.
 
-Then open http://localhost:8000/api/health (should say `{"status":"ok"}`) or http://localhost:8000/docs for the interactive API page (only when `API_DOCS=true` is in your `.env`; it is always off on the live server).
+Never point local development at the live Supabase (AGENTS.md). Running uvicorn by hand works too, but only with a local `DATABASE_URL` — `.env.example` deliberately has no real addresses to copy.
+
+Once running, http://localhost:8000/api/health should say `{"status":"ok"}`; http://localhost:8000/docs is the interactive API page (only when `API_DOCS=true` is in your `.env`; it is always off on the live server).
 
 ## Routes so far
 
@@ -40,6 +35,13 @@ Then open http://localhost:8000/api/health (should say `{"status":"ok"}`) or htt
   - `GET /api/me/notifications` (newest first, with the unread count) and `POST /api/me/notifications/read` (optional `{"ids": [...]}`, else all): what happened to my asks and my plans. Only ever your own.
 - Group chats (one per event, opened when the first guest gets in; only the host posts): `GET /api/me/chats`, `GET /api/chats/{id}` (`?after=<message id>` for newer ones), `POST /api/chats/{id}/read`, `PUT /api/chats/{id}/hidden` with `{"hidden": false}` (show my first name to the others going; everyone starts hidden, the host always sees everyone), and for the host `POST /api/chats/{id}/updates` with `{"body": "…"}`. People are shown by name, handle and photo, never by account id.
 - The events themselves are made, edited, published and cancelled in the dashboard, straight through Supabase (not through these routes).
+- **Chat questions and doubts** (`chat_talk.py`): the host asks quick questions members answer; members send the host private doubts.
+- **Postpone** (`events.py` + the `tell_event_postponed` trigger): moving a date tells the chat and asks each guest "can you still come?".
+- **After the event** (`after_event.py`): a one-time thank-you to those who came, within 30 days.
+- **Comments** (`comments.py`): on events and posts, with replies and author notifications.
+- **Host pages** (`host_pages.py`): a host's public rating, gallery and reviews.
+- **Community & signals** (`community.py`, `signals.py`): leads forms and the event-interest counters.
+- **Back office** (`admin.py`): staff-only moderation, people, events, reports and broadcasts, behind its own login.
 
 The backend connects to the database as its owner, so Supabase's row level security doesn't protect it: every route must check who is asking (`LoggedIn` in `app/auth.py`). Database changes live in `../supabase/migrations/` (see `../supabase/README.md`).
 
