@@ -5,7 +5,7 @@ import { scrollId } from "./gesture.js";
 const phoneQuery = window.matchMedia("(max-width: 767px)");
 
 // Folder tabs. Computers: click opens. Phones: first tap peeks, second tap opens.
-export function setupTabs({ onSwitch, hold } = {}) {
+export function setupTabs({ onSwitch, hold, heading } = {}) {
   const tabs = [...document.querySelectorAll(".tab")];
   const panels = [...document.querySelectorAll(".panel")];
   let current = "home";
@@ -87,8 +87,19 @@ export function setupTabs({ onSwitch, hold } = {}) {
   // else, and moving the grid takes a deliberate gesture: computers and laptops hold Shift and scroll (the grid handles
   // that), phones use one finger to drag the grid and three fingers to change folder.
   const EDGE = 40; // smooth scrolling is still easing over the last few pixels
-  const atEdge = (dir) =>
-    current === "hosts" || (dir > 0 ? window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - EDGE : window.scrollY <= EDGE);
+  // where the page was already heading before this scroll added to it (read before the smooth scrolling hears of it)
+  let ahead = null;
+  window.addEventListener("wheel", () => (ahead = heading?.() ?? null), { capture: true, passive: true });
+  window.addEventListener("touchstart", () => (ahead = heading?.() ?? null), { capture: true, passive: true });
+  // Smooth scrolling is still gliding into the end when the next scroll often arrives. That scroll counts too, as long as
+  // the page is already heading for the end (`ahead`) and is close enough for the end to be in view.
+  const atEdge = (dir) => {
+    if (current === "hosts") return true;
+    const end = document.documentElement.scrollHeight - window.innerHeight;
+    const left = (y) => (dir > 0 ? end - y : y); // how far is still to go
+    const now = left(window.scrollY);
+    return now <= EDGE || (now <= window.innerHeight * 0.4 && left(ahead ?? window.scrollY) <= EDGE);
+  };
   // a box that scrolls by itself (a list, a window) keeps the scroll while it still has somewhere to go
   const inScroller = (el, dir) => {
     for (; el instanceof Element && el !== document.body && el !== document.documentElement; el = el.parentElement) {
