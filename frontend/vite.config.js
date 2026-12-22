@@ -42,6 +42,8 @@ export default defineConfig({
   // letters never fail with "Outdated Optimize Dep" after a restart
   optimizeDeps: { include: ["three", "three/examples/jsm/environments/RoomEnvironment.js", "three/examples/jsm/utils/BufferGeometryUtils.js"] },
   build: {
+    // three.js loads lazily (src/main.js): no preload hint either, so phones don't fetch it before the page is usable
+    modulePreload: { resolveDependencies: (url, deps) => deps.filter((d) => !d.includes("three")) },
     rollupOptions: {
       input: { main: resolve(import.meta.dirname, "index.html"), magazine: resolve(import.meta.dirname, "magazine.html"), dashboard: resolve(import.meta.dirname, "dashboard.html"), event: resolve(import.meta.dirname, "event.html"), backoffice: resolve(import.meta.dirname, "backoffice.html"), account: resolve(import.meta.dirname, "account.html"), pbj: resolve(import.meta.dirname, "pbj.html"), peanutp3d: resolve(import.meta.dirname, "peanutp3d.html"), butter3dglossy: resolve(import.meta.dirname, "butter3dglossy.html"), jellyhero3d: resolve(import.meta.dirname, "jellyhero3d.html") },
     },
