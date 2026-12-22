@@ -89,8 +89,8 @@ document.addEventListener("pointerdown", () => document.documentElement.classLis
 document.addEventListener("pbj-tab", (e) => folders.open(e.detail));
 
 // About: the PBJ letters are heavy (three 3D scenes built from photos), so a light picture of them shows at once and the
-// 3D ones come in over it. On computers they load quietly a few seconds after the page opens (or at once if someone opens
-// About first). On phones they wait until someone touches the letters, so the page stays quick and the text animates smoothly.
+// 3D ones come in over it. They load only once About is open: loading them quietly while Home was still opening made
+// the sandwich stutter. On phones they also wait until someone touches the letters.
 {
   const about = document.querySelector('[data-panel="about"]'), frame = about?.querySelector(".about-pbj"), still = about?.querySelector(".about-pbj-still"), box = about?.querySelector(".about-image");
   const load = () => { if (frame && !frame.src) frame.src = frame.dataset.src; };
@@ -104,11 +104,10 @@ document.addEventListener("pbj-tab", (e) => folders.open(e.detail));
     if (lite) {
       box?.addEventListener("pointerdown", load, { once: true });
     } else {
-      if (!about.hidden) load();
-      new MutationObserver(() => { if (!about.hidden) load(); }).observe(about, { attributes: true, attributeFilter: ["hidden"] });
-      const preload = () => (window.requestIdleCallback ? requestIdleCallback(load, { timeout: 4000 }) : load());
-      if (document.readyState === "complete") setTimeout(preload, 3000);
-      else addEventListener("load", () => setTimeout(preload, 3000), { once: true });
+      // a moment after the folder opens, so its glide stays smooth
+      const soon = () => { if (!about.hidden) setTimeout(load, 1200); };
+      soon(); // (a refresh can bring you straight back to About)
+      new MutationObserver(soon).observe(about, { attributes: true, attributeFilter: ["hidden"] });
     }
   }
 }
