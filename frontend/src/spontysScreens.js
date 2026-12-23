@@ -1,6 +1,7 @@
 // Spontys dashboard screens: For You feed, Search, Messages and the "+" menu (modelled on Corner's app, see INSPIRATION.md).
 // The events come from src/eventsData.js (the same sample lineup as the Events tab). Hosts, lists and "what you missed" are built from them.
 // Nothing is sent anywhere yet: saves, likes and follows are kept in this browser (localStorage).
+import { fetchMyChatEvents } from "./eventsStore.js";
 import { openComments, commentsSection } from "./comments.js";
 import { needVerified } from "./verify.js";
 import { openPost, myPosts, TYPES, shortDate, postsLive, postsFor, morePosts, postNote, eventHref, openPhotos } from "./spontysPost.js";
@@ -87,6 +88,29 @@ export function initScreens(k) {
   // the cover photo when the host added one, else a coloured tile; a Sponty plan says so beside its kind
   const evThumb = (e, glyph) => (safeImg(e.photos?.[0]) ? `<span class="fd-thumb ph" style="background-image:url('${esc(safeImg(e.photos[0]))}')"></span>` : `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${glyph}</span>`);
   const evCat = (e) => `${e.type === "guestlist" ? '<span class="bd bd-type">Sponty</span> ' : ""}${esc(e.category)}`;
+  const goneCovers = new Map(); // event id -> the cover of an event that has left the lineup ("" when it has none or the read failed)
+  const goneWanted = new Set();
+  const goneThumb = (id, glyph) => {
+    const url = safeImg(goneCovers.get(id) || "");
+    if (url) return `<span class="fd-thumb ph" style="background-image:url('${esc(url)}')"></span>`;
+    if (!goneCovers.has(id)) {
+      if (!goneWanted.size) setTimeout(readGoneCovers);
+      goneWanted.add(id);
+    }
+    return `<span class="fd-thumb" data-gone="${esc(id)}" style="background:var(--bread);color:var(--brown)">${glyph}</span>`;
+  };
+  function readGoneCovers() {
+    const ids = [...goneWanted];
+    goneWanted.clear();
+    ids.forEach((id) => goneCovers.set(id, ""));
+    fetchMyChatEvents(ids).then((rows) => {
+      rows.forEach((r) => goneCovers.set(r.id, r.images?.[0] || ""));
+      app.querySelectorAll("[data-gone]").forEach((el) => {
+        const url = safeImg(goneCovers.get(el.dataset.gone) || "");
+        if (url) { el.className = "fd-thumb ph"; el.removeAttribute("style"); el.style.backgroundImage = `url('${url}')`; el.textContent = ""; }
+      });
+    }).catch(() => {});
+  }
   const evCard = (e) => `<div class="fd-ev" data-t="${esc(e.title)}">${evThumb(e, `${esc(e.title.slice(0, 1))}`)}
     <span class="fd-ev-t"><b>${evGo(e)}</b><em>${evCat(e)}</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)}</small></span>
     ${rxBtn(e)}</div>`;
@@ -154,7 +178,7 @@ export function initScreens(k) {
     const past = real ? (real_ev && isPast(real_ev) ? real_ev : null) : !ev && po.ref ? PAST.find((e) => e.title === po.ref) : null;
     const meta = [po.area, po.when ? shortDate(po.when) : po.event?.day ? shortDate(po.event.day) : "", po.spots ? po.spots + " spots" : ""].filter(Boolean).join(" · ");
     const card = ev ? evCard(ev) : past ? pastRow(past)
-      : real && po.event ? `<a class="fd-ev" href="${esc(eventHref(po.event))}"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.event.title || po.title)}</b><em>${po.type === "plan" ? '<span class="bd bd-type">Sponty plan</span>' : "Event"}</em><small>${esc(meta)}</small></span><span></span></a>`
+      : real && po.event ? `<a class="fd-ev" href="${esc(eventHref(po.event))}">${goneThumb(po.event.id, t.em)}<span class="fd-ev-t"><b>${esc(po.event.title || po.title)}</b><em>${po.type === "plan" ? '<span class="bd bd-type">Sponty plan</span>' : "Event"}</em><small>${esc(meta)}</small></span><span></span></a>`
       : `<${po.type === "plan" ? `a href="${po.eventId ? "#/e/db-" + esc(po.eventId) : "#/plan/" + esc(po.id)}"` : "div"} class="fd-ev"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.title)}</b><em>${po.type === "plan" ? '<span class="bd bd-type">Sponty plan</span>' : esc(t.label)}</em><small>${esc(meta)}</small></span><span></span></${po.type === "plan" ? "a" : "div"}>`;
     const tags = [RATE[po.rate], ...(po.vibes || []), ...(po.tags?.length ? po.tags : po.buddy ? ["👯 Looking for a buddy"] : [])].filter(Boolean);
     const go = ev || past ? `#/e/${evId(ev || past)}` : real && po.event ? eventHref(po.event) : "";
@@ -739,7 +763,7 @@ export function initScreens(k) {
     let run = 0, shown = [], first = true, asked = ""; // a newer question cancels the older one
     const live = () => { if (!fs.classList.contains("live")) { fs.classList.add("live"); paint(fitView([])); } window.scrollTo({ top: 0 }); };
     const bot = () => { const d = document.createElement("div"); d.className = "as-bot"; res.append(d); return d; };
-    const evBig = (e, n) => `<article class="fs-ev" data-n="${n}" data-t="${esc(e.title)}"><div class="fs-art" style="background:${PAPER[e.paper] || "var(--bread)"}"><span>${KIND[e.kind] || "✨"}</span><b>${n}</b></div>
+    const evBig = (e, n) => `<article class="fs-ev" data-n="${n}" data-t="${esc(e.title)}">${safeImg(e.photos?.[0]) ? `<div class="fs-art ph" style="background-image:url('${esc(safeImg(e.photos[0]))}')"><b>${n}</b></div>` : `<div class="fs-art" style="background:${PAPER[e.paper] || "var(--bread)"}"><span>${KIND[e.kind] || "✨"}</span><b>${n}</b></div>`}
       <div class="fs-info"><h3>${evGo(e)}</h3><em>${evCat(e)}</em><small><span>${esc(e.area)}</span> · <span>${esc(e.price)}</span> · <span>${when(e)}</span> · <span>${esc(e.time)}</span></small></div>${rxBtn(e)}</article><p class="fs-blurb">${esc(e.blurb)}</p>`;
     const setChips = (events, q) => {
       const out = []; if (events[0]) out.push(`more ${events[0].category.toLowerCase()}`);
