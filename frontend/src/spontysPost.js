@@ -11,7 +11,7 @@ import "./post.css";
 import { needVerified } from "./verify.js";
 import { EVENTS } from "./eventsData.js";
 import { PAST } from "./people.js";
-import { PREFIX, read, write, esc, safeImg, safeUrl } from "./spontysStore.js";
+import { PREFIX, read, write, esc, safeImg, safeUrl, findByKey, keyOf } from "./spontysStore.js";
 import { apiReady, currentSession, apiCall, fetchMe } from "./auth.js";
 import { uploadImage, removeImages, imageMessage } from "./images.js";
 import { saveEvents, deleteEvents } from "./eventsStore.js";
@@ -29,7 +29,7 @@ const listFor = (type, rate) => (type === "went" ? (rate === "fav" ? "fav" : rat
 const dropPlace = (post) => {
   const list = listFor(post.type, post.rate), all = read(PLACES, []);
   // Newer posts remember the list entry they made; older ones (and posts read from the account) are matched by the event's name and the list.
-  const mine = (x) => (post.placeId ? x.id === post.placeId : x.src === post.title && x.list === list);
+  const mine = (x) => (post.placeId ? x.id === post.placeId : (x.src === (post.refId || post.title) || x.src === post.title) && x.list === list);
   if (list && all.some(mine)) write(PLACES, all.filter((x) => !mine(x)));
 };
 /** Deletes a post kept in this browser, and takes its event back out of its list.
@@ -48,14 +48,14 @@ export const removePost = (id) => {
 /** True when posts live on the server (it is set up on this copy of the site). Reading them needs a sign-in. */
 export const postsLive = () => apiReady();
 const session = () => currentSession().catch(() => null);
-/** A real event from the lineup by its name (a post's ref), or null for the made-up sample ones. */
-const realEvent = (title) => (title ? EVENTS.find((e) => e.real && e.eventId && e.title === title) || null : null);
+/** A real event from the lineup by its key (a post's refId, or its name on older posts), or null for the made-up sample ones. */
+const realEvent = (key) => { const e = findByKey(key); return e?.real && e.eventId ? e : null; };
 /** A post from the server in the shape the cards use (the same shape as a post kept in this browser, plus who wrote it). */
 export const fromServer = (p) => ({
   id: String(p.id), server: true, type: p.kind, title: p.title || "", area: p.area || "", text: p.body || "",
   photos: (p.photos || []).map(safeImg).filter(Boolean), link: p.link && safeUrl(p.link).startsWith("https://") ? safeUrl(p.link) : "",
   rate: p.rating || "", vibes: p.vibes || [], buddy: !!p.buddy, tags: p.tags?.length ? p.tags : undefined, at: Date.parse(p.created_at) || Date.now(), edited: p.edited_at ? Date.parse(p.edited_at) : 0,
-  mine: !!p.mine, by: p.by || {}, event: p.event || null, ref: p.event?.title || null, key: p.comment_key || "post:" + p.id,
+  mine: !!p.mine, by: p.by || {}, event: p.event || null, ref: p.event?.title || null, refId: p.event?.id ? "db-" + p.event.id : null, key: p.comment_key || "post:" + p.id,
   hidden: !!p.hidden, hiddenReason: p.hidden_reason || "",
 });
 
@@ -134,7 +134,7 @@ export function moveLocalPosts() {
           const up = await uploadPhotos(s, (p.photos || []).slice(0, MAX_PHOTOS)); made = up.made;
           const link = safeUrl(p.link || ""), body = { kind: p.type, title: String(p.title || "").slice(0, 80).trim() || "My post", body: String(p.text || "").slice(0, 280), area: p.area ? String(p.area).slice(0, 40) : null,
             rating: p.type === "went" && p.rate ? p.rate : null, vibes: (p.vibes || []).slice(0, 3).map((v) => String(v).slice(0, 40)), buddy: !!p.buddy, tags: (p.tags || []).slice(0, 8).map((v) => String(v).slice(0, 40)),
-            link: link.startsWith("https://") ? link : null, photos: up.urls, event_id: realEvent(p.ref)?.eventId || null };
+            link: link.startsWith("https://") ? link : null, photos: up.urls, event_id: realEvent(p.refId || p.ref)?.eventId || null };
           try { await send(s, body); } catch (e) { if (e.status === 404 && body.event_id) await send(s, { ...body, event_id: null }); else throw e; } // the event is gone: keep the post without it
           write(KEY, myPosts().filter((x) => x.id !== p.id)); moved++;
         } catch (e) {
@@ -314,12 +314,12 @@ export function openPost(opts) {
   const prev = document.activeElement;
   const t0 = today();
   const picks = [
-    ...EVENTS.filter((e) => e.date >= t0).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, photo: safeImg((e.photos || [])[0] || ""), past: false })),
+    ...EVENTS.filter((e) => e.date >= t0).sort((a, b) => a.date.localeCompare(b.date)).map((e) => ({ key: keyOf(e), title: e.title, kind: e.kind, area: e.area, date: e.date, photo: safeImg((e.photos || [])[0] || ""), past: false })),
     ...PAST.map((e) => ({ title: e.title, kind: e.kind, area: e.area, date: e.date, photo: safeImg((e.photos || [])[0] || ""), past: true })),
   ];
   const st = { type: "went", ref: null, title: "", area: AREAS[0], rate: "", vibes: [], tags: [], place: "", when: "", time: "", spots: 8, text: "", link: "", photos: [], big: [], made: null };
   // Editing one of your own posts: start from what it already says.
-  if (edit) Object.assign(st, { type: edit.type, ref: edit.ref || null, title: edit.title, area: edit.area || AREAS[0], rate: edit.rate || "", vibes: (edit.vibes || []).slice(), tags: (edit.tags || (edit.buddy ? [GOING[0]] : [])).slice(), ...(edit.area && !AREAS.includes(edit.area) ? { area: "Other", place: edit.area } : {}), time: edit.time || "", when: edit.when || "", spots: edit.spots || 8, text: edit.text || "", link: edit.link || "", photos: (edit.photos || []).slice() });
+  if (edit) Object.assign(st, { type: edit.type, ref: edit.ref || null, refId: edit.refId || null, title: edit.title, area: edit.area || AREAS[0], rate: edit.rate || "", vibes: (edit.vibes || []).slice(), tags: (edit.tags || (edit.buddy ? [GOING[0]] : [])).slice(), ...(edit.area && !AREAS.includes(edit.area) ? { area: "Other", place: edit.area } : {}), time: edit.time || "", when: edit.when || "", spots: edit.spots || 8, text: edit.text || "", link: edit.link || "", photos: (edit.photos || []).slice() });
 
   const back = document.createElement("div");
   back.className = "po-back";
@@ -372,8 +372,8 @@ export function openPost(opts) {
     q.addEventListener("input", draw); draw();
     list.addEventListener("click", (e) => {
       const b = e.target.closest(".po-row"); if (!b) return; // (a name typed into the search is kept to 80 characters, like the name box)
-      if (b.dataset.i !== undefined) { const x = picks[+b.dataset.i]; Object.assign(st, { ref: x.title, title: x.title, area: AREAS.includes(x.area) ? x.area : "Other", place: AREAS.includes(x.area) ? "" : x.area || "", type: x.past ? "went" : "going" }); }
-      else Object.assign(st, { ref: null, title: b.dataset.own.slice(0, 80), type: "went" });
+      if (b.dataset.i !== undefined) { const x = picks[+b.dataset.i]; Object.assign(st, { ref: x.title, refId: x.key || null, title: x.title, area: AREAS.includes(x.area) ? x.area : "Other", place: AREAS.includes(x.area) ? "" : x.area || "", type: x.past ? "went" : "going" }); }
+      else Object.assign(st, { ref: null, refId: null, title: b.dataset.own.slice(0, 80), type: "went" });
       stepWrite();
     });
     q.focus({ preventScroll: true });
@@ -491,16 +491,16 @@ export function openPost(opts) {
       }
       if (host && !wasHost && !(await needVerified(st.type === "host" ? "host" : "plan"))) { say("Verify your identity to post this kind of event."); return; }
       if (live) return saveLive(title, story, link, host);
-      const post = { id: newId(), type: st.type, title, ref: st.ref, area: placeOf(), text: story, photos: st.photos.slice(), link: link ? safeUrl(link) : "",
+      const post = { id: newId(), type: st.type, title, ref: st.ref, refId: st.refId || null, area: placeOf(), text: story, photos: st.photos.slice(), link: link ? safeUrl(link) : "",
         rate: st.type === "went" ? st.rate : "", vibes: st.type === "went" ? st.vibes.slice() : [], tags: st.type === "going" ? st.tags.slice() : [], buddy: st.type === "going" && st.tags.includes(GOING[0]),
         when: host ? st.when : "", time: host ? st.time : "", spots: host ? st.spots : 0, at: Date.now() };
       if (edit) { post.id = edit.id; post.at = edit.at; post.edited = Date.now(); }
       // The same event also lands in the right list on the profile. The post remembers that entry, so deleting the post can take it out again.
-      const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: placeOf(), list, src: title } : null;
+      const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: placeOf(), list, src: st.refId || title } : null;
       if (place) post.placeId = place.id;
       if (!write(KEY, edit ? myPosts().map((x) => (x.id === edit.id ? post : x)) : [post, ...myPosts()])) { say("Couldn't save. The browser storage is full, so try fewer photos."); return; }
-      const gone = edit ? edit.title : title; // an edit may have changed the name, so clear the old list entry too
-      if (list || edit) writePlaces([...(place ? [place] : []), ...places().filter((x) => x.src !== title && x.src !== gone)]);
+      const src = st.refId || title, gone = edit ? edit.refId || edit.title : src; // an edit may have changed the event, so clear the old list entry too
+      if (list || edit) writePlaces([...(place ? [place] : []), ...places().filter((x) => x.src !== src && x.src !== gone)]);
       close(); toast(edit ? "Saved ✓" : "Posted ✓"); onSaved?.(post);
     }
 
@@ -520,16 +520,16 @@ export function openPost(opts) {
           madeFor.set(again, st.made);
         }
         const up = await uploadPhotos(s, st.photos); made = up.made;
-        const ev = st.made ? null : realEvent(st.ref);
+        const ev = st.made ? null : realEvent(st.refId || st.ref);
         const body = { kind: st.type, title, body: story, area: placeOf().slice(0, 40) || null, rating: st.type === "went" ? st.rate || null : null, vibes: st.type === "went" ? st.vibes.slice() : [],
           buddy: st.type === "going" && st.tags.includes(GOING[0]), tags: st.type === "going" ? st.tags.slice(0, 8) : [], link: link ? safeUrl(link) : null, photos: up.urls };
         if (!edit) body.event_id = st.made ? st.made.id : ev?.eventId || null;
         const post = await send(s, body, edit?.id);
         if (edit) removeImages(s, (edit.photos || []).filter((u) => !up.urls.includes(u))); // photos taken off the post
         // The same event also lands in the right list on the profile (and "I went" on a real event that has started marks it attended)
-        const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: placeOf(), list, src: title } : null;
-        const gone = edit ? edit.title : title;
-        if (list || edit) writePlaces([...(place ? [place] : []), ...places().filter((x) => x.src !== title && x.src !== gone)]);
+        const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: placeOf(), list, src: st.refId || title } : null;
+        const src = st.refId || title, gone = edit ? edit.refId || edit.title : src;
+        if (list || edit) writePlaces([...(place ? [place] : []), ...places().filter((x) => x.src !== src && x.src !== gone)]);
         if (!edit && st.type === "went" && ev && ev.date && ev.date <= today()) {
           const att = read(ATT, []);
           if (!att.some((a) => a.ref === ev.id)) write(ATT, [{ ref: ev.id, mood: { fav: "love", rec: "like", ok: "meh" }[st.rate] || "love", note: "", at: Date.now() }, ...att]);
