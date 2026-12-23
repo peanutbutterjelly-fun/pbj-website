@@ -39,10 +39,12 @@ export function wireSigninCard(root, next = location.pathname) {
 
 /** The card as a centered pop-up. message is the one line of context ("Sign in to join this plan…"). */
 export function openSigninCard({ message = "", next = location.pathname } = {}) {
-  document.querySelector(".sic-back")?.remove();
+  const old = document.querySelector(".sic-back"); old?.sicClose?.(); old?.remove(); // its closer drops the Escape listener too
   const back = document.createElement("div"); back.className = "sic-back";
   back.innerHTML = `<div class="sic-card" role="dialog" aria-modal="true" aria-labelledby="sic-head"><button type="button" class="sic-x" aria-label="Close">×</button>${signinCardHtml(message)}</div>`;
-  const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 200); };
+  const wasOn = document.activeElement;
+  const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 200); if (document.body.contains(wasOn)) wasOn.focus?.({ preventScroll: true }); };
+  back.sicClose = close;
   const onKey = (e) => { if (e.key === "Escape") close(); };
   document.addEventListener("keydown", onKey);
   back.addEventListener("click", (e) => { if (e.target === back || e.target.closest(".sic-x")) close(); });

@@ -225,8 +225,14 @@ export function initAccount({ esc, toast, onProfile }) {
   function openSheet(msg = "") {
     if (!configured()) { toast("Sign-in isn't connected yet"); return; }
     start();
-    // Signed out, the one shared sign-in card opens (the same card as the home page's top nav)
-    if (!session) { openSigninCard({ message: msg }); return; }
+    // Signed out, the one shared sign-in card opens (the same card as the home page's top nav).
+    // It closes itself the moment a session arrives (a slow first load, or a sign-in in another tab).
+    if (!session) {
+      const closeCard = openSigninCard({ message: msg });
+      const onFlip = () => { if (session) { draws.delete(onFlip); closeCard(); } };
+      draws.add(onFlip);
+      return;
+    }
     document.querySelector(".wd-back.si")?.remove();
     const back = document.createElement("div"); back.className = "wd-back si";
     const draw = () => {
@@ -239,7 +245,8 @@ export function initAccount({ esc, toast, onProfile }) {
             <div class="wd-btns"><button type="button" class="btn small ghost" data-close>Cancel</button><button type="submit" class="btn small" id="si-send">Send link</button></div></form>`;
     };
     const say2 = (t, tone = "") => { const m = back.querySelector("#si-msg"); if (!m) return; m.textContent = t; m.dataset.tone = tone; m.hidden = !t; };
-    const drawAndWire = () => { draw(); wireGoogle(back, location.pathname, (t) => say2(t, "bad")); };
+    // Signed out mid-redraw (signed out in another tab): the sheet closes and the one shared card takes over
+    const drawAndWire = () => { if (!session) { close(); openSheet(); return; } draw(); wireGoogle(back, location.pathname, (t) => say2(t, "bad")); };
     drawAndWire(); draws.add(drawAndWire);
     document.body.append(back);
     const close = () => { document.removeEventListener("keydown", onKey); draws.delete(drawAndWire); back.classList.remove("show"); setTimeout(() => back.remove(), 200); };

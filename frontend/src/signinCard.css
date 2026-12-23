@@ -7,16 +7,16 @@
 .sic-why { margin: 0 0.4em 0.6em; font-size: 0.75em; text-transform: uppercase; color: var(--ink, #463721); }
 .sic-form { display: grid; gap: 0.6em; padding: 0 0.4em 0.3em; }
 .sic-form input { font: inherit; font-family: var(--mono); font-size: 16px; /* 16px stops phones zooming in */ padding: 0.7em 0.9em; border: 1px solid color-mix(in srgb, var(--ink, #463721) 22%, transparent); border-radius: 12px; background: #fff; color: var(--brown, #463721); }
-.sic-form input:focus { outline: 2px solid var(--peanut, #c68b3e); outline-offset: 1px; border-color: var(--brown, #463721); }
+.sic-form input:focus { outline: 2px solid var(--peanut, #ffe386); outline-offset: 1px; border-color: var(--brown, #463721); }
 .sic-row { display: flex; gap: 0.5em; align-items: stretch; }
 .sic-row input { flex: 1; min-width: 0; }
-.sic-go { flex: none; width: 44px; min-height: 44px; margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--strawberry, #d7263d); color: var(--cream, #f8f8f0); cursor: pointer; transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.sic-go { flex: none; width: 44px; min-height: 44px; margin: 0; padding: 0; display: grid; place-items: center; border: 0; border-radius: 14px; background: var(--strawberry, #c2184f); color: var(--cream, #f8f8f0); cursor: pointer; transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .sic-go:hover:not(:disabled) { transform: translateY(-2px) rotate(-1deg); }
 .sic-go:disabled { opacity: 0.6; cursor: default; }
 .sic-go svg { width: 1.3em; height: 1.3em; }
 .sic-msg { margin: 0.5em 0.4em 0.2em; font-size: 0.65em; text-transform: uppercase; }
 .sic-msg[data-tone="good"] { color: #2f7a3a; }
-.sic-msg[data-tone="bad"] { color: var(--strawberry, #d7263d); }
+.sic-msg[data-tone="bad"] { color: var(--strawberry, #c2184f); }
 .sic-msg[hidden] { display: none; }
 .sic-x { position: absolute; top: 0.4em; right: 0.5em; border: 0; background: none; font-size: 1.3em; line-height: 1; color: var(--ink, #463721); cursor: pointer; padding: 0.2em 0.35em; }
 @keyframes sic-in { from { transform: scale(0.92); } to { transform: scale(1); } }
