@@ -193,3 +193,24 @@ def test_pilot_calls_are_queued_followed_up_and_cancelled(admin):
     assert [(r["handle"], r["status"], r["note"]) for r in queue()] == [("caller2", "new", None), ("caller1", "new", "Prefers Hindi")]
     c.patch(f"/api/admin/calls/{uid}", json={"status": "done"}, headers=login())
     assert [r["handle"] for r in queue()] == ["caller2"] and [r["handle"] for r in queue("done")] == ["caller1"]
+
+
+def test_staff_see_who_asked_for_pbj_select(admin):
+    c, pg = admin
+    asked, given = person(pg, "admselect1"), person(pg, "admselect2")
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.profiles set host_kind = 'PBJ Select Host' where id in (%s, %s)", (asked, given))
+        conn.execute("update public.profiles set badge = 'exclusive' where id = %s", (given,))
+    assert c.get("/api/admin/overview", headers=login()).json()["select_requests"] >= 1  # only the one still waiting counts; the granted one is no longer a request
+    ids = [p["id"] for p in c.get("/api/admin/people?show=select&q=admselect", headers=login()).json()]
+    assert ids == [str(asked), str(given)]  # still waiting comes first
+
+
+def test_staff_can_find_forms_that_ask_for_a_call(admin):
+    client, pg = admin
+    with psycopg.connect(pg, autocommit=True) as db:
+        for name, answer in (("Calls", "Phone call: +91 90000 00000"), ("Meets", "Online meeting: a@example.com"), ("Later", "Not now"), ("Silent", None)):
+            db.execute("insert into public.leads (kind, role, name, email, answers) values ('form', 'For brands', %s, 'x@example.com', %s)",
+                       (name, json.dumps({"Want to book a call with us?": answer}) if answer else None))
+    names = {row["name"] for row in client.get("/api/admin/leads?kind=call", headers=login()).json()}
+    assert names == {"Calls", "Meets"}

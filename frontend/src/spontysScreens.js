@@ -7,7 +7,7 @@ import { openPost, myPosts, TYPES, shortDate, postsLive, postsFor, morePosts, po
 import { EVENTS } from "./eventsData.js";
 import { apiCall, currentSession } from "./auth.js";
 import { upcoming, priceNum, lookUp, searchPicks, words, stepOutside, STEPS } from "./assistant.js";
-import { PEOPLE, SAMPLE_REVIEWS, ACCOUNT_TYPES, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf, addPerson } from "./people.js";
+import { PEOPLE, SAMPLE_HANDLES, ACCOUNT_TYPES, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf, addPerson } from "./people.js";
 import { initEvents } from "./spontysEvents.js";
 import { picksLoaded, livePicks } from "./featured.js";
 import { initChats } from "./spontysChats.js";
@@ -15,8 +15,11 @@ import { planState, planStates, requestPlan, chatIdForPlan, onChats as onChatCha
 import { PREFIX, read, write, evId, safeUrl, safeImg } from "./spontysStore.js";
 import { rememberJoin } from "./joinFlow.js";
 import { invitedBy, clearInvite, inviteLink } from "./invite.js";
+import { boredSlice } from "./boredSlice.js";
 
 const FOLLOW = PREFIX + "follow";
+// browsers that visited before the sample people were removed may still follow them; forget those once
+try { const f = read(FOLLOW, []); if (f.some((h) => SAMPLE_HANDLES.has(h))) write(FOLLOW, f.filter((h) => !SAMPLE_HANDLES.has(h))); } catch { /* storage blocked: nothing saved anyway */ }
 
 export const ICONS = {
   people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.3c3 0 4.8 2 4.8 4.7"/>',
@@ -178,7 +181,7 @@ export function initScreens(k) {
     const local = chip ? "" : mineFeed();
     if (!c) return `<div class="fd-feed a">${local}<p class="sp-sub fd-empty">Loading posts…</p></div>`;
     const items = list.map(ownPost);
-    if (!items.length && !local) return `<div class="fd-feed a"><p class="sp-sub fd-empty">${c.failed ? "Couldn't load posts. Check your connection and try again." : chip ? "Nothing matches that yet. Try another tag." : "No posts yet. Tap + to share an event, a plan or a hidden gem."}</p></div>`;
+    if (!items.length && !local) return `<div class="fd-feed a">${c.failed || chip ? `<p class="sp-sub fd-empty">${c.failed ? "Couldn't load posts. Check your connection and try again." : "Nothing matches that yet. Try another tag."}</p>` : boredSlice("All quiet in Mumbai", "Got a hidden gem? Tap + and share it.")}</div>`;
     return `<div class="fd-feed a">${local}${items.slice(0, 3).join("")}</div><div class="fd-feed b">${items.slice(3).join("")}${moreBtn("foryou", c)}</div>`;
   };
   /** Report a real post to the PBJ team (the back office's Reports list). */
@@ -207,14 +210,15 @@ export function initScreens(k) {
 
   /** People you don't follow yet, a mix of every badge so hosts, planners and regulars all get a look in. */
   // "People to follow": real members ranked by the server (trending, plus people close to your own likes, saves, plans and follows).
-  // The sample people are only a stand-in when the server can't be reached.
+  // When the server can't be reached, the strip is simply empty (there are no sample people any more).
   let realPeople = null, peopleLoading = false;
+  let suggesting = Promise.resolve();
   const loadSuggested = () => {
-    const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, ""); if (!base || peopleLoading) return;
+    const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, ""); if (!base || peopleLoading) return suggesting;
     peopleLoading = true;
     const go = currentSession().catch(() => null).then((s) => (s ? apiCall(s, "/api/suggested-people?limit=12") : fetch(base + "/api/suggested-people?limit=12").then((r) => (r.ok ? r.json() : Promise.reject(r)))));
-    go.then((r) => { realPeople = (r.people || []).map((h) => Object.assign(addPerson(h), { reason: h.reason })).filter(Boolean); if (/^(#\/?(feed)?|)$/.test(location.hash)) renderFeed(); })
-      .catch(() => {}).finally(() => { peopleLoading = false; });
+    return (suggesting = go.then((r) => { realPeople = (r.people || []).map((h) => Object.assign(addPerson(h), { reason: h.reason })).filter(Boolean); if (/^(#\/?(feed)?|)$/.test(location.hash)) renderFeed(); })
+      .catch(() => {}).finally(() => { peopleLoading = false; }));
   };
   /** Whoever's invite link brought you here goes first, until you follow them. */
   const suggest = (n) => {
@@ -228,7 +232,7 @@ export function initScreens(k) {
     if (realPeople === null) loadSuggested();
     if (realPeople) return realPeople.filter((pe) => !isF(pe.handle)).slice(0, n); // the server answered: real people only, even if that is nobody yet
  const left = BADGE_ORDER.map((b) => PEOPLE.filter((pe) => pe.badge === b && !isF(pe.handle))), out = []; for (let i = 0; out.length < n && left.some((l) => l[i]); i++) left.forEach((l) => { if (l[i] && out.length < n) out.push(l[i]); }); return out; };
-  const peopleStrip = (list) => !list.length ? `<p class="sp-sub">No one to suggest yet. As people join and host, they show up here.</p>` : `<div class="th-strip">${list.map((pe) => { const n = hostedOf(pe).length; return `<div class="th-card"><a class="th-cav" href="#/u/${esc(pe.handle.slice(1))}">${bread({ name: pe.name })}</a><a class="th-cname" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a>${bdg(pe.badge)}<small>${pe.reason ? esc(pe.reason) : `${pe.followers.toLocaleString("en-IN")} followers${n ? ` · ${n} hosted` : ""}`}</small>${fBtn(pe.handle)}</div>`; }).join("")}</div>`;
+  const peopleStrip = (list) => `<div class="th-strip">${list.map((pe) => { const n = hostedOf(pe).length; return `<div class="th-card"><a class="th-cav" href="#/u/${esc(pe.handle.slice(1))}">${bread({ name: pe.name })}</a><a class="th-cname" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a>${bdg(pe.badge)}<small>${pe.reason ? esc(pe.reason) : `${pe.followers.toLocaleString("en-IN")} followers${n ? ` · ${n} hosted` : ""}`}</small>${fBtn(pe.handle)}</div>`; }).join("")}</div>`;
 
   // The Love / Like / Curious tray
   let tray = null;
@@ -321,29 +325,50 @@ export function initScreens(k) {
   const backLink = (fallback) => fromFind ? `<a class="back" href="${esc(fromFind)}" data-back-people>← Back to find people</a>` : `<a class="back" href="#/">${fallback}</a>`;
   /* ---------- Find people (the person+ button on Messages) ---------- */
   function openPeople() {
-    const people = PEOPLE.map((pe) => ({ name: pe.name, handle: pe.handle, badge: pe.badge }));
+    const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
     const back = document.createElement("div"); back.className = "pp-back";
     back.innerHTML = `<div class="pp-card" role="dialog" aria-modal="true" aria-label="Find people"><h2 class="pp-title cut">Find people</h2><button type="button" class="pp-x" aria-label="Close">${ic("close", "1.6em")}</button>
-      <div class="pp-list" aria-live="polite"><p class="pp-tag">Find your friends, and their friends, and everyone else!</p></div>
-      <label class="pp-bar"><input type="search" placeholder="Search" aria-label="Search people by name" autocomplete="off" /></label></div>`;
+      <div class="pp-list" aria-live="polite"></div>
+      <label class="pp-bar"><input type="search" placeholder="Search by name or @handle" aria-label="Search people by name" autocomplete="off" maxlength="60" /></label></div>`;
     document.body.append(back);
     let letters = k.cut ? k.cut(back) : []; // the title is cut like the site's headlines
     const list = back.querySelector(".pp-list"), input = back.querySelector("input");
+    const row = (p) => { const on = isF(p.handle); return `<div class="pp-row"><a class="pp-av" href="#/u/${esc(p.handle.slice(1))}" data-close>${bread({ name: p.name, photo: p.photo })}</a><a class="pp-who" href="#/u/${esc(p.handle.slice(1))}" data-close><b>${esc(p.name)}</b><small>${esc(p.handle)}</small>${p.private ? `<small class="pp-role">Private account</small>` : badgeOf(p.badge) ? `<small class="pp-role">${esc(BADGES[badgeOf(p.badge)].label)}</small>` : ""}</a><button type="button" class="pp-follow ${on ? "on" : ""}" data-h="${esc(p.handle)}" aria-pressed="${on}">${on ? "Following" : "Follow"}</button></div>`; };
+    const tag = (t) => `<p class="pp-tag">${esc(t)}</p>`;
+    const inviteBtn = `<p class="pp-invite"><button type="button" class="btn small" data-invite>Invite your friends</button></p>`;
+    const show = (head, people) => { list.innerHTML = (head ? tag(head) : "") + people.map(row).join("") + inviteBtn; };
+    const known = () => PEOPLE.map((pe) => ({ name: pe.name, handle: pe.handle, badge: pe.badge }));
+    // Before a search: the people suggested to you. With the server: the answer is everyone it knows, not only the ones seen on this visit.
+    const start = () => show("Find your friends, and their friends, and everyone else!", (base ? realPeople || [] : known()));
+    let asked = 0, wait = 0; // only the newest search may draw
     const paint = (q) => {
-      const t = q.trim().toLowerCase().replace(/^@/, "");
-      const fol = follows(), hits = people.filter((p) => p.name.toLowerCase().includes(t) || p.handle.toLowerCase().includes(t));
-      list.innerHTML = hits.length ? hits.map((p) => { const on = fol.includes(p.handle); return `<div class="pp-row"><a class="pp-av" href="#/u/${esc(p.handle.slice(1))}" data-close>${bread({ name: p.name })}</a><a class="pp-who" href="#/u/${esc(p.handle.slice(1))}" data-close><b>${esc(p.name)}</b><small>${esc(p.handle)}</small>${badgeOf(p.badge) ? `<small class="pp-role">${esc(BADGES[badgeOf(p.badge)].label)}</small>` : ""}</a><button type="button" class="pp-follow ${on ? "on" : ""}" data-h="${esc(p.handle)}" aria-pressed="${on}">${on ? "Following" : "Follow"}</button></div>`; }).join("") : `<p class="pp-tag">No one found. Try a different name.</p>`;
+      clearTimeout(wait);
+      const n = ++asked, t = q.trim().replace(/^@/, "").toLowerCase();
+      if (!base) { // a copy of the site without the server: only the people this visit already knows
+        const hits = known().filter((p) => p.name.toLowerCase().includes(t) || p.handle.toLowerCase().includes(t));
+        return t && !hits.length ? show("No one by that name yet.", []) : t ? show("", hits) : start();
+      }
+      if (t.length < 2) return start();
+      wait = setTimeout(() => {
+        list.innerHTML = tag("Searching…");
+        currentSession().catch(() => null)
+          .then((s) => (s ? apiCall(s, `/api/people?q=${encodeURIComponent(t)}`) : fetch(`${base}/api/people?q=${encodeURIComponent(t)}`).then((r) => (r.ok ? r.json() : Promise.reject(r)))))
+          .then((r) => { if (n !== asked || !back.isConnected) return; const hits = (r.people || []).map((h) => ({ name: h.full_name || h.handle, handle: "@" + h.handle, badge: h.badge, private: h.private, photo: h.avatar_url })); show(hits.length ? "" : "No one by that name yet.", hits); })
+          .catch(() => { if (n === asked && back.isConnected) show("Couldn't search just now. Check your connection and try again.", []); });
+      }, 250);
     };
     paint("");
     if (resumeQ) { input.value = resumeQ; resumeQ = ""; paint(input.value); } // coming back from a profile: your search is still there
+    if (base && realPeople === null) loadSuggested().then(() => { if (back.isConnected && input.value.trim().length < 2) start(); });
     input.addEventListener("input", () => paint(input.value));
     list.addEventListener("click", (e) => {
+      if (e.target.closest("[data-invite]")) return void invite();
       if (e.target.closest("[data-close]")) { if (e.target.closest("a[href^=\"#/u/\"]")) fromFind = location.hash; fromFindQ = input.value; close(); return; }
       const b = e.target.closest("[data-h]"); if (!b) return;
       const set = new Set(follows()); set.has(b.dataset.h) ? set.delete(b.dataset.h) : set.add(b.dataset.h); write(FOLLOW, [...set]);
       const on = set.has(b.dataset.h); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.textContent = on ? "Following" : "Follow";
     });
-    const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); };
+    const close = () => { clearTimeout(wait); document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); };
     const onKey = (e) => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
     back.querySelector(".pp-x").addEventListener("click", close);
@@ -378,8 +403,7 @@ export function initScreens(k) {
       apiCall(s, "/api/me/following").then((r) => { if (back.isConnected) paint([...sample(r), ...r]); }).catch(() => { if (back.isConnected) say("Couldn't load this list. Check your connection and try again."); });
       return;
     }
-    if (personBy("@" + slug.toLowerCase())) say(`${name || "This person"} is a sample profile, so these numbers are made up. Real followers show up here once real people join.`);
-    else if (!s) say("Sign in to see this list.");
+    if (!s) say("Sign in to see this list.");
     else apiCall(s, `/api/people/${encodeURIComponent(slug)}/${kind}`).then((r) => {
       if (!back.isConnected) return;
       if (r.private) return say("This profile is private.");
@@ -419,7 +443,7 @@ export function initScreens(k) {
   }
 
   /* ---------- For you ---------- */
-  const CHIPS = [["new", "var(--bread)"], ["trending", "var(--pop)"], ["exclusive", "var(--crust)"], ["sponty", "var(--strawberry)"], ["listed", "var(--brown)", "just listed"]];
+  const CHIPS = [["new", "var(--bread)"], ["trending", "var(--pop)"], ["exclusive", "var(--crust)", "PBJ select"], ["sponty", "var(--strawberry)"], ["listed", "var(--brown)", "just listed"]];
   let chip = null, tab = "foryou";
   // "Don't miss these" cards you swiped away stay away on this device (for 30 days, then the list tidies itself)
   const GONE = PREFIX + "missed-gone", goneFresh = () => Object.fromEntries(Object.entries(read(GONE, {})).filter(([, t]) => Date.now() - t < 30 * 864e5));
@@ -463,7 +487,7 @@ export function initScreens(k) {
     document.title = `${p ? p.title : "List"} — PeanutButterJelly.fun`;
     if (!p) { app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that list</h2><p class="sp-sub">It may have been taken down.</p></section>`; return; }
     app.innerHTML = `<a class="back" href="#/">← Back</a><div class="sp-bar"><h1 class="cut">${esc(p.title)}</h1></div>${p.subtitle ? `<p class="sp-sub">${esc(p.subtitle)}</p>` : ""}
-      ${evs.length ? `<div class="fd-results">${evs.map(evRow).join("")}</div>` : `<section class="sp-card msg-empty"><h2>Nothing here right now</h2><p class="sp-sub">New events are added all the time. Check back soon.</p></section>`}`;
+      ${evs.length ? `<div class="fd-results">${evs.map(evRow).join("")}</div>` : boredSlice("Nothing here right now", "New events are added all the time.")}`;
     k.cut?.(app); // taps are already handled: wire(app) is called once, below
   }
 
@@ -517,6 +541,9 @@ export function initScreens(k) {
     document.title = "For you — PeanutButterJelly.fun";
     const ups = upcoming(), list = filt(ups), hl = highlights(ups).filter((e) => !missedGone.has(e.title)), rest = list.filter((e) => !hl.some((h) => h.title === e.title));
     const fol = follows();
+    // nobody to suggest yet: no empty "People to follow" heading, just a "find people" link by the invite button
+    const sugg = suggest(6), findLink = sugg.length ? "" : `<button type="button" class="fd-link" data-people>find people</button>`;
+    const peopleBlock = sugg.length ? `<div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>${peopleStrip(sugg)}` : "";
     const listedAll = [...ups.filter((e) => e.real)].sort((a, b) => b.listedAt - a.listedAt), listedNow = chip === "listed" ? listedAll : listedAll.slice(0, 4); // newest first: 4 on the main feed, all of them under its own tab
     const head = `<header class="fd-top"><button type="button" class="fd-city" data-cities aria-haspopup="dialog">Mum${ic("chev", "1em")}</button>
       <div class="fd-tabs" role="tablist"><button type="button" role="tab" class="${tab === "foryou" ? "on" : ""}" data-tab="foryou" aria-selected="${tab === "foryou"}">for you</button><button type="button" role="tab" class="${tab === "friends" ? "on" : ""}" data-tab="friends" aria-selected="${tab === "friends"}">friends</button></div>
@@ -542,10 +569,10 @@ export function initScreens(k) {
         ? (!signed ? signInCard("Your friends' posts land here") : !real.c ? loadingLine
           : real.list.map(ownPost).join("") + moreBtn("friends", real.c) || (friendsFeed?.length ? "" : `<p class="sp-sub fd-empty">${real.c.failed ? "Couldn't load posts. Check your connection and try again." : "Nothing new from the people you follow yet. Follow a few people and their posts will land here."}</p>`))
         : thread(mine) || (friendsFeed?.length ? "" : `<p class="sp-sub fd-empty">${fol.length ? "Nothing new from the people you follow yet." : "Nothing here yet. Follow a few people and their posts will land here."}</p>`);
-      app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote ${fol.length ? "has-fol" : ""}"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PBJ is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button></section>
+      app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote ${fol.length ? "has-fol" : ""}"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PBJ is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button>${findLink}</section>
         <div class="fr-wrap" aria-live="polite">${friendsFeed === null ? "" : friendsBlock()}</div>
         <div class="fd-feed b">${body}</div></div>
-        <aside class="fd-side"><div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>${peopleStrip(suggest(6))}</aside></div>`;
+        <aside class="fd-side">${peopleBlock}</aside></div>`;
     } else app.innerHTML = head + `
       <div class="fd-chips">${CHIPS.map(([n, c, label]) => `<button type="button" class="fd-chip ${chip === n ? "on" : ""}" data-chip="${n}" aria-pressed="${chip === n}"><i style="background:${c}"></i>${label || n}</button>`).join("")}</div>
       <div class="fd-cols"><div class="fd-main">
@@ -557,7 +584,7 @@ export function initScreens(k) {
       ${live ? (chipEvents.length && !feedOf("foryou").list.length ? "" : feedBlock(feedOf("foryou"), signed, chip)) : `<div class="fd-feed a">${chip === "trending" ? "" : mineFeed((po) => inChip(po, po.at))}${thread(posts.slice(0, 3)) || (chipEvents.length ? "" : `<p class="sp-sub">Nothing matches that yet. Try another tag.</p>`)}</div>`}
       <div class="fd-feed b">${thread(posts.slice(3))}</div>`}
       </div><aside class="fd-side">
-      <section class="sp-card fd-invite"><div class="fd-bread">${bread({ name: "PB" })}</div><h2>Have friends with good taste?</h2><button type="button" class="btn" data-invite>${ic("send", "1.2em")} Invite them</button></section>
+      <section class="sp-card fd-invite"><div class="fd-bread">${bread({ name: "PB" })}</div><h2>Have friends with good taste?</h2><button type="button" class="btn" data-invite>${ic("send", "1.2em")} Invite them</button>${findLink}</section>
       ${hl.length ? `<div class="fd-hrow"><h2 class="fd-h cut">Don't miss these</h2>${hl.length > 1 ? `<span class="fd-count">${hl.length}</span>` : ""}</div><div class="fd-stack" data-n="${Math.min(hl.length, 3)}">
         ${hl.slice(1, 3).map((_, i) => `<div class="fd-missed back" style="--i:${i + 1}" aria-hidden="true"></div>`).join("")}
         <section class="fd-missed top"><button type="button" class="fd-x" data-gone="${esc(hl[0].title)}" aria-label="Dismiss">${ic("close", "1.1em")}</button>
@@ -569,10 +596,8 @@ export function initScreens(k) {
           ${hl.length > 1 ? `<div class="fd-pill"><button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button></div>` : ""}</div>
         </section></div>` : ""}
       ${listsBlock()}
-      <div class="fd-row fd-r-p"><h2 class="fd-h cut">People to follow</h2><button type="button" class="fd-link" data-people>find people</button></div>
-      ${peopleStrip(suggest(6))}
-      </aside></div>
-      <p class="sp-sub fd-note">Sample people and events for now. The real ones arrive with PBJ's hosts.</p>`;
+      ${peopleBlock}
+      </aside></div>`;
     ev.bindOwn(app.querySelector(".fd-didgo") || document.createElement("div"), renderFeed);
     app.querySelectorAll("[data-frsel]").forEach((b) => b.addEventListener("click", () => { frSel = frSel === b.dataset.frsel ? null : b.dataset.frsel; if (frSel) frOpen.add(frSel); renderFeed(); }));
     app.querySelectorAll("[data-fropen]").forEach((b) => b.addEventListener("click", () => { const h = b.dataset.fropen; frOpen.has(h) ? frOpen.delete(h) : frOpen.add(h); renderFeed(); }));
@@ -778,9 +803,10 @@ export function initScreens(k) {
       } else if (picks.length) {
         ans.innerHTML = `<p>Nothing new on PBJ for that, but you have ${plural(picks.length, "pick")} that match.</p><div class="fd-results">${picks.map((p) => { const e = upcoming().find((x) => x.title === p.title) || PAST.find((x) => x.title === p.title); return e ? evRow(e) : `<div class="fd-ev"><span class="fd-thumb">${esc(p.title.slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(p.title)}</b><em>${esc(LISTNAME[p.list] || "Saved")}</em><small>${esc(p.area)}</small></span><span></span></div>`; }).join("")}</div>`; setChips([], q);
       } else {
-        ans.innerHTML = `<p>I couldn't find anything for “${esc(q)}” on PBJ yet. Would you like to try something else, or should I step out of the zone to fetch what you need?</p><div class="as-btns"><button type="button" class="btn small ghost" data-else>Try something else</button><button type="button" class="btn small" data-out>Step out of the zone</button></div>`;
+        ans.innerHTML = `${boredSlice("Nothing found yet", "Nothing on PBJ for that.")}<p>Would you like to try something else, or should I step out of the zone to fetch what you need?</p><div class="as-btns"><button type="button" class="btn small ghost" data-else>Try something else</button><button type="button" class="btn small" data-out>Step out of the zone</button></div>`;
         ans.querySelector("[data-else]").addEventListener("click", (e) => { e.currentTarget.parentElement.remove(); form.q.value = ""; form.q.focus(); });
         ans.querySelector("[data-out]").addEventListener("click", (e) => { e.currentTarget.parentElement.remove(); stepOut(q); });
+        k.cut?.(ans);
         setChips([], q);
       }
       ans.scrollIntoView({ block: "start", behavior: "smooth" });
@@ -848,7 +874,7 @@ export function initScreens(k) {
     const posts = pe.real ? (srv && !srv.private ? srv.posts : []) : POSTS.filter((po) => po.by === h);
     const view = ptab[h] || (posts.length ? "posts" : hosted.length ? "hosted" : "attended"), on = isF(h), plans = POSTS.filter((po) => po.by === h && po.plan);
     const hp = pe.real ? hostPage(slug.toLowerCase(), slug, () => { if (location.hash.toLowerCase().startsWith("#/u/" + slug.toLowerCase())) renderPerson(slug); })
-      : { card: { private: false, account_type: pe.type || "person", ratings: pe.rating ? 1 : 0, rating: pe.rating || null }, gallery: { photos: [] }, reviews: { reviews: (SAMPLE_REVIEWS[h] || []).map(([st, note, by, ev]) => ({ stars: st, note, handle: by.slice(1), full_name: personBy(by)?.name, event_title: ev, event_id: null })), ratings: (SAMPLE_REVIEWS[h] || []).length } }; // sample people: the same screen, with their sample type and rating and nothing to show in Gallery or Reviews
+      : { card: { private: false, account_type: pe.type || "person", ratings: 0, rating: null }, gallery: { photos: [] }, reviews: { reviews: [], ratings: 0 } };
     const sect = (t, rows) => rows.length ? `<h3 class="pe-h">${t}</h3><div class="fd-results">${rows.map(evRow).join("")}</div>` : "";
     app.innerHTML = `${backLink("← Back to the thread")}<div class="pe-cols"><div class="pe-left">
       <section class="sp-card sp-head pe-head"><div class="pe-av">${zoomable(bread({ name: pe.name, photo: avatar }), avatar, pe.name)}</div><div class="pe-info">

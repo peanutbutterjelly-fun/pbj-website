@@ -515,7 +515,7 @@ html.intro .intro-swirl {
 @media (max-width: 767px) { .spread-stage { height: calc(100svh - var(--bar) - var(--topbar-h)); } }
 
 /* ---------- Meet Our Hosts: endless grid of magazine covers (a copy of the 197 Historias Ilustradas grid), and the opened magazine ---------- */
-.hosts-stage { position: relative; height: calc(100vh - var(--topbar-h)); overflow: hidden; background: var(--page); overscroll-behavior: contain; }
+.hosts-stage { position: relative; margin-top: calc(var(--topbar-h) * -1); height: 100vh; overflow: hidden; background: var(--page); overscroll-behavior: contain; }
 .hosts-grid { position: absolute; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; visibility: hidden; }
 .hosts-grid.is-ready { visibility: visible; }
 .hg-content { position: relative; width: 100%; height: 100%; will-change: transform; }
@@ -531,7 +531,7 @@ html.intro .intro-swirl {
 .hg-inner { display: block; width: 100%; height: 100%; overflow: hidden; }
 /* a blank cover: flat, no design, just a sheet with a fine edge so it shows on the page */
 .hg-face { display: block; width: 100%; height: 100%; background: #ececea; box-shadow: inset 0 0 0 1px rgba(31, 18, 0, 0.14), inset 5px 0 0 -3px rgba(31, 18, 0, 0.18); }
-.hosts-book-wrap { position: absolute; inset: 0; overflow: hidden; visibility: hidden; }
+.hosts-book-wrap { position: absolute; inset: var(--topbar-h) 0 0; overflow: hidden; visibility: hidden; }
 .hosts-book { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; user-select: none; cursor: pointer; }
 /* [ CLOSE ] top left, in our own text style: mono, capitals, with the fill sweeping across on hover */
 .hosts-hint { position: absolute; left: 0; right: 0; bottom: calc(var(--u) * 1.6); z-index: 4; margin: 0; text-align: center; text-align-last: center; pointer-events: none; font: inherit; font-size: 0.75em; text-transform: uppercase; color: var(--ink); }
@@ -539,7 +539,7 @@ html.intro .intro-swirl {
 .hosts-hint .hint-phone { display: none; }
 @media (max-width: 767px) { .hosts-hint .hint-desktop { display: none; } .hosts-hint .hint-phone { display: inline; } }
 .hosts-close {
-  position: absolute; top: calc(var(--u) * 1.6); left: calc(var(--u) * 1.6); z-index: 5; display: flex; align-items: center; gap: 0.4em;
+  position: absolute; top: calc(var(--topbar-h) + var(--u) * 1.6); left: calc(var(--u) * 1.6); z-index: 5; display: flex; align-items: center; gap: 0.4em;
   min-height: 44px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 0.75em; text-transform: uppercase; cursor: pointer;
   opacity: 0; pointer-events: none; transition: opacity 0.5s;
 }
@@ -549,7 +549,7 @@ html.intro .intro-swirl {
 .hosts-close:hover .hosts-fill::after, .hosts-close:focus-visible .hosts-fill::after { transform: scaleX(1); }
 .hosts-close:hover .hosts-fill > span, .hosts-close:focus-visible .hosts-fill > span { color: var(--page); }
 .hosts-stage.is-open .hosts-close { opacity: 1; pointer-events: auto; }
-@media (max-width: 767px) { .hosts-stage { height: calc(100svh - var(--bar) - var(--topbar-h)); } }
+@media (max-width: 767px) { .hosts-stage { height: calc(100svh - var(--bar)); } }
 
 /* ---------- Events: banner of posters, category bar, filters on the left, cards on the right ---------- */
 .ev-browse { padding: 0 0 5rem; }
@@ -559,7 +559,7 @@ html.intro .intro-swirl {
 .ev-banner { position: relative; background: var(--brown); padding: calc(var(--u) * 2) clamp(1.5rem, 6vw, 6rem); display: flex; align-items: center; gap: 1rem; }
 .ev-banner .ev-arrow { position: absolute; z-index: 2; top: 50%; translate: 0 -50%; background: var(--brown); color: var(--cream); border-color: var(--cream); }
 .ev-banner .prev { left: 0.8rem; } .ev-banner .next { right: 0.8rem; }
-.ev-banner-track { position: relative; display: flex; gap: 20px; overflow: hidden; width: 100%; touch-action: pan-y; }
+.ev-banner-track { position: relative; display: flex; justify-content: safe center; gap: 20px; overflow: hidden; width: 100%; touch-action: pan-y; }
 .ev-slide.hide { display: none; }
 .ev-banner-track::-webkit-scrollbar, .ev-cats-track::-webkit-scrollbar { display: none; }
 .ev-slide { flex: 0 0 calc((100% - 80px) / 5); display: block; text-decoration: none; }
@@ -599,6 +599,17 @@ html.intro .intro-swirl {
 .ev-line { margin: 0 0 0.3em; font-size: 0.75em; text-transform: uppercase; opacity: 0.8; text-align: left; }
 .ev-price { opacity: 1; font-weight: 400; }
 .lineup-empty { grid-column: 1 / -1; font-size: 0.85em; text-transform: uppercase; }
+.lineup-empty .bs h2 { font-size: calc(var(--u) * 1.875); line-height: 1.15; text-wrap: balance; } /* the same size as "Coming soon" on the cards above, at every width */
+@media (max-width: 991px) { .lineup-empty .bs h2 { font-size: calc(var(--u) * 1.7); } }
+@media (max-width: 767px) { .lineup-empty .bs h2 { font-size: calc(var(--u) * 1.15); } }
+.lineup-empty .bs h2 .w { white-space: nowrap; }
+/* computers: the drawing sits in the middle of the card area, which is as tall as the filters beside it */
+@media (min-width: 992px) {
+  .ev-results:has(> .lineup-empty:not([hidden])) { align-self: stretch; display: flex; flex-direction: column; }
+  .ev-results > .lineup-empty:not([hidden]) { margin-block: auto; }
+  .ev-results:has(> .lineup-empty:not([hidden])) .ev-count { margin: 0; } /* the empty count line would push it below the middle */
+  .lineup-empty .bs { padding-top: 0; }
+}
 @media (max-width: 991px) {
   .ev-slide { flex-basis: calc((100% - 40px) / 3); }
   .ev-body { grid-template-columns: 1fr; padding-top: 1.5rem; }
@@ -827,6 +838,7 @@ html.intro .intro-swirl {
 @media (max-width: 767px) {
   /* the bar gets a solid page-coloured back, so cards scroll cleanly underneath it instead of showing through the words */
   .topbar { background: var(--page); }
+  html[data-page="hosts"] .topbar { background: transparent; } /* the host covers roll through the menu */
   [data-panel="events"] .block { padding-top: calc(var(--u) * 2.4); padding-bottom: calc(var(--u) * 2.4); }
   .ev-banner { padding: 1.1rem 1.2rem; }
   .ev-slide { flex-basis: 44%; }
@@ -1498,3 +1510,5 @@ html:not(.kb) :is(.ev-win-wrap, .km) :focus-visible { outline: none !important; 
 /* Scroll bars are hidden everywhere (owner, 11 Dec 2026). Pages and lists still scroll by wheel, trackpad, touch and keys. */
 * { scrollbar-width: none !important; }
 *::-webkit-scrollbar { display: none !important; }
+
+.ev-win-ask .cta button[hidden] { display: none; }
