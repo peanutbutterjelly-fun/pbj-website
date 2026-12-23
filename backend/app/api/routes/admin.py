@@ -57,7 +57,7 @@ def overview(db: Db) -> dict:
              (select count(*) from public.profiles) as people,
              (select count(*) from public.profiles where role = 'host') as hosts,
              (select count(*) from public.profiles where verified_at is not null) as verified,
-             (select count(*) from public.profiles where host_kind = 'PBJ Select Host') as select_requests,
+             (select count(*) from public.profiles where host_kind = 'PBJ Select Host' and badge <> 'exclusive') as select_requests,  -- still waiting for the badge (granted ones are no longer requests)
              (select count(*) from public.profiles p join public.call_requests c on c.user_id = p.id
               where p.wants_call and c.status = 'new') as calls_waiting,
              (select count(*) from public.events) as events,

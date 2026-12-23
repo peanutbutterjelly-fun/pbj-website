@@ -201,7 +201,7 @@ def test_staff_see_who_asked_for_pbj_select(admin):
     with psycopg.connect(pg, autocommit=True) as conn:
         conn.execute("update public.profiles set host_kind = 'PBJ Select Host' where id in (%s, %s)", (asked, given))
         conn.execute("update public.profiles set badge = 'exclusive' where id = %s", (given,))
-    assert c.get("/api/admin/overview", headers=login()).json()["select_requests"] >= 2
+    assert c.get("/api/admin/overview", headers=login()).json()["select_requests"] >= 1  # only the one still waiting counts; the granted one is no longer a request
     ids = [p["id"] for p in c.get("/api/admin/people?show=select&q=admselect", headers=login()).json()]
     assert ids == [str(asked), str(given)]  # still waiting comes first
 

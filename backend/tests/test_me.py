@@ -140,7 +140,8 @@ def test_a_later_answer_leaves_the_profile_alone(client, already):
     r = c.patch("/api/me", json={"full_name": "Asha", "host_kind": "Venue", "onboarded": True}, headers=auth_header())
     assert r.status_code == 200
     params = db.updates[-1][1]
-    assert "badge" not in params and ("account_type" not in params or "welcome_done_at" not in already and params["account_type"] != "venue")
+    assert "badge" not in params
+    assert "account_type" not in params  # a later answer never rewrites the account type either
 
 
 def test_pbj_select_is_never_given_by_answering(client):

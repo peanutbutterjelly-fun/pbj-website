@@ -123,16 +123,15 @@ def update_me(body: ProfileUpdate, user: LoggedIn, db: Db) -> dict:
             del changes[flag]  # always yes or no in the database
     if changes.get("avatar_url") and not _own_photo(changes["avatar_url"], user.id):
         raise HTTPException(422, "Profile photo must be uploaded through the site")
+    current = read_me(user, db) if onboarded or welcome_done else None  # read once, used by both checks below
     if onboarded:
         # The welcome step counts as done only with a name and "who are you" (from this request or already saved)
-        current = read_me(user, db)
         name = changes["full_name"] if "full_name" in changes else current.get("full_name")
         kind = changes["host_kind"] if "host_kind" in changes else current.get("host_kind")
         if not (name or "").strip() or not (kind or "").strip():
             raise HTTPException(422, "Add your name and who you are first")
     if onboarded or welcome_done:
         # The first answer fills in the profile. After that the profile is theirs to change, so it is never overwritten.
-        current = read_me(user, db)
         if not current.get("onboarded_at") and not current.get("welcome_done_at"):
             kind = changes.get("host_kind") or current.get("host_kind")
             for column, value in KIND_SHOWS.get(kind, {}).items():
