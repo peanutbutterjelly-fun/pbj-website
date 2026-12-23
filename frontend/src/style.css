@@ -603,6 +603,12 @@ html.intro .intro-swirl {
 @media (max-width: 991px) { .lineup-empty .bs h2 { font-size: calc(var(--u) * 1.7); } }
 @media (max-width: 767px) { .lineup-empty .bs h2 { font-size: calc(var(--u) * 1.15); } }
 .lineup-empty .bs h2 .w { white-space: nowrap; }
+/* computers: the drawing sits in the middle of the card area, which is as tall as the filters beside it */
+@media (min-width: 992px) {
+  .ev-results:has(> .lineup-empty:not([hidden])) { align-self: stretch; display: flex; flex-direction: column; }
+  .ev-results > .lineup-empty:not([hidden]) { margin-block: auto; }
+  .lineup-empty .bs { padding-top: 0; }
+}
 @media (max-width: 991px) {
   .ev-slide { flex-basis: calc((100% - 40px) / 3); }
   .ev-body { grid-template-columns: 1fr; padding-top: 1.5rem; }
