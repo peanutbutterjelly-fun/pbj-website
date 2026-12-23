@@ -17,7 +17,7 @@
 //  (a host tab posting an update shows up in an open chat tab straight away). Sending real emails or texts, and the planner's accept
 //  button, need the backend; the outbox lists exactly what would be sent. See DEMO_AUTO_ACCEPT below.
 import { EVENTS } from "./eventsData.js";
-import { POSTS, personBy, hostOfEvent } from "./people.js";
+import { POSTS, personBy, hostOfEvent, SAMPLE_HANDLES } from "./people.js";
 import { PREFIX, read, write } from "./spontysStore.js";
 import { savedUserId } from "./auth.js";
 
@@ -37,7 +37,8 @@ export const ms = (at) => { const t = typeof at === "string" ? Date.parse(at) : 
 /** One chat with every list present and every time in milliseconds, so odd or half-saved data can't break a screen. */
 const tidy = (c) => ({
   ...c, host: c.host || { handle: "@pbj", name: "PBJ" },
-  members: Array.isArray(c.members) ? c.members : [], audience: Array.isArray(c.audience) ? c.audience : [],
+  // chats saved before the sample people were removed still list them as members; they're dropped on read
+  members: (Array.isArray(c.members) ? c.members : []).filter((m) => !SAMPLE_HANDLES.has(m?.handle)), audience: Array.isArray(c.audience) ? c.audience : [],
   messages: (Array.isArray(c.messages) ? c.messages : []).map((m) => ({ ...m, at: ms(m.at) })),
   questions: Array.isArray(c.questions) ? c.questions : [], doubts: (Array.isArray(c.doubts) ? c.doubts : []).map((d) => ({ ...d, at: ms(d.at) })),
 });
