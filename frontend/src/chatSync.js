@@ -4,6 +4,7 @@
 //   - taking a ticket, giving it back and reading a chat go to the server
 //   - a host's update (from the dashboard) is posted to the event's real chat
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
+import { PROFILE_FIRST, PROFILE_FULL, finishProfile } from "./profileFirst.js";
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
 import { qrSvg } from "./qr.js";
 import { safeImg } from "./spontysStore.js";
@@ -257,6 +258,7 @@ export async function takeTicket(eventId) {
     return { ok: true, status: r.status, chatId: r.chat_id ? "s:" + r.chat_id : null };
   } catch (err) {
     const d = typeof err.detail === "string" ? err.detail : "";
+    if (d === PROFILE_FIRST || d === PROFILE_FULL) finishProfile(await apiCall(s, "/api/me").catch(() => null), d === PROFILE_FULL);
     return { ok: false, message: d || "We couldn't get your ticket just now. Try again in a bit." };
   }
 }

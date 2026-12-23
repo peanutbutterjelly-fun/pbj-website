@@ -1,22 +1,23 @@
 // People the app knows about on this visit, filled from the server (real hosts and members), plus the badge and type names.
 //
 // Badges are what a person calls themselves. The first three are for hosts, the last two for everyone else:
-//   exclusive  PBJ Exclusive Host      pro  Professional Host      newbie  Newbie Host
+//   exclusive  PBJ Select Host      pro  Professional Host      newbie  Newbie Host
 //   sponty     Sponty Planner          vibes  Here For The Vibes (a user who browses and joins)
 import { EVENTS } from "./eventsData.js";
 import { today } from "./assistant.js";
 
-/** What a profile is. Free to pick: no approval. (Only the PBJ Exclusive Host badge is checked by the team.) */
+/** What a profile is. Free to pick: no approval. (Only the PBJ Select Host badge is checked by the team.) */
 export const ACCOUNT_TYPES = {
   person: { label: "Person", blurb: "Just you." },
   venue: { label: "Venue", blurb: "A place that hosts events." },
   brand: { label: "Brand", blurb: "A business, label or studio." },
+  sponsor: { label: "Sponsor", blurb: "Backs events they believe in." },
   community: { label: "Community", blurb: "A group that meets up often." },
 };
-export const TYPE_ORDER = ["person", "venue", "brand", "community"];
+export const TYPE_ORDER = ["person", "venue", "brand", "sponsor", "community"];
 
 export const BADGES = {
-  exclusive: { label: "PBJ Exclusive Host", blurb: "Hand-picked by PBJ. A paid host at the top of the lineup." },
+  exclusive: { label: "PBJ Select Host", blurb: "Hand-picked by PBJ. A paid host at the top of the lineup." },
   pro: { label: "Professional Host", blurb: "Runs events for a living." },
   newbie: { label: "Newbie Host", blurb: "Just started hosting." },
   sponty: { label: "Sponty Planner", blurb: "Turns dull evenings into last-minute plans." },

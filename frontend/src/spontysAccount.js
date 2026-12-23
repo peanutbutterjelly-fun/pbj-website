@@ -29,7 +29,7 @@ const toRemote = (p) => ({
   x_handle: clean(String(p.x || "").replace(/^@/, "")),
   // People pick their badge themselves, except "exclusive": that one is given by the team, so it is never sent
   ...(["vibes", "sponty", "newbie", "pro"].includes(p.badge) ? { badge: p.badge } : {}),
-  ...(["person", "brand", "venue", "community"].includes(p.accountType) ? { account_type: p.accountType } : {}),
+  ...(["person", "brand", "venue", "community", "sponsor"].includes(p.accountType) ? { account_type: p.accountType } : {}),
   ...(p.handle ? { handle: String(p.handle).toLowerCase() } : {}),
   // (who sees the events you went to is never sent from here: only the drop-down in Settings sends it, see saveAttended)
 });
@@ -101,7 +101,7 @@ export function initAccount({ esc, toast, onProfile }) {
     if (!readyDone) await ready;
     if (!session) return null;
     const me = await fetchMe(session);
-    return { host_kind: currentKind(me.host_kind), phone: me.phone || "", link: me.link || "", wants_call: Boolean(me.wants_call), call_when: me.call_when || "", call_status: me.call_status || "" };
+    return { onboarded: Boolean(me.onboarded_at), welcomeDone: Boolean(me.welcome_done_at), host_kind: currentKind(me.host_kind), phone: me.phone || "", link: me.link || "", wants_call: Boolean(me.wants_call), call_when: me.call_when || "", call_status: me.call_status || "" };
   }
   // These are never kept on this device, so a failed save says so
   const hostingProblem = (err) => ({ ok: false, message:
@@ -111,7 +111,9 @@ export function initAccount({ esc, toast, onProfile }) {
     : "We couldn't reach the server, so your hosting details weren't saved. Try again in a bit." });
   async function saveHosting(d) {
     if (!session) return { ok: false, message: "Sign in to save your hosting details." };
-    try { await saveMe(session, { ...(d.host_kind ? { host_kind: d.host_kind } : {}), phone: clean(d.phone), link: clean(d.link), wants_call: Boolean(d.wants_call), call_when: d.wants_call ? clean(d.call_when) : null }); return { ok: true }; }
+    try {
+      const me = await saveMe(session, { ...(d.host_kind ? { host_kind: d.host_kind } : {}), phone: clean(d.phone), link: clean(d.link), wants_call: Boolean(d.wants_call), call_when: d.wants_call ? clean(d.call_when) : null, ...(d.onboarded ? { onboarded: true } : {}), ...(d.welcomeDone ? { welcome_done: true } : {}) }); write(KEY, { ...local(), badge: me.badge }); // the answer may have filled this in
+      return { ok: true }; }
     catch (err) { return hostingProblem(err); }
   }
 

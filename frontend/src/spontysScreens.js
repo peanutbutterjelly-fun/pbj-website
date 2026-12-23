@@ -440,7 +440,7 @@ export function initScreens(k) {
   }
 
   /* ---------- For you ---------- */
-  const CHIPS = [["new", "var(--bread)"], ["trending", "var(--pop)"], ["exclusive", "var(--crust)"], ["sponty", "var(--strawberry)"], ["listed", "var(--brown)", "just listed"]];
+  const CHIPS = [["new", "var(--bread)"], ["trending", "var(--pop)"], ["exclusive", "var(--crust)", "PBJ select"], ["sponty", "var(--strawberry)"], ["listed", "var(--brown)", "just listed"]];
   let chip = null, tab = "foryou";
   // "Don't miss these" cards you swiped away stay away on this device (for 30 days, then the list tidies itself)
   const GONE = PREFIX + "missed-gone", goneFresh = () => Object.fromEntries(Object.entries(read(GONE, {})).filter(([, t]) => Date.now() - t < 30 * 864e5));

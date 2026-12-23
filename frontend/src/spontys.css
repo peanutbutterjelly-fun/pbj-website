@@ -79,16 +79,13 @@
 .bd-opt .bd-lock { grid-column: 2; grid-row: 1; justify-self: end; display: flex; align-items: center; gap: 0.45em; font-size: 0.85em; opacity: 0.8; text-transform: uppercase; white-space: nowrap; } /* a small note beside the badge, so a locked card is no taller than the others */
 .bd-lock svg { flex: none; width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---------- "Hosting with PBJ" inside Edit profile: one line of words, compact role buttons, lots of air ---------- */
-.sp-host { display: grid; gap: 0.9em; margin-top: 2.4em; padding-top: 2.6em; border-top: 1px solid var(--line); }
-.sp-host[hidden] { display: none; }
+/* ---------- Welcome steps (hosting questions): compact role buttons, one question per screen ---------- */
 .hs-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.7em 1.2em; }
 .hs-head h2 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 2em; line-height: 1.05; letter-spacing: -0.8px; text-transform: uppercase; }
 .hs-private { display: inline-flex; align-items: center; gap: 0.45em; padding: 0.5em 0.9em; border: 1px solid var(--line); border-radius: 999px; font-size: 0.85em; text-transform: uppercase; opacity: 0.8; }
 .hs-private svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .hs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hs-why { margin: 0; text-transform: uppercase; opacity: 0.65; }
-#sp-host-body { display: grid; gap: 2.4em; margin-top: 1.7em; }
 .hs-group { display: grid; gap: 0.9em; }
 .hs-kinds { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8em; }
 .hs-kinds legend { padding: 0; margin-bottom: 1.1em; text-transform: uppercase; font-weight: 700; }
@@ -2319,3 +2316,107 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 
 /* "Riya invited you to PBJ." at the top of the sign-in card */
 .si-inv { margin: 0 0 0.6em; padding: 0.8em 1em; border-radius: 16px; background: var(--bread); color: var(--brown); line-height: 1.4; }
+
+/* ---------- Welcome: one question at a time, on a clean page ---------- */
+.ob { display: flex; flex-direction: column; gap: 1.4em; max-width: 40em; min-height: 34em; margin: 0 auto; padding: 0.5em 0 1.5em; }
+.ob-top { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.ob-count { text-transform: uppercase; opacity: 0.6; }
+.ob-back { display: inline-flex; align-items: center; gap: 0.5em; background: none; border: 0; padding: 0.4em 0; color: inherit; font: inherit; text-transform: uppercase; opacity: 0.7; cursor: pointer; }
+.ob-back:hover { opacity: 1; }
+.ob-back svg { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ob-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.45em; }
+.ob-bar i { height: 3px; border-radius: 999px; background: var(--line); transition: background-color .25s; }
+.ob-bar i.on { background: var(--bread); }
+.ob-main { display: grid; gap: 1.5em; align-content: start; flex: 1; margin-top: 1em; }
+.ob-q { margin: 0; font-family: var(--display); font-weight: 700; font-size: 2.2em; line-height: 1.05; letter-spacing: -0.8px; text-transform: uppercase; outline: none; }
+.ob-qrow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.3em 0.9em; }
+.ob-at { display: flex; align-items: center; gap: 0.9em; }
+.ob-at small { text-transform: uppercase; opacity: 0.6; border: 1px solid var(--line); border-radius: 999px; padding: 0.15em 0.7em; }
+.ob-at small:empty { display: none; }
+.ob-later { background: none; border: 0; padding: 0.4em 0; color: inherit; font: inherit; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; opacity: 0.65; cursor: pointer; }
+.ob-later[hidden] { display: none; }
+.ob-hint { margin: 0; text-transform: uppercase; opacity: 0.65; }
+.sp-form.ob .hs-small { margin: 0; font-size: 1em; text-transform: uppercase; opacity: 0.65; } /* same as the other grey lines */
+.ob-step { display: grid; gap: 1em; align-content: start; }
+.ob-step[hidden] { display: none; }
+/* the small grey line under a question sits centred at the bottom of the screen */
+.ob .ob-main, .ob .ob-step:not([hidden]) { display: flex; flex-direction: column; flex: 1; }
+.ob .ob-step > .ob-hint { margin-top: auto; text-align: center; }
+.ob-row { display: flex; align-items: stretch; gap: 0.7em; }
+.ob-row .ob-in, .ob-row .ob-grow { flex: 1; min-width: 0; }
+.ob-grow { display: block; }
+.ob .ob-in { width: 100%; min-height: 3.4em; border: 1px solid var(--line); border-radius: 14px; padding: 0 1.1em; background: var(--card); color: inherit; font: inherit; text-transform: uppercase; }
+.ob .ob-in:focus, .ob .ob-in:focus-visible { outline: none; box-shadow: none; border-color: var(--line); }
+.ob .hs-box.with-icon .ob-in { padding-left: 3.3em; }
+.ob-ok { flex: none; min-width: 7em; border: 0; border-radius: 8px; background: var(--bread); color: var(--brown); font: inherit; font-weight: 700; text-transform: uppercase; cursor: pointer; box-shadow: 3px 3px 0 var(--brown); transition: transform .08s, box-shadow .08s, background-color .15s; }
+.ob .hs-code .dd.pill .dd-btn { min-height: 3.4em; border-radius: 14px; }
+.ob .ob-row .hs-code { flex: 0 0 auto; }
+.ob .hs-code .dd.pill .dd-btn { min-width: 0; gap: 0.5em; padding: 0 0.9em; } /* the code box is only as wide as its code; the number gets the rest */
+.ob .hs-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; }
+.sp-form.ob .hs-kind { min-height: 5.2em; padding: 0.8em 1em; border-radius: 16px; }
+.ob .hs-kind svg { box-sizing: content-box; width: 1.5em; height: 1.5em; padding: 0.55em; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, var(--card)); }
+.ob .hs-about { margin: 0; text-align: center; }
+.ob .hs-kinds .hs-kind:last-of-type { grid-column: 1 / -1; } /* "Attend events" is last and sits on its own line, under the six host roles */
+.ob-foot { display: grid; gap: 1em; justify-items: center; margin-top: auto; padding-top: 1em; }
+.ob-cta { display: block; width: auto; min-width: 14em; text-align: center; padding: 1.15em 2.4em; border: 0; border-radius: 8px; background: var(--bread); color: var(--brown); font: inherit; font-weight: 700; text-transform: uppercase; text-decoration: none; cursor: pointer; box-shadow: 3px 3px 0 var(--brown); transition: transform .08s, box-shadow .08s, background-color .15s; }
+.ob .ob-ok, .ob .ob-cta { font-weight: 400; }
+.ob .ob-row .ob-ok { align-self: center; min-width: 0; padding: 1.15em 1.5em; white-space: nowrap; } /* same height as the other buttons, not stretched to the box beside it */
+.ob .ob-row .hs-code .dd.pill .dd-btn { height: 100%; min-height: 0; padding-top: 0; padding-bottom: 0; } /* fills the row, so it matches the number box */
+.ob .ob-row .ob-in { box-sizing: border-box; height: 3.5em; min-height: 0; padding-top: 0; padding-bottom: 0; } /* the boxes set the row's height */
+.ob .ob-row .ob-ok { box-sizing: border-box; align-self: flex-start; height: calc(3.5em - 3px); padding-top: 0; padding-bottom: 0; } /* 3px short, so the button's shadow ends level with the bottom of the box */
+.ob-ok:hover, .ob-cta:hover { background: #ffd95c; }
+.ob-ok:active, .ob-cta:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brown); }
+.ob-ok:focus-visible, .ob-cta:focus-visible { outline: 2px solid var(--strawberry); outline-offset: 3px; }
+.ob-cta[hidden] { display: none; }
+.ob-skip { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.ob-done { display: grid; gap: 1.1em; justify-items: center; text-align: center; margin: auto 0; padding: 4em 0 1em; width: 100%; }
+.ob-done .ob-foot { margin-top: 1.5em; }
+.ob-tile { display: grid; place-items: center; width: 4.4em; height: 4.4em; border-radius: 16px; border: 1px solid var(--line); background: color-mix(in srgb, var(--bread) 45%, var(--card)); }
+.ob-tile svg { width: 2em; height: 2em; fill: none; stroke: var(--brown); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* the welcome has the screen to itself */
+body:has(.ob-bar, .ob-done) .sp-dock { display: none; } /* nothing floats over the card while the welcome is on screen */
+.ob .ob-cta { box-sizing: border-box; width: 100%; min-width: 0; }
+.ob .ob-cta.ob-end, .ob .ob-done .ob-cta { width: auto; min-width: 12em; } /* closing buttons are small */
+.ob .ob-cta.ob-end { white-space: nowrap; flex: none; }
+.ob-done { flex: 1; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 0; }
+.ob-done .ob-tile { margin-top: auto; }
+.ob-done .ob-foot { display: flex; justify-content: center; align-self: stretch; margin-top: 1.5em; margin-bottom: auto; }
+.ob-foot:has([data-later]:not([hidden])) { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; } /* "later" bottom left, Finish bottom right */
+/* computers: one card per question, with the button held at the bottom of it */
+@media (min-width: 701px) {
+  .ob { box-sizing: border-box; max-width: 44em; min-height: max(36em, calc(100vh - 14em)); margin: 1em auto; padding: 2.4em 3em; border: 1px solid var(--line); border-radius: 24px; background: var(--card); }
+  /* the card sits in the middle of the space under the header */
+  body:has(.ob-bar, .ob-done) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  body:has(.ob-bar, .ob-done) main.sp { box-sizing: border-box; flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; padding-top: 1.5em; padding-bottom: 1.5em; }
+  body:has(.ob-bar, .ob-done) main.sp .ob { width: 100%; margin-top: 0; margin-bottom: 0; }
+}
+/* phones: one card per question, in the middle of the screen */
+@media (max-width: 700px) {
+  body:has(.ob-bar, .ob-done) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  body:has(.ob-bar, .ob-done) main.sp { box-sizing: border-box; flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; padding-top: 1.2em; padding-bottom: calc(1.2em + env(safe-area-inset-bottom, 0px)); }
+  body:has(.ob-bar, .ob-done) main.sp .ob { box-sizing: border-box; width: 100%; margin: 0; min-height: min(38em, calc(100dvh - 9em)); padding: 1.4em 1.2em; gap: 1.2em; border: 1px solid var(--line); border-radius: 22px; background: var(--card); }
+  .ob .ob-main { margin-top: 0.6em; gap: 1.4em; }
+  .ob .ob-step:not([hidden]) { gap: 1.2em; }
+  .ob-foot { gap: 1.2em; }
+  /* inside the narrower card: keep long words and the later link on one line */
+  .ob .hs-kinds { gap: 0.6em; }
+  .sp-form.ob .hs-kind { gap: 0.5em; padding: 0.6em 0.5em; font-size: 0.94em; }
+  .ob .hs-kind svg { width: 1.3em; height: 1.3em; padding: 0.4em; }
+  .ob .ob-later { font-size: 0.9em; white-space: nowrap; }
+  .ob .ob-cta.ob-end { min-width: 0; padding-left: 1.6em; padding-right: 1.6em; }
+  /* readable phone sizes; what is typed is the same size as the rest (spontys.js stops iPhones zooming in on it) */
+  .sp-form.ob .ob-in, .sp-form.ob .hs-code .dd-btn { font-size: 13px; }
+  .sp-form.ob .ob-count, .sp-form.ob .ob-at small, .sp-form.ob .ob-back, .sp-form.ob .ob-hint, .sp-form.ob .hs-small { font-size: 12px; }
+  .sp-form.ob .hs-call b, .sp-form.ob .hs-about, .sp-form.ob .ob-later, .sp-form.ob .ob-ok, .sp-form.ob .ob-cta { font-size: 13px; }
+  .sp-form.ob .hs-kind b { font-size: 12px; }
+  .sp-form.ob .hs-callbox legend, .sp-form.ob .hs-callbox label span, .sp-form.ob .sp-err { font-size: 12px; }
+  .sp-form.ob .hs-callbox legend i { font-size: 11px; opacity: 0.75; }
+  .sp-form.ob .ob-count, .sp-form.ob .ob-at small, .sp-form.ob .ob-hint, .sp-form.ob .hs-small, .sp-form.ob .ob-later { opacity: 0.75; } /* grey, but easy to read outdoors */
+  .sp-form.ob .ob-row:not(:has(.hs-code)) .ob-ok { padding-left: 0.9em; padding-right: 0.9em; } /* narrow, to leave the box room */
+  .sp-form.ob .hs-box.with-icon .ob-in { padding-left: 40px; padding-right: 0.4em; } /* so the whole link hint fits beside the button */
+  .sp-form.ob .hs-call b, .sp-form.ob .hs-callbox legend, .sp-form.ob .hs-callbox legend i, .sp-form.ob .hs-callbox label span, .sp-form.ob .hs-small, .sp-form.ob .ob-later { font-size: 12px; } /* the whole call question is one size; grey or dark tells the lines apart */
+  .sp-form.ob .ob-row .ob-in, .sp-form.ob .ob-row .hs-code .dd.pill .dd-btn { height: 45px; min-height: 0; } /* the button's height; set in px, so it holds whatever the text size */
+  .sp-form.ob .ob-row .ob-ok { height: 42px; }
+  .sp-form.ob .ob-row:has(.hs-code) .ob-ok { height: 45px; } /* on its own line: same as Continue */
+}
+@media (max-width: 700px) { .ob-cta { width: 100%; min-width: 0; padding: 1.15em 1em; } .ob-ok { min-width: 5.6em; } .ob-q { font-size: 1.7em; } .ob .hs-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ob-row:has(.hs-code) { flex-wrap: wrap; } .ob-row:has(.hs-code) .ob-in { flex-basis: 40%; } .ob .ob-row:has(.hs-code) .ob-ok { flex: 1 0 100%; padding: 1.15em 1em; margin-top: 0.5em; } /* only the number step has two boxes, so its button sits underneath */ }

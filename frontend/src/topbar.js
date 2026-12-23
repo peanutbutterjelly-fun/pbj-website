@@ -97,10 +97,11 @@ export function setupTopbar() {
   // (no blending), so the type stays as thin and clean as the folder tabs.
   bar.querySelectorAll(".tb-btn > span").forEach((word) => {
     const text = word.textContent;
+    const moreFrom = text.length - (word.querySelector(".tb-more")?.textContent.length ?? 0); // words that phones leave out
     word.textContent = "";
-    [...text].forEach((ch) => {
+    [...text].forEach((ch, i) => {
       const c = document.createElement("span");
-      c.className = "c";
+      c.className = i < moreFrom ? "c" : "c tb-more";
       c.textContent = ch;
       word.append(c);
     });

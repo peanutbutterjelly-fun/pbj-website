@@ -4,13 +4,14 @@ import { apiCall, fetchMe, onAuthChange, authReady, hasSavedSession, cameFromLin
 import { enhanceDates } from "./datepick.js";
 import { HOST_KINDS, KIND_ICON } from "./hostKinds.js";
 import { today } from "./assistant.js";
-import { DIAL_CODES, splitPhone, joinPhone, canRing, needsCode, NEED_NUMBER, NEED_CODE } from "./phone.js";
+import { DIAL_CODES, splitPhone, joinPhone, canRing, needsCode, NEED_NUMBER, NEED_CODE, numbersOnly } from "./phone.js";
 import { initScreens, ICONS } from "./spontysScreens.js";
 import { BADGES, BADGE_ORDER, ACCOUNT_TYPES, TYPE_ORDER, badgeOf, personBy } from "./people.js";
 import { createCutLetter } from "./cutword.js";
 import { watchCounts } from "./comments.js";
 import { unreadCount, requestPlan } from "./chats.js";
 import { pendingJoin, clearJoin } from "./joinFlow.js";
+import { goBackAfterProfile, wantsFullProfile, missingForSponty } from "./profileFirst.js";
 import { takeTicket } from "./chatSync.js";
 import { myPosts, removePost, postCard, openPhotos, postsLive, postsFor, deleteServerPost, moveLocalPosts, forgetPosts } from "./spontysPost.js";
 import { needVerified, isVerified, checkOff, ICON as SHIELD } from "./verify.js";
@@ -316,6 +317,7 @@ function renderEdit() {
   app.innerHTML = `${subTop("Edit profile", "#/profile", "Back to profile")}
     <form class="sp-card sp-form" id="sp-edit" novalidate>
       ${pendingJoin() ? `<p class="sp-resume">🎟️ One quick step: add your name and save, and you'll go straight back to the plan you're joining.</p>` : ""}
+      ${wantsFullProfile() ? `<p class="sp-resume">🎟️ Sponty planners pick who joins. Add your photo, name, @username and a bio, save, and you'll go back to the plan.</p>` : ""}
       <p class="sp-sub">Your name, photo, bio, areas, badge and socials show on your public profile.</p>
       <div class="sp-photo"><label>${bread(p, "sp-pre")}<span class="pen">${svg(I.pen)}</span><input type="file" accept="image/*" id="sp-file" /></label></div>
       ${field("name", "Name", "Your name")}${field("handle", "@", "handle")}${field("cities", "Areas", "Mumbai, Bandra…")}
@@ -326,15 +328,10 @@ function renderEdit() {
         ${BADGE_ORDER.map((k) => { const locked = account.configured() && k === "exclusive" && p.badge !== k; // "exclusive" opens up once the PBJ team gives it
           return `<label class="bd-opt ${p.badge === k ? "on" : ""} ${locked ? "locked" : ""}"><input type="radio" name="badge" value="${k}" ${p.badge === k ? "checked" : ""} ${locked ? "disabled" : ""} /><span class="bd bd-${k}">${esc(BADGES[k].label)}</span><small>${esc(BADGES[k].blurb)}</small>${locked ? `<small class="bd-lock"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Needs approval</small>` : ""}</label>`; }).join("")}</fieldset>
       ${field("instagram", "Instagram", "@")}${field("youtube", "YouTube", "@")}${field("x", "X", "@")}
-      <section class="sp-host" id="sp-host" aria-labelledby="hs-title" hidden>
-        <div class="hs-head"><h2 id="hs-title">Hosting with PBJ</h2><span class="hs-private" title="Never shown on your public profile"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Private<span class="hs-sr">, never shown on your public profile</span></span></div>
-        <p class="hs-why">Needed before your first event.</p>
-        <div id="sp-host-body"><p class="sp-sub">Spreading the jam…</p></div></section>
       <p class="rf-err sp-err" id="sp-err" role="alert" hidden></p>
-      <div class="sp-save"><button class="btn sun" type="submit">Save</button></div>
-      <p class="hs-go" id="hs-go" hidden><a href="/dashboard.html">Events dashboard →</a></p></form>`;
+      <div class="sp-save"><button class="btn sun" type="submit">Save</button></div></form>`;
   editTouched = false;
-  for (const ev of ["input", "change", "click"]) app.querySelector("#sp-edit").addEventListener(ev, (e) => { if (!e.target.closest?.("#hs-go")) editTouched = true; }, true); // caught on the way down, so menus that stop their own taps still count
+  for (const ev of ["input", "change", "click"]) app.querySelector("#sp-edit").addEventListener(ev, () => { editTouched = true; }, true); // caught on the way down, so menus that stop their own taps still count
   app.querySelectorAll(".bd-opt input").forEach((r) => r.addEventListener("change", () => app.querySelectorAll(".bd-opt").forEach((l) => l.classList.toggle("on", l.contains(r) && r.checked))));
   const bioEl = app.querySelector("textarea");
   bioEl.addEventListener("input", () => { app.querySelector("#sp-cnt").textContent = bioEl.value.length + "/600"; });
@@ -353,101 +350,163 @@ function renderEdit() {
     img.onerror = () => { URL.revokeObjectURL(url); toast("Couldn't open that photo"); };
     img.src = url;
   });
-  const host = hostingFields(app.querySelector("#sp-host"), app.querySelector("#hs-go"));
-  // Leaving for the dashboard with unsaved changes: say so once, and go on the second tap
-  let warned = false;
-  app.querySelector("#hs-go a").addEventListener("click", (e) => { if (!editTouched || warned) return; e.preventDefault(); warned = true; toast("Not saved. Tap again to leave."); });
   app.querySelector("#sp-edit").addEventListener("submit", async (e) => {
     e.preventDefault();
     const f = Object.fromEntries(new FormData(e.target)), err = app.querySelector("#sp-err"), btn = e.target.querySelector("[type=submit]");
     f.handle = String(f.handle).toLowerCase().replace(/[^a-z0-9_.]/g, "");
-    if (host.check()) return; // nothing is saved until the call has a number to ring (or the call is switched off)
-    const hosting = host.read(), asking = host.newCall(); // private fields: kept out of the profile saved in this browser
-    for (const k of Object.keys(f)) if (k.startsWith("host_")) delete f[k];
     const next = { ...profile(), ...f, badge: badgeOf(f.badge) || profile().badge, photo };
     if (!write(PROFILE, next, photo ? "Couldn't save. Try a smaller photo." : undefined)) return; // always kept on this device first (the photo stays picked, so they can try a smaller one)
     // then on the account when signed in (it waits for a sign-in still being restored, and retries a photo that hasn't made it yet)
     btn.disabled = true; err.hidden = true;
-    let r = await account.save(next);
-    if (r.ok && hosting) r = await account.saveHosting(hosting);
+    const r = await account.save(next);
     btn.disabled = false;
     if (!r.ok) { err.textContent = r.message; err.hidden = false; err.scrollIntoView({ block: "center" }); return; }
-    toast(asking ? "Saved. We'll be in touch." : "Saved");
+    toast("Saved");
     if (pendingJoin()) resumeJoin(); // back to the plan they were joining, RSVP finished for them
-    else location.hash = "#/profile";
+    else if (wantsFullProfile() && missingForSponty(asServer(next)).length) { err.textContent = `Saved. To ask to join, also add ${missingForSponty(asServer(next)).join(", ")}.`; err.hidden = false; err.scrollIntoView({ block: "center" }); }
+    else if (!goBackAfterProfile(asServer(next))) location.hash = "#/profile";
   });
 }
 
-/* Hosting details inside Edit profile (signed in only). read() gives what to save, or null when they never loaded, so a failed load can't wipe them. */
+const asServer = (p) => ({ avatar_url: p.photo, full_name: p.name, handle: p.handle, about: p.bio });
+
+/* ---------- Welcome: first-time hosting questions, one step at a time (nothing here is shown on the public profile) ---------- */
 const CALL_SAYS = { new: "Call requested. We'll reach out within 2 working days.", contacted: "We've reached out to you.", booked: "Your call is booked.", done: "Your call is done. To ask again, switch it off, save, then switch it on." };
-// #/edit/hosting scrolls to Hosting with PBJ once per visit, not again when the page redraws (a background profile pull)
-let hostJump = true;
-window.addEventListener("hashchange", () => { hostJump = true; });
-function hostingFields(box, go) {
-  let loaded = false, asked = false; // asked: a call request is already saved
-  let first = null; // the phone as it was loaded: { saved, code, number }
-  const typedPhone = () => ({ code: body.querySelector("[name=host_code]").value, number: body.querySelector("[name=host_phone]").value });
-  const phoneChanged = () => { const t = typedPhone(); return t.code !== first.code || t.number !== first.number; };
-  const phoneNow = () => { const t = typedPhone(); return phoneChanged() ? joinPhone(t.code, t.number) : first.saved; }; // left alone: saved exactly as it was
-  /** What's wrong with the number, or "". A number nobody touched only matters for a call. */
-  const phoneProblem = () => {
-    const t = typedPhone();
-    if (phoneChanged() && needsCode(t.code, t.number)) return NEED_CODE;
-    return body.querySelector("[data-call]").getAttribute("aria-checked") === "true" && !canRing(phoneNow()) ? NEED_NUMBER : "";
-  };
-  const body = box.querySelector("#sp-host-body");
-  const draw = (d) => {
-    const LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.600 1.600M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.600-1.600"/></svg>';
-    const field = (name, label, value, extra, icon = "") => `<label class="hs-field"><span>${label} <i>optional</i></span><em class="hs-box${icon ? " with-icon" : ""}">${icon}<input name="${name}" value="${esc(value)}" ${extra} /></em></label>`; // no example text: an empty box stays empty
-    const phone = splitPhone(d.phone);
-    first = { saved: d.phone, ...phone };
-    const phoneField = `<div class="hs-field" role="group" aria-labelledby="hs-phone-l"><span id="hs-phone-l">Phone / WhatsApp <i data-need>optional</i></span><div class="hs-phone"><em class="hs-code"><select name="host_code" aria-label="Country code">${DIAL_CODES.map(([c, n]) => `<option value="${c}" ${phone.code === c ? "selected" : ""}>${n} ${c}</option>`).join("")}<option value="" ${phone.code ? "" : "selected"}>Other</option></select></em><input name="host_phone" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="32" aria-label="Phone number" value="${esc(phone.number)}" /></div><p class="hs-err" id="hs-phone-err" role="alert" hidden></p><p class="hs-small" data-call-only>Only used to arrange this call and about your events.</p></div>`;
-    const aboutOf = (k) => HOST_KINDS.find(([n]) => n === k)?.[1] || ""; // one short line, only for the picked role
-    body.innerHTML = `<div class="hs-group"><fieldset class="hs-kinds"><legend>I'm hosting as</legend>${HOST_KINDS.map(([k]) => `<label class="hs-kind"><input type="radio" name="host_kind" value="${esc(k)}" ${d.host_kind === k ? "checked" : ""} /><svg viewBox="0 0 24 24" aria-hidden="true">${KIND_ICON[k] || ""}</svg><b>${esc(k)}</b><span class="hs-sr">: ${esc(aboutOf(k))}</span></label>`).join("")}</fieldset>
-      <p class="hs-about" aria-hidden="true">${esc(aboutOf(d.host_kind))}</p></div>
-      <div class="hs-fields">${phoneField}${field("host_link", "Instagram or website", d.link, 'type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300"', LINK)}</div>
-      <div class="hs-callbox"><div class="hs-call"><b id="hs-call-t">Book me a pilot host / sponsor call</b><button type="button" class="sp-switch" role="switch" aria-checked="${Boolean(d.wants_call)}" aria-labelledby="hs-call-t" data-call></button></div>
+let welcomeChecked = false; // asked once per page load whether a signed-in person still needs the welcome steps
+/** First sign-in: someone who has not finished the welcome steps (skipping them counts as finished, kept on their account) is taken there once. */
+function checkWelcome() {
+  if (welcomeChecked || !account.isSignedIn() || !account.configured() || pendingJoin() || location.hash.startsWith("#/welcome")) return;
+  welcomeChecked = true;
+  account.hosting().then((d) => { if (d && !d.onboarded && !d.welcomeDone && !d.host_kind && !location.hash.startsWith("#/welcome")) location.hash = "#/welcome"; }).catch(() => { welcomeChecked = false; });
+}
+const ATTEND = ["Attend events", "Find and join events near you"]; // not a host role: saved as no host role, and the host-only steps are skipped
+const ATTEND_ICON = '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/>';
+const STEPS = [
+  ["What's your name?", "", "text"],
+  ["How will you use PBJ?", "", "cards"],
+  ["What's your number?", "optional", "text"],
+  ["Where can people find you?", "optional", "text"],
+  ["Want a quick call with us?", "optional", "last"],
+];
+function renderWelcome() {
+  document.title = "Welcome — PeanutButterJelly.fun";
+  app.innerHTML = `<div class="sp-form ob" id="sp-welcome"><p class="sp-sub">Spreading the jam…</p></div>`;
+  const box = app.querySelector("#sp-welcome");
+  if (!account.configured()) { location.hash = "#/profile"; return; }
+  account.hosting().then((d) => {
+    if (!box.isConnected) return;
+    if (d?.onboarded || d?.welcomeDone) { location.hash = "#/profile"; return; } // the welcome steps are for the first sign-in only
+    if (!d) { account.ready().then(() => { if (!account.isSignedIn()) account.openSheet("Sign in to set up hosting."); }); box.innerHTML = `<p class="sp-sub">Sign in to set up hosting.</p>`; return; }
+    drawWelcome(box, d);
+  }).catch(() => { if (box.isConnected) box.innerHTML = `<p class="sp-sub">Couldn't load this just now. Try again in a bit.</p><div class="ob-nav"><a class="btn ghost" href="#/profile">Back to profile</a></div>`; });
+}
+function drawWelcome(box, d) {
+  const LINK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.600 1.600M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.600-1.600"/></svg>';
+  const aboutOf = (k) => [ATTEND, ...HOST_KINDS].find(([n]) => n === k)?.[1] || "";
+  const phone = splitPhone(d.phone), first = { saved: d.phone, ...phone };
+  let asked = Boolean(d.wants_call), step = 0;
+  const okBtn = (extra = "") => `<button type="button" class="ob-ok" data-ok ${extra}>OK ✓</button>`;
+  box.innerHTML = `<div class="ob-top"><span class="ob-at"><span class="ob-count" aria-live="polite"></span><small data-hint></small></span><button type="button" class="ob-back" data-back><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>Back</button></div>
+    <div class="ob-bar" aria-hidden="true">${STEPS.map(() => "<i></i>").join("")}</div>
+    <div class="ob-main">
+    <div class="ob-qrow"><h1 class="ob-q cut" tabindex="-1" data-q></h1></div>
+    <section class="ob-step" data-step="0"><div class="ob-row"><input name="host_name" class="ob-in" type="text" autocomplete="name" autocapitalize="characters" maxlength="120" value="${esc(profile().name.toUpperCase())}" aria-label="Your name" placeholder="Type your answer…" />${okBtn()}</div></section>
+    <section class="ob-step" data-step="1"><fieldset class="hs-kinds"><legend class="hs-sr">I'm hosting as</legend>${[...HOST_KINDS, ATTEND].map(([k]) => `<label class="hs-kind"><input type="radio" name="host_kind" value="${esc(k)}" ${d.host_kind === k ? "checked" : ""} /><svg viewBox="0 0 24 24" aria-hidden="true">${k === ATTEND[0] ? ATTEND_ICON : KIND_ICON[k] || ""}</svg><b>${esc(k)}</b><span class="hs-sr">: ${esc(aboutOf(k))}</span></label>`).join("")}</fieldset>
+      <p class="hs-about" aria-live="polite">${esc(aboutOf(d.host_kind))}</p></section>
+    <section class="ob-step" data-step="2"><div class="ob-row"><em class="hs-code"><select name="host_code" aria-label="Country code">${DIAL_CODES.map(([c, n]) => `<option value="${c}" ${phone.code === c ? "selected" : ""}>${n} ${c}</option>`).join("")}<option value="" ${phone.code ? "" : "selected"}>Other</option></select></em><input name="host_phone" class="ob-in" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="32" aria-label="Phone number" value="${esc(phone.number)}" />${okBtn()}</div><p class="hs-err" id="ob-phone-err" role="alert" hidden></p><p class="ob-hint">Only PBJ sees this. It's never on your profile.</p></section>
+    <section class="ob-step" data-step="3"><div class="ob-row"><em class="hs-box with-icon ob-grow">${LINK}<input name="host_link" class="ob-in" value="${esc(d.link)}" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300" aria-label="Instagram or website" placeholder="instagram.com/yourpage" /></em>${okBtn()}</div><p class="ob-hint">Only PBJ sees this. It's never on your profile.</p></section>
+    <section class="ob-step" data-step="4"><div class="hs-callbox"><div class="hs-call"><b id="ob-call-t">Book me a pilot host / sponsor call</b><button type="button" class="sp-switch" role="switch" aria-checked="${asked}" aria-labelledby="ob-call-t" data-call></button></div>
       <fieldset class="hs-when" data-call-only><legend>Best time <i>optional</i></legend>${[["evening", "Weekday evening"], ["weekend", "Weekend"]].map(([v, l]) => `<label class="hs-time"><input type="radio" name="host_when" value="${v}" ${d.call_when === v ? "checked" : ""} /><span>${l}</span></label>`).join("")}</fieldset>
-      ${d.wants_call ? `<div class="hs-asked" data-asked><p role="status">${CALL_SAYS[d.call_status] || CALL_SAYS.new}</p><button type="button" class="fd-link" data-cancel-call>Cancel request</button></div>` : ""}</div>`;
-    body.querySelectorAll("[name=host_kind]").forEach((r) => r.addEventListener("change", () => { body.querySelector(".hs-about").textContent = aboutOf(r.value); }));
-    enhanceSelects(body); // the country code opens in the website's own menu, not the computer's
-    const call = body.querySelector("[data-call]");
-    // A pilot call needs a number: the box says so as soon as the switch is on
-    const num = body.querySelector("[name=host_phone]"), err = body.querySelector("#hs-phone-err");
-    const needs = () => {
-      const on = call.getAttribute("aria-checked") === "true";
-      body.querySelector("[data-need]").textContent = on ? "needed for booking pilot host / sponsor call" : "optional";
-      num.required = on;
-      body.querySelectorAll("[data-call-only]").forEach((e) => { e.hidden = !on; });
-      const wrong = phoneProblem();
-      if (!wrong) { err.hidden = true; num.removeAttribute("aria-invalid"); num.removeAttribute("aria-describedby"); }
-      else if (!err.hidden) err.textContent = wrong; // already showing: keep the words up to date
-    };
-    call.addEventListener("click", () => { call.setAttribute("aria-checked", String(call.getAttribute("aria-checked") !== "true")); needs(); });
-    num.addEventListener("input", needs);
-    body.querySelector("[name=host_code]").addEventListener("change", needs);
-    needs();
-    body.querySelector("[data-cancel-call]")?.addEventListener("click", async (e) => {
-      const b = e.currentTarget; b.disabled = true;
-      const r = await account.cancelCall();
-      if (!r.ok) { b.disabled = false; toast(r.message); return; }
-      asked = false; body.querySelector("[data-asked]").remove(); call.setAttribute("aria-checked", "false"); needs(); toast("Call request cancelled");
-    });
-    asked = Boolean(d.wants_call);
-    loaded = true;
+      <p class="hs-small" data-call-only>We'll reach out within 2 working days.</p>
+      ${asked ? `<div class="hs-asked" data-asked><p role="status">${CALL_SAYS[d.call_status] || CALL_SAYS.new}</p></div>` : ""}</div></section>
+    <p class="rf-err sp-err" role="alert" hidden></p>
+    </div>
+    <div class="ob-foot"><button type="button" class="ob-cta" data-next>Continue</button><button type="button" class="ob-later fd-link" data-later>I'll set this up later</button></div>`;
+  enhanceSelects(box);
+  const $ = (sel) => box.querySelector(sel), err = $(".sp-err"), pErr = $("#ob-phone-err");
+  const call = $("[data-call]"), num = $("[name=host_phone]"), code = $("[name=host_code]"), nameIn = $("[name=host_name]"), link = $("[name=host_link]");
+  // iPhones zoom the page in when a box with text under 16px is tapped. This stops that here only; people can still pinch to zoom there
+  const viewport = document.querySelector('meta[name="viewport"]');
+  if (viewport && /iP(hone|ad|od)/.test(navigator.userAgent)) {
+    const was = viewport.content;
+    viewport.content = `${was}, maximum-scale=1`;
+    window.addEventListener("hashchange", () => { viewport.content = was; }, { once: true });
+  }
+  numbersOnly(num); // before the other listeners, so they only ever see the cleaned number
+  const callOn = () => call.getAttribute("aria-checked") === "true";
+  const typed = () => ({ code: code.value, number: num.value });
+  const changed = () => { const t = typed(); return t.code !== first.code || t.number !== first.number; };
+  const phoneNow = () => (changed() ? joinPhone(code.value, num.value) : first.saved); // left alone: saved exactly as it was
+  const phoneProblem = () => (changed() && needsCode(code.value, num.value) ? NEED_CODE : callOn() && !canRing(phoneNow()) ? NEED_NUMBER : "");
+  const showPhone = () => { const w = phoneProblem(); pErr.textContent = w; pErr.hidden = !w; num.toggleAttribute("aria-invalid", Boolean(w)); return w; };
+  const kind = () => $("[name=host_kind]:checked")?.value || "";
+  const attending = () => kind() === ATTEND[0];
+  const hostKind = () => (attending() ? "" : kind()); // people who only attend have no host role
+  const last = STEPS.length - 1;
+  // the question gets the site's cut-paper heading lettering, redone for each step (old letters are let go)
+  let letters = [];
+  const setHeading = (h, text) => {
+    letters.forEach((l) => l.dispose()); letters = [];
+    h.textContent = text; delete h.dataset.cut; h.removeAttribute("aria-label");
+    const before = cutLetters.length; cutHeadings(h.parentElement); letters = cutLetters.splice(before);
   };
-  if (account.configured()) account.hosting().then((d) => { if (!box.isConnected || !d) return; box.hidden = false; go.hidden = false; draw(d); if (hostJump && location.hash === "#/edit/hosting") { hostJump = false; box.scrollIntoView({ block: "start" }); } })
-    .catch(() => { if (!box.isConnected) return; box.hidden = false; body.innerHTML = `<p class="sp-sub">Couldn't load these just now. They stay as they were.</p>`; });
-  /* Why this can't be saved yet (and takes the person to the box), or "" when all is well */
-  const check = () => {
-    const num = body.querySelector("[name=host_phone]"), wrong = loaded ? phoneProblem() : "";
-    if (!wrong) return "";
-    const err = body.querySelector("#hs-phone-err");
-    err.textContent = wrong; err.hidden = false; num.setAttribute("aria-invalid", "true"); num.setAttribute("aria-describedby", err.id);
-    num.focus({ preventScroll: true }); num.scrollIntoView({ block: "center" });
-    return wrong;
+  window.addEventListener("hashchange", () => letters.forEach((l) => l.dispose()), { once: true });
+  // the inline button reads "Skip →" while an optional box is empty, "OK ✓" once something is typed
+  const okLabels = () => {
+    const filled = [null, null, num.value.trim() || changed(), link.value.trim()];
+    box.querySelectorAll(".ob-step").forEach((s) => { const b = s.querySelector("[data-ok]"); if (b && Number(s.dataset.step) >= 2) b.textContent = filled[s.dataset.step] || (s.dataset.step === "2" && callOn()) ? "OK ✓" : "Skip →"; });
   };
-  return { check, newCall: () => loaded && !asked && body.querySelector("[data-call]").getAttribute("aria-checked") === "true", read: () => (loaded ? { host_kind: body.querySelector("[name=host_kind]:checked")?.value || "", phone: phoneNow(), link: body.querySelector("[name=host_link]").value, wants_call: body.querySelector("[data-call]").getAttribute("aria-checked") === "true", call_when: body.querySelector("[name=host_when]:checked")?.value || "" } : null) };
+  const paint = () => {
+    $(".ob-count").textContent = `${step + 1} / ${STEPS.length}`;
+    box.querySelectorAll(".ob-bar i").forEach((b, i) => b.classList.toggle("on", i <= step));
+    box.querySelectorAll(".ob-step").forEach((s) => { s.hidden = Number(s.dataset.step) !== step; });
+    setHeading($("[data-q]"), STEPS[step][0]); $("[data-hint]").textContent = STEPS[step][1];
+    $("[data-back]").style.visibility = step === 0 ? "hidden" : "visible";
+    const kindOf = STEPS[step][2];
+    $("[data-next]").hidden = kindOf === "text"; $("[data-next]").classList.toggle("ob-end", step === last); $("[data-next]").textContent = step === last ? "Finish →" : "Continue →";
+    $("[data-later]").hidden = step !== last;
+    box.querySelectorAll("[data-call-only]").forEach((e) => { e.hidden = !callOn(); });
+    okLabels(); err.hidden = true;
+  };
+  box.querySelectorAll("[name=host_kind]").forEach((r) => r.addEventListener("change", () => { $(".hs-about").textContent = aboutOf(r.value); err.hidden = true; }));
+  call.addEventListener("click", () => { call.setAttribute("aria-checked", String(!callOn())); paint(); });
+  num.addEventListener("input", () => { okLabels(); if (!pErr.hidden) showPhone(); });
+  code.addEventListener("change", () => { okLabels(); if (!pErr.hidden) showPhone(); });
+  link.addEventListener("input", okLabels);
+  const go = (n) => { step = n; paint(); const t = [nameIn, null, num, link][n]; if (t && matchMedia("(pointer: fine)").matches) t.focus({ preventScroll: true }); else $(".ob-q").focus({ preventScroll: true }); window.scrollTo({ top: 0 }); };
+  $("[data-back]").addEventListener("click", () => go(step - 1));
+  const finish = async (btn) => {
+    if (!attending() && callOn() && !canRing(phoneNow())) { go(2); showPhone(); num.focus(); return; } // a call needs a number to ring
+    btn.disabled = true; err.hidden = true;
+    const name = nameIn.value.trim();
+    let r = { ok: true };
+    if (name !== profile().name) { const next = { ...profile(), name }; if (write(PROFILE, next)) r = await account.save(next); }
+    if (r.ok) r = await account.saveHosting({ host_kind: hostKind(), phone: phoneNow(), link: link.value, wants_call: !attending() && callOn(), call_when: attending() ? "" : $("[name=host_when]:checked")?.value || "", welcomeDone: true, onboarded: !attending() });
+    btn.disabled = false;
+    if (!r.ok) { err.textContent = r.message; err.hidden = false; return; }
+    if (goBackAfterProfile(asServer(profile()))) return; // they came here to RSVP
+    box.innerHTML = `<div class="ob-done"><span class="ob-tile"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.500 4.500L19 7.500"/></svg></span><h1 class="ob-q cut" data-done>You're all set</h1><p class="ob-hint">${!attending() && callOn() && !asked ? "We'll be in touch about your call. " : ""}Next step is to set up your PBJ profile.</p><div class="ob-foot"><a class="ob-cta" href="#/edit">Complete your profile</a></div></div>`;
+    letters.forEach((l) => l.dispose()); letters = [];
+    const before = cutLetters.length; cutHeadings(box); letters = cutLetters.splice(before);
+    window.scrollTo({ top: 0 });
+  };
+  const advance = (btn) => {
+    if (step === 0 && !nameIn.value.trim()) { err.textContent = "Add your name."; err.hidden = false; nameIn.focus(); return; }
+    if (step === 1 && !kind()) { err.textContent = "Pick the one closest to you."; err.hidden = false; return; }
+    if (step === 1 && attending()) { finish(btn); return; } // nothing more to ask someone who only attends
+    if (step === 2 && changed() && needsCode(code.value, num.value)) { showPhone(); num.focus(); return; }
+    if (step < last) go(step + 1); else finish(btn);
+  };
+  $("[data-later]").addEventListener("click", (e) => { call.setAttribute("aria-checked", "false"); finish(e.currentTarget); }); // no call for now
+  // the name is typed in capitals, whatever the keyboard sends (the cursor stays where it was)
+  const caps = () => { const { selectionStart: a, selectionEnd: b } = nameIn; nameIn.value = nameIn.value.toUpperCase(); nameIn.setSelectionRange(a, b); };
+  nameIn.addEventListener("input", (e) => { if (!e.isComposing) caps(); });
+  nameIn.addEventListener("compositionend", caps);
+  box.querySelectorAll("[data-ok]").forEach((b) => b.addEventListener("click", () => advance(b)));
+  $("[data-next]").addEventListener("click", (e) => advance(e.currentTarget));
+  box.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input.ob-in")) { e.preventDefault(); advance($(".ob-step:not([hidden]) [data-ok]")); } });
+  paint();
+  if (matchMedia("(pointer: fine)").matches) nameIn.focus({ preventScroll: true });
 }
 
 /* ---------- Settings ---------- */
@@ -746,7 +805,7 @@ new MutationObserver((changes) => changes.forEach((c) => {
 
 // Edit profile is redrawn with the account's newer copy too (say, a badge just approved), but never once the person has started changing it
 let editTouched = false;
-const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); resumeJoin(); if ((/^#\/(profile|settings)/.test(location.hash) && !(location.hash.startsWith("#/settings/birthday") && birthdayTouched)) || (location.hash.startsWith("#/edit") && !editTouched)) route(); } });
+const account = initAccount({ esc, toast, onProfile: () => { refreshDock(); resumeJoin(); checkWelcome(); if ((/^#\/(profile|settings)/.test(location.hash) && !(location.hash.startsWith("#/settings/birthday") && birthdayTouched)) || (location.hash.startsWith("#/edit") && !editTouched)) route(); } });
 
 /** Finishes a join that was waiting on sign-in or a name: brings the person back to the plan and completes the RSVP.
  *  Runs whenever the profile settles (after the email link signs them in, and after Edit profile saves); does nothing
@@ -796,14 +855,15 @@ document.body.append(dock);
 
 function route() {
   const h = location.hash;
-  const col = !(h.startsWith("#/profile") || h.startsWith("#/edit") || h.startsWith("#/settings"));
-  app.classList.toggle("narrow", h.startsWith("#/edit") || h.startsWith("#/settings"));
+  const col = !(h.startsWith("#/profile") || h.startsWith("#/edit") || h.startsWith("#/welcome") || h.startsWith("#/settings"));
+  app.classList.toggle("narrow", h.startsWith("#/edit") || h.startsWith("#/welcome") || h.startsWith("#/settings"));
   app.classList.toggle("col", col);
   app.classList.toggle("wide", h.startsWith("#/search"));
   app.classList.toggle("pwide", h.startsWith("#/u/")); app.classList.toggle("ewide", /^#\/(e|plan)\//.test(h));
   app.classList.toggle("msgwide", h.startsWith("#/messages")); app.classList.toggle("chwide", h.startsWith("#/chat/"));
-  app.classList.toggle("feedwide", !/^#\/(profile|edit|settings|messages|notifications|chat\/|search|u\/|e\/|plan\/|recap|list\/)/.test(h));
-  if (h.startsWith("#/edit")) renderEdit();
+  app.classList.toggle("feedwide", !/^#\/(profile|edit|welcome|settings|messages|notifications|chat\/|search|u\/|e\/|plan\/|recap|list\/)/.test(h));
+  if (h.startsWith("#/welcome")) renderWelcome();
+  else if (h.startsWith("#/edit")) renderEdit();
   else if (h.startsWith("#/settings/privacy")) renderPrivacy();
   else if (h.startsWith("#/settings/notifications")) renderNotifications();
   else if (h.startsWith("#/settings/birthday")) renderBirthday();
