@@ -26,6 +26,11 @@ export const BADGE_ORDER = ["exclusive", "pro", "newbie", "sponty", "vibes"];
 /** A badge name that is safe to use as a class: one of the five, or "" when it is anything else. */
 export const badgeOf = (b) => (BADGE_ORDER.includes(b) ? b : "");
 
+/** The made-up people this app used to ship with. They're gone, but browsers that visited earlier still hold them
+ *  in saved follows and chat member lists, so those spots prune these handles. (If a real member ever registers one
+ *  of these exact handles, an old visitor's stale follow of the sample person is dropped — acceptable.) */
+export const SAMPLE_HANDLES = new Set(["@aarav.plans", "@boardgamekabir", "@bunmaskawalks", "@clayandchai", "@dev.snacks", "@meera_here", "@midnightshorts", "@nisha.out", "@openmicmasala", "@rohan.vibes", "@sketchandsip", "@sunsetsessions", "@vinylspin", "@zoya_walks"]);
+
 const HOST_OF = {}; // event title -> the @handle of the real host, set by addHost
 export const PAST = []; // no made-up past events (the name stays: other screens look events up through it)
 export const PEOPLE = [];

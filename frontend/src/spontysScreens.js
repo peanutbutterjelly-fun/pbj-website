@@ -7,7 +7,7 @@ import { openPost, myPosts, TYPES, shortDate, postsLive, postsFor, morePosts, po
 import { EVENTS } from "./eventsData.js";
 import { apiCall, currentSession } from "./auth.js";
 import { upcoming, priceNum, lookUp, searchPicks, words, stepOutside, STEPS } from "./assistant.js";
-import { PEOPLE, ACCOUNT_TYPES, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf, addPerson } from "./people.js";
+import { PEOPLE, SAMPLE_HANDLES, ACCOUNT_TYPES, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf, addPerson } from "./people.js";
 import { initEvents } from "./spontysEvents.js";
 import { picksLoaded, livePicks } from "./featured.js";
 import { initChats } from "./spontysChats.js";
@@ -17,6 +17,8 @@ import { rememberJoin } from "./joinFlow.js";
 import { invitedBy, clearInvite, inviteLink } from "./invite.js";
 
 const FOLLOW = PREFIX + "follow";
+// browsers that visited before the sample people were removed may still follow them; forget those once
+try { const f = read(FOLLOW, []); if (f.some((h) => SAMPLE_HANDLES.has(h))) write(FOLLOW, f.filter((h) => !SAMPLE_HANDLES.has(h))); } catch { /* storage blocked: nothing saved anyway */ }
 
 export const ICONS = {
   people: '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.3c3 0 4.8 2 4.8 4.7"/>',
@@ -207,7 +209,7 @@ export function initScreens(k) {
 
   /** People you don't follow yet, a mix of every badge so hosts, planners and regulars all get a look in. */
   // "People to follow": real members ranked by the server (trending, plus people close to your own likes, saves, plans and follows).
-  // The sample people are only a stand-in when the server can't be reached.
+  // When the server can't be reached, the strip is simply empty (there are no sample people any more).
   let realPeople = null, peopleLoading = false;
   let suggesting = Promise.resolve();
   const loadSuggested = () => {
@@ -350,7 +352,7 @@ export function initScreens(k) {
         list.innerHTML = tag("Searching…");
         currentSession().catch(() => null)
           .then((s) => (s ? apiCall(s, `/api/people?q=${encodeURIComponent(t)}`) : fetch(`${base}/api/people?q=${encodeURIComponent(t)}`).then((r) => (r.ok ? r.json() : Promise.reject(r)))))
-          .then((r) => { if (n !== asked || !back.isConnected) return; const hits = r.people.map((h) => ({ name: h.full_name || h.handle, handle: "@" + h.handle, badge: h.badge, private: h.private, photo: h.avatar_url })); show(hits.length ? "" : "No one by that name yet.", hits); })
+          .then((r) => { if (n !== asked || !back.isConnected) return; const hits = (r.people || []).map((h) => ({ name: h.full_name || h.handle, handle: "@" + h.handle, badge: h.badge, private: h.private, photo: h.avatar_url })); show(hits.length ? "" : "No one by that name yet.", hits); })
           .catch(() => { if (n === asked && back.isConnected) show("Couldn't search just now. Check your connection and try again.", []); });
       }, 250);
     };

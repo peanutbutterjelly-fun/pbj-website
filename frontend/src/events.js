@@ -1420,7 +1420,7 @@ const priceNum = (p) => (/free/i.test(p) ? 0 : Number(String(p).replace(/[^\d]/g
 const dateOf = (ev) => { const [y, m, d] = ev.date.split("-").map(Number); return new Date(y, m - 1, d); };
 const longDate = (ev) => { const d = dateOf(ev); return `${String(d.getDate()).padStart(2, "0")} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
 
-// For now every card is empty, with only "Coming soon" on it in the same paper-cut lettering as the page headline
+// A real event gets its cover card; a filler slide is empty, with only "Coming soon" in the same paper-cut lettering as the page headline
 const SHOWN = 5; // cards in the line on the brown belt
 let bannerList = []; // the events on the belt, so the belt can draw real ones as it turns
 const slideHTML = (i) => bannerList[i]?.real
