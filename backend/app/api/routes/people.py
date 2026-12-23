@@ -40,7 +40,7 @@ def _over_the_limit(request: Request) -> bool:
 @router.get("")
 def search_people(db: Db, user: OptionalUser, request: Request, q: Annotated[str, Query(max_length=60)] = "") -> dict:
     """Find people: members whose name or @handle contains what was typed. No login needed. Only people who have a handle,
-    never yourself; a private profile comes back with just its name and photo, as on its own page; at least 2 letters and at most 20 answers, paced per address."""
+    never yourself. Results are slim cards: name, photo, and badge/city for public profiles. A private profile stays at name and photo here (its own page also shows the bio). At least 2 letters and at most 20 answers, paced per address."""
     if _over_the_limit(request):
         raise HTTPException(429, "Too many searches. Try again in a minute.")
     term = q.strip().lstrip("@").strip().lower()

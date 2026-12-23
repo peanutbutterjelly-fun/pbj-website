@@ -1,5 +1,6 @@
 """Find people (GET /api/people), against a real throwaway Postgres with every migration applied.
-What matters: real members are found by name or @handle, and a private profile shows only name and photo."""
+What matters: real members are found by name or @handle, and a private profile shows only name and photo in results
+(the bio shows on its page, not here)."""
 
 import pytest
 
