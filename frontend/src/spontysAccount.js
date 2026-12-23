@@ -112,7 +112,7 @@ export function initAccount({ esc, toast, onProfile }) {
   async function saveHosting(d) {
     if (!session) return { ok: false, message: "Sign in to save your hosting details." };
     try {
-      const me = await saveMe(session, { ...(d.host_kind ? { host_kind: d.host_kind } : {}), phone: clean(d.phone), link: clean(d.link), wants_call: Boolean(d.wants_call), call_when: d.wants_call ? clean(d.call_when) : null, ...(d.onboarded ? { onboarded: true } : {}), ...(d.welcomeDone ? { welcome_done: true } : {}) }); write(KEY, { ...local(), badge: me.badge }); // the answer may have filled this in
+      const me = await saveMe(session, { ...(d.host_kind ? { host_kind: d.host_kind } : {}), phone: clean(d.phone), link: clean(d.link), wants_call: Boolean(d.wants_call), call_when: d.wants_call ? clean(d.call_when) : null, ...(d.onboarded ? { onboarded: true } : {}), ...(d.welcomeDone ? { welcome_done: true } : {}) }); write(KEY, { ...local(), badge: me.badge, accountType: me.account_type || local().accountType }); // the answer may have filled these in
       return { ok: true }; }
     catch (err) { return hostingProblem(err); }
   }

@@ -411,7 +411,7 @@ function drawWelcome(box, d) {
     <div class="ob-bar" aria-hidden="true">${STEPS.map(() => "<i></i>").join("")}</div>
     <div class="ob-main">
     <div class="ob-qrow"><h1 class="ob-q cut" tabindex="-1" data-q></h1></div>
-    <section class="ob-step" data-step="0"><div class="ob-row"><input name="host_name" class="ob-in" type="text" autocomplete="name" autocapitalize="characters" maxlength="120" value="${esc(profile().name.toUpperCase())}" aria-label="Your name" placeholder="Type your answer…" />${okBtn()}</div></section>
+    <section class="ob-step" data-step="0"><div class="ob-row"><input name="host_name" class="ob-in" type="text" autocomplete="name" autocapitalize="words" maxlength="120" value="${esc(profile().name)}" aria-label="Your name" placeholder="Type your answer…" />${okBtn()}</div></section>
     <section class="ob-step" data-step="1"><fieldset class="hs-kinds"><legend class="hs-sr">I'm hosting as</legend>${[...HOST_KINDS, ATTEND].map(([k]) => `<label class="hs-kind"><input type="radio" name="host_kind" value="${esc(k)}" ${d.host_kind === k ? "checked" : ""} /><svg viewBox="0 0 24 24" aria-hidden="true">${k === ATTEND[0] ? ATTEND_ICON : KIND_ICON[k] || ""}</svg><b>${esc(k)}</b><span class="hs-sr">: ${esc(aboutOf(k))}</span></label>`).join("")}</fieldset>
       <p class="hs-about" aria-live="polite">${esc(aboutOf(d.host_kind))}</p></section>
     <section class="ob-step" data-step="2"><div class="ob-row"><em class="hs-code"><select name="host_code" aria-label="Country code">${DIAL_CODES.map(([c, n]) => `<option value="${c}" ${phone.code === c ? "selected" : ""}>${n} ${c}</option>`).join("")}<option value="" ${phone.code ? "" : "selected"}>Other</option></select></em><input name="host_phone" class="ob-in" type="tel" inputmode="tel" autocomplete="tel-national" maxlength="32" aria-label="Phone number" value="${esc(phone.number)}" />${okBtn()}</div><p class="hs-err" id="ob-phone-err" role="alert" hidden></p><p class="ob-hint">Only PBJ sees this. It's never on your profile.</p></section>
@@ -499,10 +499,7 @@ function drawWelcome(box, d) {
     if (step < last) go(step + 1); else finish(btn);
   };
   $("[data-later]").addEventListener("click", (e) => { call.setAttribute("aria-checked", "false"); finish(e.currentTarget); }); // no call for now
-  // the name is typed in capitals, whatever the keyboard sends (the cursor stays where it was)
-  const caps = () => { const { selectionStart: a, selectionEnd: b } = nameIn; nameIn.value = nameIn.value.toUpperCase(); nameIn.setSelectionRange(a, b); };
-  nameIn.addEventListener("input", (e) => { if (!e.isComposing) caps(); });
-  nameIn.addEventListener("compositionend", caps);
+  // the name LOOKS all-caps (the .ob-in style), but is saved exactly as typed: "Riya Shah" must not become "RIYA SHAH"
   box.querySelectorAll("[data-ok]").forEach((b) => b.addEventListener("click", () => advance(b)));
   $("[data-next]").addEventListener("click", (e) => advance(e.currentTarget));
   box.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("input.ob-in")) { e.preventDefault(); advance($(".ob-step:not([hidden]) [data-ok]")); } });
