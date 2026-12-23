@@ -607,6 +607,7 @@ html.intro .intro-swirl {
 @media (min-width: 992px) {
   .ev-results:has(> .lineup-empty:not([hidden])) { align-self: stretch; display: flex; flex-direction: column; }
   .ev-results > .lineup-empty:not([hidden]) { margin-block: auto; }
+  .ev-results:has(> .lineup-empty:not([hidden])) .ev-count { margin: 0; } /* the empty count line would push it below the middle */
   .lineup-empty .bs { padding-top: 0; }
 }
 @media (max-width: 991px) {
