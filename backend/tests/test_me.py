@@ -30,7 +30,7 @@ class FakeDb:
     def __init__(self):
         self.profile = {"id": USER_ID, "full_name": None, "avatar_url": None, "city": "Mumbai", "role": "guest",
                         "phone": "+91 98200 00000", "host_kind": None, "link": None, "about": None, "wants_call": False,
-                        "onboarded_at": None, "handle": None, "instagram": None, "youtube": None, "x_handle": None,
+                        "onboarded_at": None, "welcome_done_at": None, "handle": None, "instagram": None, "youtube": None, "x_handle": None,
                         "badge": "vibes", "account_type": "person", "birthday": "2002-09-21", "attended_visibility": "followers", "email": "private@example.com",
                         "created_at": None, "updated_at": None, "call_when": None, "call_status": None,
                         "notify_event_alerts": True, "notify_reminders": True, "notify_friends": True, "notify_comments": True, "notify_requests": True, "public_profile": True}
@@ -113,6 +113,47 @@ def test_me_finishes_welcome_steps(client):
     assert "onboarded_at = coalesce(onboarded_at, now())" in sql
     assert params["host_kind"] == "Venue or studio" and params["wants_call"] is True
     assert "onboarded" not in params
+
+
+def test_me_welcome_can_be_skipped_without_name_or_role(client):
+    c, db = client
+    r = c.patch("/api/me", json={"welcome_done": True}, headers=auth_header())
+    assert r.status_code == 200
+    sql, params = db.updates[-1]
+    assert "welcome_done_at = coalesce(welcome_done_at, now())" in sql
+    assert "onboarded_at" not in sql and "welcome_done" not in params
+
+
+@pytest.mark.parametrize("kind,column,value", [("Host", "badge", "newbie"), ("Spontaneous Planner", "badge", "sponty"),
+                                               ("Venue", "account_type", "venue"), ("Brand", "account_type", "brand"), ("Sponsor", "account_type", "sponsor")])
+def test_first_answer_shows_on_the_profile(client, kind, column, value):
+    c, db = client
+    r = c.patch("/api/me", json={"full_name": "Asha", "host_kind": kind, "onboarded": True, "welcome_done": True}, headers=auth_header())
+    assert r.status_code == 200
+    assert db.updates[-1][1][column] == value
+
+
+@pytest.mark.parametrize("already", [{"welcome_done_at": "2026-12-01T00:00:00Z"}, {"badge": "pro", "account_type": "brand"}])
+def test_a_later_answer_leaves_the_profile_alone(client, already):
+    c, db = client
+    db.profile.update(already)
+    r = c.patch("/api/me", json={"full_name": "Asha", "host_kind": "Venue", "onboarded": True}, headers=auth_header())
+    assert r.status_code == 200
+    params = db.updates[-1][1]
+    assert "badge" not in params
+    assert "account_type" not in params  # a later answer never rewrites the account type either
+
+
+def test_pbj_select_is_never_given_by_answering(client):
+    c, db = client
+    c.patch("/api/me", json={"full_name": "Asha", "host_kind": "PBJ Select Host", "onboarded": True}, headers=auth_header())
+    assert "badge" not in db.updates[-1][1]
+
+
+def test_the_old_select_name_is_saved_as_the_new_one(client):
+    c, db = client
+    c.patch("/api/me", json={"host_kind": "PBJ Exclusive Host"}, headers=auth_header())
+    assert db.updates[-1][1]["host_kind"] == "PBJ Select Host"
 
 
 def test_me_ignores_empty_wants_call(client):
