@@ -663,6 +663,9 @@ a.sp-zoom { cursor: pointer; }
 .as-answer p { margin: 0; line-height: 1.4; }
 .as-tag { opacity: 0.6; }
 .as-btns { display: flex; gap: 0.7em; flex-wrap: wrap; }
+/* under the bored bread, the question and its buttons sit in the middle like the drawing */
+.as-answer:has(.bs) { text-align: center; }
+.as-answer:has(.bs) .as-btns { justify-content: center; }
 .as-out { text-decoration: none; color: inherit; grid-template-columns: 5em 1fr; }
 @media (prefers-reduced-motion: reduce) { .as-steps li, .as-answer { animation: none; } .as-steps li::before { animation: none; } }
 @media (max-width: 767px) { .as-btns .btn { flex: 1; } .as-steps, .as-answer p { font-size: 1em; } }

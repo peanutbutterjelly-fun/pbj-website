@@ -487,7 +487,7 @@ export function initScreens(k) {
     document.title = `${p ? p.title : "List"} — PeanutButterJelly.fun`;
     if (!p) { app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that list</h2><p class="sp-sub">It may have been taken down.</p></section>`; return; }
     app.innerHTML = `<a class="back" href="#/">← Back</a><div class="sp-bar"><h1 class="cut">${esc(p.title)}</h1></div>${p.subtitle ? `<p class="sp-sub">${esc(p.subtitle)}</p>` : ""}
-      ${evs.length ? `<div class="fd-results">${evs.map(evRow).join("")}</div>` : `<section class="sp-card msg-empty"><h2>Nothing here right now</h2><p class="sp-sub">New events are added all the time. Check back soon.</p></section>`}`;
+      ${evs.length ? `<div class="fd-results">${evs.map(evRow).join("")}</div>` : boredSlice("Nothing here right now", "New events are added all the time.")}`;
     k.cut?.(app); // taps are already handled: wire(app) is called once, below
   }
 
@@ -803,9 +803,10 @@ export function initScreens(k) {
       } else if (picks.length) {
         ans.innerHTML = `<p>Nothing new on PBJ for that, but you have ${plural(picks.length, "pick")} that match.</p><div class="fd-results">${picks.map((p) => { const e = upcoming().find((x) => x.title === p.title) || PAST.find((x) => x.title === p.title); return e ? evRow(e) : `<div class="fd-ev"><span class="fd-thumb">${esc(p.title.slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(p.title)}</b><em>${esc(LISTNAME[p.list] || "Saved")}</em><small>${esc(p.area)}</small></span><span></span></div>`; }).join("")}</div>`; setChips([], q);
       } else {
-        ans.innerHTML = `<p>I couldn't find anything for “${esc(q)}” on PBJ yet. Would you like to try something else, or should I step out of the zone to fetch what you need?</p><div class="as-btns"><button type="button" class="btn small ghost" data-else>Try something else</button><button type="button" class="btn small" data-out>Step out of the zone</button></div>`;
+        ans.innerHTML = `${boredSlice("Nothing found yet", "Nothing on PBJ for that.")}<p>Would you like to try something else, or should I step out of the zone to fetch what you need?</p><div class="as-btns"><button type="button" class="btn small ghost" data-else>Try something else</button><button type="button" class="btn small" data-out>Step out of the zone</button></div>`;
         ans.querySelector("[data-else]").addEventListener("click", (e) => { e.currentTarget.parentElement.remove(); form.q.value = ""; form.q.focus(); });
         ans.querySelector("[data-out]").addEventListener("click", (e) => { e.currentTarget.parentElement.remove(); stepOut(q); });
+        k.cut?.(ans);
         setChips([], q);
       }
       ans.scrollIntoView({ block: "start", behavior: "smooth" });

@@ -4,6 +4,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { Observer } from "gsap/Observer";
 import { Flip } from "gsap/Flip";
 import { createCutLetter } from "./cutword.js";
+import { boredSlice } from "./boredSlice.js";
 import { saveLead } from "./leads.js";
 import { numbersOnly } from "./phone.js";
 import { guestPays, rupees } from "./gst.js";
@@ -1475,9 +1476,10 @@ function publishedEvents(today, saved) {
 }
 // (the "Coming soon" lettering wobbles on every card; letters that are off screen stop redrawing by themselves, see cutword.js)
 function cutSoon(scope, still = false) {
-  scope.querySelectorAll(".ev-soon:not([data-cut])").forEach((el) => {
+  scope.querySelectorAll(".ev-soon:not([data-cut]), .bs h2:not([data-cut])").forEach((el) => {
     el.dataset.cut = "1";
     const text = el.textContent;
+    if (el.tagName === "H2") el.setAttribute("aria-label", text); // screen readers get the words, not the drawn letters
     el.textContent = "";
     text.split(" ").forEach((word) => {
       const w = document.createElement("span");
@@ -1488,7 +1490,7 @@ function cutSoon(scope, still = false) {
         if (letter) { w.append(letter.el); if (still) letter.dispose(); }
         else w.append(document.createTextNode(ch));
       });
-      el.append(w);
+      el.append(w, " "); // the space lets a headline wrap (the stacked "Coming soon" ignores it)
     });
   });
 }
@@ -1558,7 +1560,7 @@ function buildBrowse(root, saved) {
           </div>`;
         }).join("")}
       </aside>
-      <div class="ev-results"><p class="ev-count"></p><div class="ev-grid"></div><p class="lineup-empty" hidden>Nothing matches yet. Try clearing a filter.</p></div>
+      <div class="ev-results"><p class="ev-count"></p><div class="ev-grid"></div><div class="lineup-empty" hidden>${boredSlice("Nothing matches yet", "Try clearing a filter.")}</div></div>
     </div>`;
 
   cutSoon(host);
