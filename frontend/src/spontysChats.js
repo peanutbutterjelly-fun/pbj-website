@@ -5,7 +5,7 @@ import { personBy } from "./people.js";
 import { syncServerChats, sendServerDoubt, answerServerQuestion, markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden } from "./chatSync.js";
 import { savedUserId } from "./auth.js";
 import { PREFIX, read, write, safeImg } from "./spontysStore.js";
-import { fetchEventsByIds } from "./eventsStore.js";
+import { fetchMyChatEvents } from "./eventsStore.js";
 import { myPosts, postsFor } from "./spontysPost.js";
 import { answerParts, notifications, seenAt, canRun, chatList, memberChats, isMine, isHostChat, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
@@ -18,23 +18,26 @@ const DOUBT_CLASS = { sent: "sent", answered: "answered", dismissed: "dismissed"
 
 export function initChats(k) {
   const { app, esc, toast, bread, ic, KINDS, PAPER } = k;
-  const ev = (c) => EVENTS.find((e) => c.eventId && e.eventId === c.eventId) || EVENTS.find((e) => e.title === c.ref);
+  // a dashboard chat ("h:<event id>") carries its event id in its own id
+  const eventId = (c) => c.eventId || (isHostChat(c) ? c.id.slice(2) : "");
+  // by id when the chat has one: another event can have the same title
+  const ev = (c) => { const id = eventId(c); return EVENTS.find((e) => (id ? e.eventId === id : e.title === c.ref)); };
   const covers = new Map(); // event id -> the cover of an event that has left the lineup, read once ("" when it has none or the read found nothing: those chats keep the people icon)
-  const cover = (c) => safeImg(ev(c)?.photos?.[0] || covers.get(c.eventId) || "");
+  const cover = (c) => safeImg(ev(c)?.photos?.[0] || covers.get(eventId(c)) || "");
   const paintCovers = () => app.querySelectorAll("[data-cover]").forEach((el) => {
     const url = safeImg(covers.get(el.dataset.cover) || "");
     if (url) { el.className = "fd-thumb ph"; el.removeAttribute("style"); el.style.backgroundImage = `url('${url}')`; el.textContent = ""; }
   });
   function readCovers(list) {
-    const ids = list.filter((c) => c.kind === "event" && c.eventId && !ev(c) && !covers.has(c.eventId)).map((c) => c.eventId);
+    const ids = list.filter((c) => c.kind === "event" && eventId(c) && !ev(c) && !covers.has(eventId(c))).map(eventId);
     if (!ids.length) return;
     ids.forEach((id) => covers.set(id, ""));
     // a failed read keeps the "" placeholders: the icon fallback shows, and the same ids are not asked for again on every render
-    fetchEventsByIds(ids).then((rows) => { rows.forEach((r) => covers.set(r.id, r.images[0] || "")); paintCovers(); }).catch(() => {});
+    fetchMyChatEvents(ids).then((rows) => { rows.forEach((r) => covers.set(r.id, r.images[0] || "")); paintCovers(); }).catch(() => {});
   }
   const tile = (c) => { const e = c.kind === "event" ? ev(c) : null, url = c.kind === "event" ? cover(c) : "";
     if (url) return `<span class="fd-thumb ph" style="background-image:url('${esc(url)}')"></span>`;
-    return e ? `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${KINDS[e.kind] || "✨"}</span>` : `<span class="fd-thumb"${c.eventId ? ` data-cover="${esc(c.eventId)}"` : ""} style="background:var(--bread);color:var(--brown)">${ic("people", "1.2em")}</span>`; };
+    return e ? `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${KINDS[e.kind] || "✨"}</span>` : `<span class="fd-thumb"${eventId(c) ? ` data-cover="${esc(eventId(c))}"` : ""} style="background:var(--bread);color:var(--brown)">${ic("people", "1.2em")}</span>`; };
   const who = (c, h) => (h === "me" ? "You" : h === c.host.handle ? c.host.name : c.members.find((m) => m.handle === h)?.name || personBy(h)?.name || h);
   const tag = (c) => (c.kind === "plan" ? "Planner update" : "Host update");
   const asker = (c) => (c.kind === "plan" ? "planner" : "host");
