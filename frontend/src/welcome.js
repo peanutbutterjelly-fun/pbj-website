@@ -207,7 +207,7 @@ export function profileForm(app, after, session, me) {
         ${need.link ? `<div class="field"><label for="w-link">Instagram or website <span class="opt">Optional</span></label>
           <div class="wk-link">${LINK}<input id="w-link" class="box" type="text" inputmode="url" autocapitalize="off" spellcheck="false" maxlength="300" /></div></div>` : ""}
         </div>
-        ${need.about ? `<div class="field"><label for="w-about">Tell us about you <span class="opt">Optional · on your public profile</span></label>
+        ${need.about ? `<div class="field"><label for="w-about">Tell us about you <span class="opt">Optional · anyone can see this</span></label>
           <textarea id="w-about" class="box" rows="3" maxlength="600" placeholder="What do you host, and where in Mumbai?"></textarea></div>` : ""}
         <div class="wk-call"><b id="w-call-t">Book me a pilot host / sponsor call</b><button type="button" id="w-call" class="wk-switch" role="switch" aria-checked="${Boolean(me.wants_call)}" aria-labelledby="w-call-t" aria-describedby="w-call-note"></button></div>
         <fieldset class="wk-when" ${me.wants_call ? "" : "hidden"}><legend>Best time <i>optional</i></legend>${[["evening", "Weekday evening"], ["weekend", "Weekend"]].map(([v, l]) => `<label><input type="radio" name="when" value="${v}" ${me.call_when === v ? "checked" : ""} /><span>${l}</span></label>`).join("")}</fieldset>
