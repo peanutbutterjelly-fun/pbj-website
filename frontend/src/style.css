@@ -599,7 +599,9 @@ html.intro .intro-swirl {
 .ev-line { margin: 0 0 0.3em; font-size: 0.75em; text-transform: uppercase; opacity: 0.8; text-align: left; }
 .ev-price { opacity: 1; font-weight: 400; }
 .lineup-empty { grid-column: 1 / -1; font-size: 0.85em; text-transform: uppercase; }
-.lineup-empty .bs h2 { font-size: 2.6em; line-height: 1.15; }
+.lineup-empty .bs h2 { font-size: calc(var(--u) * 1.875); line-height: 1.15; text-wrap: balance; } /* the same size as "Coming soon" on the cards above, at every width */
+@media (max-width: 991px) { .lineup-empty .bs h2 { font-size: calc(var(--u) * 1.7); } }
+@media (max-width: 767px) { .lineup-empty .bs h2 { font-size: calc(var(--u) * 1.15); } }
 .lineup-empty .bs h2 .w { white-space: nowrap; }
 @media (max-width: 991px) {
   .ev-slide { flex-basis: calc((100% - 40px) / 3); }
