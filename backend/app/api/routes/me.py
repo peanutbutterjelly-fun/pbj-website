@@ -116,6 +116,8 @@ def update_me(body: ProfileUpdate, user: LoggedIn, db: Db) -> dict:
     changes = body.model_dump(exclude_unset=True)
     onboarded = changes.pop("onboarded", None)
     welcome_done = changes.pop("welcome_done", None)
+    if changes.get("host_kind") == "PBJ Exclusive Host":  # the old name, still sent by pages opened before the rename
+        changes["host_kind"] = "PBJ Select Host"
     for flag in ("wants_call", "notify_event_alerts", "notify_reminders", "notify_friends", "notify_comments", "notify_requests", "public_profile"):
         if flag in changes and changes[flag] is None:
             del changes[flag]  # always yes or no in the database
