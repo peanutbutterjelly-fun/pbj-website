@@ -1611,7 +1611,8 @@ function buildBrowse(root, saved) {
     const shown = new Set(list.map((ev) => cardEls[upcoming.indexOf(ev)]));
     // if a move is still going when the next filter is picked, finish it off first, so cards never get stuck half way
     settle();
-    const state0 = !firstRender && !calm ? Flip.getState(cardEls) : null;
+    // Nothing matches: no card glide, or its held-open space would leave the bored bread low on the page until it ended
+    const state0 = !firstRender && !calm && list.length ? Flip.getState(cardEls) : null;
     if (state0) grid.style.minHeight = grid.offsetHeight + "px"; // the page below shouldn't jump while cards fly about
     // order: the matching cards in their new order first, then the hidden ones
     list.forEach((ev) => grid.append(cardEls[upcoming.indexOf(ev)]));

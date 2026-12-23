@@ -5,6 +5,8 @@
 import bread from "./bored-bread.webp";
 import "./boredSlice.css";
 
+if (typeof Image !== "undefined") new Image().src = bread; // fetch the drawing early, so it is there the moment a list comes up empty
+
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // each line wobbles and has grain, like the outline of the drawing.
