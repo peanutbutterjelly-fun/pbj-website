@@ -1581,7 +1581,6 @@ function buildBrowse(root, saved) {
     extra.forEach((t) => t.kill());
     extra = [];
     gsap.set(cardEls, { clearProps: "opacity,scale,transform,position,top,left,width,height,margin,padding,gridArea,transition,translate,rotate" });
-    grid.style.minHeight = "";
   };
   const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
   const same = (a, b) => a.getTime() === b.getTime();
@@ -1611,9 +1610,10 @@ function buildBrowse(root, saved) {
     const shown = new Set(list.map((ev) => cardEls[upcoming.indexOf(ev)]));
     // if a move is still going when the next filter is picked, finish it off first, so cards never get stuck half way
     settle();
-    // Nothing matches: no card glide, or its held-open space would leave the bored bread low on the page until it ended
-    const state0 = !firstRender && !calm && list.length ? Flip.getState(cardEls) : null;
-    if (state0) grid.style.minHeight = grid.offsetHeight + "px"; // the page below shouldn't jump while cards fly about
+    // Cards already on screen glide to their new place; new ones only fade in, already in their final spot
+    const wasShown = new Set(cardEls.filter((el) => el.style.display !== "none"));
+    const staying = cardEls.filter((el) => wasShown.has(el) && shown.has(el));
+    const state0 = !firstRender && !calm && staying.length ? Flip.getState(staying) : null;
     // order: the matching cards in their new order first, then the hidden ones
     list.forEach((ev) => grid.append(cardEls[upcoming.indexOf(ev)]));
     cardEls.forEach((el) => { if (!shown.has(el)) grid.append(el); el.style.display = shown.has(el) ? "" : "none"; });
@@ -1624,15 +1624,14 @@ function buildBrowse(root, saved) {
         duration: 0.7,
         ease: "power1.inOut",
         stagger: 0.05,
-        absolute: true,
         scale: true,
-        onEnter: (els) => { extra.push(gsap.fromTo(els, { opacity: 0, scale: 0 }, { opacity: 1, scale: 1, duration: 0.7, ease: "power1.inOut" })); },
-        onLeave: (els) => { extra.push(gsap.to(els, { opacity: 0, scale: 0, duration: 0.5, ease: "power1.inOut" })); },
         onComplete: () => { if (mine === token) settle(); },
       });
       // belt and braces: whatever happens, once the move should be over every card goes back to plain, clean positions
       setTimeout(() => { if (mine === token) settle(); }, 3200);
     }
+    const entering = cardEls.filter((el) => shown.has(el) && !wasShown.has(el));
+    if (!firstRender && !calm && entering.length) extra.push(gsap.fromTo(entering, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power1.out", clearProps: "opacity" }));
     firstRender = false;
     const n = list.filter((ev) => ev.real).length;
     count.textContent = n ? `${n} event${n === 1 ? "" : "s"} in Mumbai` : "";
