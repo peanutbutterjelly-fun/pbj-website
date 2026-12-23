@@ -57,6 +57,7 @@ def overview(db: Db) -> dict:
              (select count(*) from public.profiles) as people,
              (select count(*) from public.profiles where role = 'host') as hosts,
              (select count(*) from public.profiles where verified_at is not null) as verified,
+             (select count(*) from public.profiles where host_kind = 'PBJ Select Host') as select_requests,
              (select count(*) from public.profiles p join public.call_requests c on c.user_id = p.id
               where p.wants_call and c.status = 'new') as calls_waiting,
              (select count(*) from public.events) as events,
@@ -195,18 +196,20 @@ PERSON_COLUMNS = """p.id, p.full_name, p.handle, p.avatar_url, p.city, p.role, p
 
 
 @router.get("/people")
-def list_people(db: Db, q: Search = None, show: Literal["all", "hosts", "unverified_hosts", "verified"] = "all", limit: Limit = 100) -> list[dict]:
+def list_people(db: Db, q: Search = None, show: Literal["all", "hosts", "unverified_hosts", "verified", "select"] = "all", limit: Limit = 100) -> list[dict]:
     where = {
         "all": "true",
         "hosts": "p.role = 'host'",
         "unverified_hosts": "(p.role = 'host' or p.host_kind is not null) and p.verified_at is null",
         "verified": "p.verified_at is not null",
+        "select": "p.host_kind = 'PBJ Select Host'",  # everyone who picked PBJ Select Host, with or without the badge yet
     }[show]
+    order = "(p.badge = 'exclusive'), p.created_at desc" if show == "select" else "p.created_at desc"  # those still waiting come first
     pattern = like(q)
     if pattern:
         where += " and (p.full_name ilike %(q)s or p.handle ilike %(q)s or u.email ilike %(q)s or p.phone ilike %(q)s)"
     return db.execute(f"select {PERSON_COLUMNS} from public.profiles p left join auth.users u on u.id = p.id "
-                      f"where {where} order by p.created_at desc limit %(limit)s", {"q": pattern, "limit": limit}).fetchall()
+                      f"where {where} order by {order} limit %(limit)s", {"q": pattern, "limit": limit}).fetchall()
 
 
 class PersonChange(BaseModel):
@@ -279,13 +282,17 @@ def change_call(person_id: UUID, body: CallChange, db: Db) -> dict:
 
 # ---- leads ----
 
+CALL_QUESTION = "Want to book a call with us?"  # the same words the forms ask (frontend/src/events.js): they are the answer's name
+
 @router.get("/leads")
-def list_leads(db: Db, q: Search = None, kind: Literal["all", "signup", "form"] = "all", limit: Limit = 200) -> list[dict]:
+def list_leads(db: Db, q: Search = None, kind: Literal["all", "signup", "form", "call"] = "all", limit: Limit = 200) -> list[dict]:
     where, pattern = ("true" if kind == "all" else "kind = %(kind)s"), like(q)
+    if kind == "call":  # anyone who picked a phone call or a meeting, whichever form they filled
+        where = "coalesce(answers ->> %(call)s, 'Not now') <> 'Not now'"
     if pattern:
         where += " and (name ilike %(q)s or email ilike %(q)s or role ilike %(q)s or message ilike %(q)s)"
     return db.execute(f"select id, created_at, kind, role, name, email, phone, link, message, answers, page, user_id from public.leads "
-                      f"where {where} order by created_at desc limit %(limit)s", {"kind": kind, "q": pattern, "limit": limit}).fetchall()
+                      f"where {where} order by created_at desc limit %(limit)s", {"kind": kind, "call": CALL_QUESTION, "q": pattern, "limit": limit}).fetchall()
 
 
 # ---- reports ----

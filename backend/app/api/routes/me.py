@@ -17,10 +17,21 @@ Db = Annotated[Connection, Depends(get_db)]
 MUMBAI = timezone(timedelta(hours=5, minutes=30))  # India has one time zone and no daylight saving
 
 COLUMNS = (
-    "id, full_name, avatar_url, city, role, phone, host_kind, link, about, wants_call, onboarded_at,"
+    "id, full_name, avatar_url, city, role, phone, host_kind, link, about, wants_call, onboarded_at, welcome_done_at,"
     " handle, instagram, youtube, x_handle, badge, account_type, birthday, attended_visibility, created_at, updated_at, call_when,"
     " notify_event_alerts, notify_reminders, notify_friends, notify_comments, notify_requests, public_profile"
 )
+
+
+# What a "How will you use PBJ?" answer shows on the public profile. PBJ Select is not here: only the team gives that badge.
+KIND_SHOWS = {
+    "Host": {"badge": "newbie"},
+    "Spontaneous Planner": {"badge": "sponty"},
+    "Venue": {"account_type": "venue"},
+    "Brand": {"account_type": "brand"},
+    "Sponsor": {"account_type": "sponsor"},
+}
+UNTOUCHED = {"badge": "vibes", "account_type": "person"}  # what every profile starts with
 
 
 class ProfileUpdate(BaseModel):
@@ -41,6 +52,7 @@ class ProfileUpdate(BaseModel):
     notify_requests: bool | None = None
     public_profile: bool | None = None  # off: others see only name and photo
     onboarded: bool | None = None  # true marks the welcome steps as done (the first time only)
+    welcome_done: bool | None = None  # true: they finished or skipped the first-sign-in welcome (no name or role needed; the first time only)
     # Letters, numbers, dots and underscores, 3 to 30 characters. Always saved in lowercase.
     handle: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.]{3,30}$")
     instagram: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.]{1,40}$")
@@ -49,7 +61,7 @@ class ProfileUpdate(BaseModel):
     # People pick these themselves. "exclusive" is given by the PBJ team only.
     badge: Literal["vibes", "sponty", "newbie", "pro"] | None = None
     # person, brand, venue or community. Free to pick, no approval needed
-    account_type: Literal["person", "brand", "venue", "community"] | None = None
+    account_type: Literal["person", "brand", "venue", "community", "sponsor"] | None = None
     birthday: date | None = None
     # who can see the events this person went to ("I went"): everyone, only people they follow back... see activity.py
     attended_visibility: Literal["public", "followers", "private"] | None = None
@@ -103,6 +115,7 @@ def _own_photo(url: str, user_id) -> bool:
 def update_me(body: ProfileUpdate, user: LoggedIn, db: Db) -> dict:
     changes = body.model_dump(exclude_unset=True)
     onboarded = changes.pop("onboarded", None)
+    welcome_done = changes.pop("welcome_done", None)
     for flag in ("wants_call", "notify_event_alerts", "notify_reminders", "notify_friends", "notify_comments", "notify_requests", "public_profile"):
         if flag in changes and changes[flag] is None:
             del changes[flag]  # always yes or no in the database
@@ -115,9 +128,19 @@ def update_me(body: ProfileUpdate, user: LoggedIn, db: Db) -> dict:
         kind = changes["host_kind"] if "host_kind" in changes else current.get("host_kind")
         if not (name or "").strip() or not (kind or "").strip():
             raise HTTPException(422, "Add your name and who you are first")
+    if onboarded or welcome_done:
+        # The first answer fills in the profile. After that the profile is theirs to change, so it is never overwritten.
+        current = read_me(user, db)
+        if not current.get("onboarded_at") and not current.get("welcome_done_at"):
+            kind = changes.get("host_kind") or current.get("host_kind")
+            for column, value in KIND_SHOWS.get(kind, {}).items():
+                if column not in changes and current.get(column) == UNTOUCHED[column]:
+                    changes[column] = value
     sets = [f"{name} = %({name})s" for name in changes]  # names come from the model, not the user
     if onboarded:
         sets.append("onboarded_at = coalesce(onboarded_at, now())")
+    if welcome_done:
+        sets.append("welcome_done_at = coalesce(welcome_done_at, now())")
     if sets:
         sets = ", ".join(sets)
         try:
