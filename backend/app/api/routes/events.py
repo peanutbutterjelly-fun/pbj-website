@@ -257,6 +257,13 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
         return {"status": have["status"], "chat_id": my_chat(db, event_id, user.id)}
     if have is not None and have["status"] == "declined":
         raise HTTPException(403, "The host didn't accept this request")
+    if ev["status"] not in OPEN:
+        raise HTTPException(409, {"cancelled": "This event was cancelled", "soldout": "Bookings for this event are closed",
+                                  "coming": "Bookings for this event aren't open yet"}.get(ev["status"], "Bookings are closed"))
+    if not ev["upcoming"]:
+        raise HTTPException(409, "This event has already happened")
+    if ev["postponed"]:
+        raise HTTPException(409, "This event is postponed")
     # Hosts need to know who is asking: a name, and the welcome steps finished or skipped (the website asks for both first)
     me = db.execute("select avatar_url, handle, about from public.profiles where id = %s and btrim(coalesce(full_name, '')) <> '' "
                     "and coalesce(onboarded_at, welcome_done_at) is not null", (user.id,)).fetchone()
@@ -265,13 +272,6 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
     # A Sponty planner lets each person in themselves, so they need to see who is asking: photo, @username and bio too
     if ev["type"] == "guestlist" and not all((me[k] or "").strip() for k in ("avatar_url", "handle", "about")):
         raise HTTPException(403, "Complete your profile first")
-    if ev["status"] not in OPEN:
-        raise HTTPException(409, {"cancelled": "This event was cancelled", "soldout": "Bookings for this event are closed",
-                                  "coming": "Bookings for this event aren't open yet"}.get(ev["status"], "Bookings are closed"))
-    if not ev["upcoming"]:
-        raise HTTPException(409, "This event has already happened")
-    if ev["postponed"]:
-        raise HTTPException(409, "This event is postponed")
     cap = free_spots(ev["tickets"])
     if cap is None:
         raise HTTPException(409, "This event has no free tickets to RSVP for")
