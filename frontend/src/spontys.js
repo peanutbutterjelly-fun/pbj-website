@@ -16,7 +16,7 @@ import { takeTicket } from "./chatSync.js";
 import { myPosts, removePost, postCard, openPhotos, postsLive, postsFor, deleteServerPost, moveLocalPosts, forgetPosts } from "./spontysPost.js";
 import { needVerified, isVerified, checkOff, ICON as SHIELD } from "./verify.js";
 import { initAccount } from "./spontysAccount.js";
-import { loadRealEvents } from "./realEvents.js";
+import { loadRealEvents, loadHosted } from "./realEvents.js";
 import { loadFeatured } from "./featured.js";
 import { startChatSync } from "./chatSync.js";
 import { startActivitySync } from "./activitySync.js";
@@ -860,6 +860,9 @@ function route() {
   app.classList.toggle("pwide", h.startsWith("#/u/")); app.classList.toggle("ewide", /^#\/(e|plan)\//.test(h));
   app.classList.toggle("msgwide", h.startsWith("#/messages")); app.classList.toggle("chwide", h.startsWith("#/chat/"));
   app.classList.toggle("feedwide", !/^#\/(profile|edit|welcome|settings|messages|notifications|chat\/|search|u\/|e\/|plan\/|recap|list\/)/.test(h));
+  // a profile's finished events arrive from the server a moment later: draw the page again when they do
+  const whose = h.startsWith("#/profile") ? profile().handle : h.startsWith("#/u/") ? decode(h.slice(4).split("?")[0]) : "";
+  if (whose) loadHosted(whose).then((n) => { if (n && (location.hash || "#/").startsWith(h.startsWith("#/profile") ? "#/profile" : h)) { const y = window.scrollY; route(); window.scrollTo({ top: y }); } });
   if (h.startsWith("#/welcome")) renderWelcome();
   else if (h.startsWith("#/edit")) renderEdit();
   else if (h.startsWith("#/settings/privacy")) renderPrivacy();
