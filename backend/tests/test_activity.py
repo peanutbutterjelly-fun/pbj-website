@@ -184,7 +184,7 @@ def test_a_private_profile_shows_only_name_and_photo(api):
     assert c.patch("/api/me", json={"public_profile": False}, headers=token(asha)).json()["public_profile"] is False
     for who in ({}, token(ravi)):  # signed out, and even someone who follows them
         stub = c.get("/api/people/asha_pp", headers=who).json()
-        assert stub == {"handle": "asha_pp", "full_name": "asha_pp", "avatar_url": None, "private": True}
+        assert stub == {"handle": "asha_pp", "full_name": "asha_pp", "avatar_url": None, "about": "Potter and plant person", "private": True}
         assert c.get("/api/people/asha_pp/follows", headers=who).json() == {"private": True, "followers": None, "following": None, "you_follow": False}
         assert c.get("/api/people/asha_pp/attended", headers=who).json() == {"visible": False, "events": []}
     mine = c.get("/api/people/asha_pp", headers=token(asha)).json()

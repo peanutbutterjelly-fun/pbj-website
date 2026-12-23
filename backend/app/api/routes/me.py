@@ -39,7 +39,7 @@ class ProfileUpdate(BaseModel):
     notify_friends: bool | None = None
     notify_comments: bool | None = None
     notify_requests: bool | None = None
-    public_profile: bool | None = None  # off: others see only name and photo
+    public_profile: bool | None = None  # off: others see only name, photo and bio
     onboarded: bool | None = None  # true marks the welcome steps as done (the first time only)
     # Letters, numbers, dots and underscores, 3 to 30 characters. Always saved in lowercase.
     handle: str | None = Field(default=None, pattern=r"^[A-Za-z0-9_.]{3,30}$")
