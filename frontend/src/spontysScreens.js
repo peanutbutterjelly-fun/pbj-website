@@ -912,7 +912,7 @@ export function initScreens(k) {
     : `<div class="empty"><h2>No reviews yet</h2><p>After guests go to ${esc(name)}'s events, what they say shows up here.</p></div>`;
 
   /** A real member's profile (opens from their name on a post or a comment): who they are, and their posts.
-   *  A private profile shows only the name and photo, as on the website, and no posts. */
+   *  A private profile shows only the name, photo and bio, as on the website, and no posts. */
   const members = new Map(); // handle -> their public profile, as last read
   const memberTried = new Set(); // handles renderPerson already asked the server about (so a missing profile is fetched once)
   const mcounts = new Map(); // handle -> follower and following counts, as last read
