@@ -19,7 +19,7 @@ const DOUBT_CLASS = { sent: "sent", answered: "answered", dismissed: "dismissed"
 export function initChats(k) {
   const { app, esc, toast, bread, ic, KINDS, PAPER } = k;
   const ev = (c) => EVENTS.find((e) => c.eventId && e.eventId === c.eventId) || EVENTS.find((e) => e.title === c.ref);
-  const covers = new Map(); // event id -> the cover of an event that has left the lineup (past or unlisted), read once
+  const covers = new Map(); // event id -> the cover of an event that has left the lineup, read once ("" when it has none or the read found nothing: those chats keep the people icon)
   const cover = (c) => safeImg(ev(c)?.photos?.[0] || covers.get(c.eventId) || "");
   const paintCovers = () => app.querySelectorAll("[data-cover]").forEach((el) => {
     const url = safeImg(covers.get(el.dataset.cover) || "");
@@ -29,7 +29,8 @@ export function initChats(k) {
     const ids = list.filter((c) => c.kind === "event" && c.eventId && !ev(c) && !covers.has(c.eventId)).map((c) => c.eventId);
     if (!ids.length) return;
     ids.forEach((id) => covers.set(id, ""));
-    fetchEventsByIds(ids).then((rows) => { rows.forEach((r) => covers.set(r.id, r.images[0] || "")); paintCovers(); }).catch(() => ids.forEach((id) => covers.delete(id)));
+    // a failed read keeps the "" placeholders: the icon fallback shows, and the same ids are not asked for again on every render
+    fetchEventsByIds(ids).then((rows) => { rows.forEach((r) => covers.set(r.id, r.images[0] || "")); paintCovers(); }).catch(() => {});
   }
   const tile = (c) => { const e = c.kind === "event" ? ev(c) : null, url = c.kind === "event" ? cover(c) : "";
     if (url) return `<span class="fd-thumb ph" style="background-image:url('${esc(url)}')"></span>`;
