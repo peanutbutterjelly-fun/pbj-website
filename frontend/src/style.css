@@ -1500,4 +1500,3 @@ html:not(.kb) :is(.ev-win-wrap, .km) :focus-visible { outline: none !important; 
 *::-webkit-scrollbar { display: none !important; }
 
 .ev-win-ask .cta button[hidden] { display: none; }
-@media (max-width: 767px) { .topbar .tb-more { display: none; } } /* no room for both on a phone; the card does either */
