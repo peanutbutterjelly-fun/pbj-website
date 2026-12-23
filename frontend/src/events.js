@@ -1581,6 +1581,8 @@ function buildBrowse(root, saved) {
     extra.forEach((t) => t.kill());
     extra = [];
     gsap.set(cardEls, { clearProps: "opacity,scale,transform,position,top,left,width,height,margin,padding,gridArea,transition,translate,rotate" });
+    cardEls.forEach((el) => { if (el.dataset.leaving) { delete el.dataset.leaving; el.style.display = "none"; } });
+    Object.assign(grid.style, { minHeight: "", alignContent: "", position: "" });
   };
   const tomorrow = new Date(today); tomorrow.setDate(today.getDate() + 1);
   const same = (a, b) => a.getTime() === b.getTime();
@@ -1610,10 +1612,14 @@ function buildBrowse(root, saved) {
     const shown = new Set(list.map((ev) => cardEls[upcoming.indexOf(ev)]));
     // if a move is still going when the next filter is picked, finish it off first, so cards never get stuck half way
     settle();
-    // Cards already on screen glide to their new place; new ones only fade in, already in their final spot
+    // Cards on screen glide to their new place, new ones grow in and filtered ones shrink away. New cards are never lifted out
+    // of the grid, so they grow exactly where they will stay
     const wasShown = new Set(cardEls.filter((el) => el.style.display !== "none"));
     const staying = cardEls.filter((el) => wasShown.has(el) && shown.has(el));
     const state0 = !firstRender && !calm && staying.length ? Flip.getState(staying) : null;
+    const leaving = !firstRender && !calm ? cardEls.filter((el) => wasShown.has(el) && !shown.has(el)).map((el) => [el, { left: el.offsetLeft - grid.offsetLeft, top: el.offsetTop - grid.offsetTop, width: el.offsetWidth, height: el.offsetHeight }]) : [];
+    // the page below shouldn't jump while cards move (not when nothing matches, or the bored bread would sit low)
+    if (!firstRender && !calm && list.length) Object.assign(grid.style, { minHeight: grid.offsetHeight + "px", alignContent: "start" });
     // order: the matching cards in their new order first, then the hidden ones
     list.forEach((ev) => grid.append(cardEls[upcoming.indexOf(ev)]));
     cardEls.forEach((el) => { if (!shown.has(el)) grid.append(el); el.style.display = shown.has(el) ? "" : "none"; });
@@ -1630,8 +1636,14 @@ function buildBrowse(root, saved) {
       // belt and braces: whatever happens, once the move should be over every card goes back to plain, clean positions
       setTimeout(() => { if (mine === token) settle(); }, 3200);
     }
+    if (leaving.length) {
+      grid.style.position = "relative";
+      leaving.forEach(([el, at]) => { el.dataset.leaving = "1"; Object.assign(el.style, { display: "", position: "absolute", margin: "0", left: at.left + "px", top: at.top + "px", width: at.width + "px", height: at.height + "px" }); });
+      extra.push(gsap.to(leaving.map(([el]) => el), { opacity: 0, scale: 0, duration: 0.5, ease: "power1.inOut" }));
+    }
     const entering = cardEls.filter((el) => shown.has(el) && !wasShown.has(el));
-    if (!firstRender && !calm && entering.length) extra.push(gsap.fromTo(entering, { opacity: 0 }, { opacity: 1, duration: 0.4, ease: "power1.out", clearProps: "opacity" }));
+    if (!firstRender && !calm && entering.length) extra.push(gsap.fromTo(entering, { opacity: 0, scale: 0 }, { opacity: 1, scale: 1, duration: 0.7, ease: "power1.inOut" }));
+    if (!firstRender && !calm) gsap.delayedCall(0.8, () => { if (mine === token && !flipTL) settle(); });
     firstRender = false;
     const n = list.filter((ev) => ev.real).length;
     count.textContent = n ? `${n} event${n === 1 ? "" : "s"} in Mumbai` : "";
