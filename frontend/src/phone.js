@@ -32,3 +32,15 @@ export const canRing = (phone) => digits(splitPhone(phone).number).length >= 7;
 export const needsCode = (code, number) => !code && digits(number) !== "" && !tidy(number).startsWith("+");
 export const NEED_NUMBER = "Add your number for us to reach out.";
 export const NEED_CODE = "Start with the country code, like +7.";
+
+/** Keeps letters out of a phone box, typed or pasted: only digits, spaces and + ( ) - stay, and the cursor stays where it was. */
+export function numbersOnly(input) {
+  const clean = (v) => v.replace(/[^\d+() -]/g, "");
+  input?.addEventListener("input", () => {
+    const v = input.value, c = clean(v);
+    if (c === v) return;
+    const at = clean(v.slice(0, input.selectionStart ?? v.length)).length;
+    input.value = c;
+    input.setSelectionRange(at, at);
+  });
+}

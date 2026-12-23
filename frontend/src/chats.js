@@ -357,7 +357,7 @@ export function mergeServerGuests(chatId, guests) {
 export function mergeServerRequests(eventId, guests, auto = false) {
   const r = reqStore(), b = (r[eventId] ||= { list: [] });
   const list = (guests || []).map((g) => ({
-    id: String(g.ticket_id), handle: g.handle ? "@" + g.handle : "", name: g.full_name || g.handle || "Someone", note: g.note || "", at: ms(g.created_at),
+    id: String(g.ticket_id), handle: g.handle ? "@" + g.handle : "", name: g.full_name || g.handle || "Someone", note: g.note || "", at: ms(g.created_at), photo: g.avatar_url || "", about: g.about || "",
     status: g.status === "going" ? "accepted" : g.status === "requested" ? "pending" : g.status === "waitlist" ? "waiting" : "declined", verified: true, server: true,
   }));
   if (JSON.stringify(b.list) === JSON.stringify(list) && b.server && b.auto === Boolean(auto)) return;

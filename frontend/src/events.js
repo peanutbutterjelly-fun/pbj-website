@@ -5,8 +5,9 @@ import { Observer } from "gsap/Observer";
 import { Flip } from "gsap/Flip";
 import { createCutLetter } from "./cutword.js";
 import { saveLead } from "./leads.js";
+import { numbersOnly } from "./phone.js";
 import { guestPays, rupees } from "./gst.js";
-import { currentSession, fetchMe } from "./auth.js";
+import { currentSession, fetchMe, hasSavedSession } from "./auth.js";
 import { fetchListedEvents, safeImg, LISTED, eventPath, lastDayOf } from "./eventsStore.js";
 import { EVENTS } from "./eventsData.js";
 
@@ -38,9 +39,9 @@ const ARTIST_TICKET = {
 
 // "Know more" windows for the slides in between. The wording below is a first draft written to match each slide: swap in your own text any time.
 const padWin = (title, body, color, ask) => ({ know: "Know more", title, close: "[\u00D7]", body, color, ask });
-const EXCLUSIVE_WINDOW = padWin("For exclusive hosts", "You are someone who hosts events every weekday or weekend, or you are just getting into hosting. You are either familiar with various ticketing platforms, or this may be your first time trying one. Regardless, there is one thing you have certainly not tried: the fun of exclusivity.\n\nPBJ EXCLUSIVE HOSTS become our stars before they list any event on this platform. You already know the perks of being a star: an absolute makeover, front-line exposure, exclusive promotions, a curated profile, and premium status.\n\nOf course, there will be a catch! A PBJ EXCLUSIVE HOST must highlight two qualities our audience is promised at Peanut Butter Jelly: a unique vibe and a fresh taste. Bring these in and consider yourself in!", undefined, {
+const EXCLUSIVE_WINDOW = padWin("For PBJ Select hosts", "You are someone who hosts events every weekday or weekend, or you are just getting into hosting. You are either familiar with various ticketing platforms, or this may be your first time trying one. Regardless, there is one thing you have certainly not tried: the fun of exclusivity.\n\nPBJ SELECT HOSTS become our stars before they list any event on this platform. You already know the perks of being a star: an absolute makeover, front-line exposure, exclusive promotions, a curated profile, and premium status.\n\nOf course, there will be a catch! A PBJ SELECT HOST must highlight two qualities our audience is promised at Peanut Butter Jelly: a unique vibe and a fresh taste. Bring these in and consider yourself in!", undefined, {
   q: "Think you could be in?",
-  yes: ["Love the confidence!", "So, what\u2019s your signature move for making the cut?", "(NOTE: A PBJ EXCLUSIVE HOST WILL NOT HOLD BACK FROM CLICKING BOTH BUTTONS)"],
+  yes: ["Love the confidence!", "So, what\u2019s your signature move for making the cut?", "(NOTE: A PBJ SELECT HOST WILL NOT HOLD BACK FROM CLICKING BOTH BUTTONS)"],
   cta: ["Sign up", "Fill us in"],
 });
 const QUICKWIT_WINDOW = padWin("For the quick-witted", "You are tired of all your friends repeating \u201CNEXT WEEKEND\u201D for a simple outing. And the thought of cloning your busy friends on a random Tuesday, for a cafe outing or a Colaba Causeway shopping spree, makes you wonder how nice it would be if that were possible.\n\nIt is possible! Not cloning, but finding those who are \u201CGAME\u201D for your last-minute plans.\n\nHear about a plan at five and be in a cab by six. These are your people: the ones who skip the planning and chase the fun right from the get-go. PBJ Sponty is built for last-minute plans around Mumbai. List yours and let the spontaneous ones find you.", "var(--cream)", {
@@ -76,7 +77,7 @@ EXCLUSIVE_WINDOW.qs = [
   { q: "Show us a past event", type: "link", ph: "Instagram post, album, website\u2026" },
   { q: "Which ticketing platform do you use now?", type: "text", ph: "Or \u201Cnone yet\u201D" },
   { q: "You think you got something never tested in India before?", type: "pick", opts: ["Yes", "No, but we can always make it"], more: { Yes: "All ears!" } },
-  { q: "What\u2019s cookin\u2019 in your brain that fits the \u201CPBJ EXCLUSIVE HOST\u201D label?", type: "area" },
+  { q: "What\u2019s cookin\u2019 in your brain that fits the \u201CPBJ SELECT HOST\u201D label?", type: "area" },
   { q: "Describe the \u201CUnique Vibe\u201D & \u201CFresh Taste\u201D of your upcoming / existing event style?", type: "area" },
 ];
 QUICKWIT_WINDOW.qs = [
@@ -377,6 +378,14 @@ const ASK = {
 };
 const PAD_VIEW = { "v-tools": "tools", "v-fmt": "fmt", "v-ruler": "ruler", "v-status": "status" };
 
+// "Sign up" on a listing opens the top bar's "Sign up / Sign in" card
+function openSignIn() {
+  const btn = document.querySelector('.tb-item[data-menu="account"] .tb-btn');
+  if (!btn) return;
+  if (btn.getAttribute("aria-expanded") !== "true") btn.click();
+  if (window.matchMedia("(pointer: fine)").matches) document.getElementById("acct-email")?.focus({ preventScroll: true });
+}
+
 function setupWindows(stage, sections, LOOP) {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const fine = window.matchMedia("(pointer: fine)").matches;
@@ -586,6 +595,10 @@ function setupWindows(stage, sections, LOOP) {
         }
         if (!box.hidden) box.focus({ preventScroll: true });
       });
+      f.addEventListener("input", (e) => { // the call box takes numbers only while it is asking for a phone number
+        const box = e.target;
+        if (box.matches(".pick-other") && box.type === "tel") box.value = box.value.replace(/[^\d+() -]/g, "");
+      });
       f.addEventListener("submit", async (e) => {
         e.preventDefault();
         const d = Object.fromEntries(new FormData(f));
@@ -607,6 +620,7 @@ function setupWindows(stage, sections, LOOP) {
           err.textContent = r.reason === "not-connected" ? "Saving is not connected yet, so nothing was saved" : "Could not send. Please try again";
         }
       });
+      numbersOnly(f.elements.phone);
       if (matchMedia("(pointer: fine)").matches && !navigator.maxTouchPoints) f.elements.name.focus({ preventScroll: true }); // on a phone, do not pop the keyboard up before they have even seen the form
     };
 
@@ -662,7 +676,7 @@ function setupWindows(stage, sections, LOOP) {
         case "help": dialog("Help topics", "Type your own lines under the listing. The listing text itself stays put: it can’t be deleted or changed.<br><br>Keys: Ctrl+B bold, Ctrl+I italic, Ctrl+U underline, Ctrl+Z undo, Ctrl+S save, Ctrl+F find, Esc closes."); break;
         case "about": dialog("About PBJ Pad", "PBJ Pad is a tiny notepad on PeanutButterJelly.fun.<br>Mining hidden gems around you, from Mumbai."); break;
         case "dlgok": closeDlg(); break;
-        case "signup": openForm("signup"); break;
+        case "signup": setTimeout(openSignIn, 0); break; // after this click has finished, or it would close the card again
         case "form": openForm("form"); break;
         default: break;
       }
@@ -773,7 +787,9 @@ function setupWindows(stage, sections, LOOP) {
       askR.forEach((r) => { r.textContent = ""; r.classList.remove("is-typing"); });
       askCta.hidden = true;
       askOpts.querySelectorAll("button").forEach((b) => b.classList.toggle("is-chosen", b.dataset.ask === k));
-      const lines = A[k];
+      const member = hasSavedSession();
+      askCta.querySelector("[data-do=signup]").hidden = member;
+      const lines = member && k === "yes" ? [A[k][0], "", A[k][2]] : A[k]; // no "sign up" line for members
       askTl = gsap.timeline({ delay: 0.15 });
       lines.forEach((ln, n) => typeInto(askTl, askR[n], ln, n ? "+=0.35" : undefined));
       if (k === "yes") showEl(askTl, askCta, "+=0.3");
@@ -1527,7 +1543,7 @@ function buildBrowse(root, saved) {
       <button class="ev-arrow next" aria-label="Next">→</button>
     </div>
     <div class="ev-cats"><button class="ev-arrow sm prev" aria-label="Previous">←</button>
-      <div class="ev-cats-track"><button class="on" data-cat="">All events</button><button data-cat="PBJ Exclusive Events">PBJ Exclusive Events</button><button data-cat="Sponty Plans">Sponty Plans</button>${cats.map((c) => `<button data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>
+      <div class="ev-cats-track"><button class="on" data-cat="">All events</button><button data-cat="PBJ Select Events">PBJ Select Events</button><button data-cat="Sponty Plans">Sponty Plans</button>${cats.map((c) => `<button data-cat="${esc(c)}">${esc(c)}</button>`).join("")}</div>
       <button class="ev-arrow sm next" aria-label="Next">→</button></div>
     <div class="ev-body">
       <aside class="ev-filters">
@@ -1573,9 +1589,9 @@ function buildBrowse(root, saved) {
     let list = upcoming.filter((ev) => {
       if (!ev.real) return unfiltered && upcoming.indexOf(ev) < soonInGrid();
       const d = dateOf(ev), p = priceNum(ev.price);
-      if (state.cat && state.cat !== "PBJ Exclusive Events" && state.cat !== "Sponty Plans" && ev.category !== state.cat) return false;
-      // PBJ Exclusive and Sponty: only that kind of event, so the cards shuffle like with the other categories
-      if (state.cat === "PBJ Exclusive Events" && ev.kind !== "exclusive") return false;
+      if (state.cat && state.cat !== "PBJ Select Events" && state.cat !== "Sponty Plans" && ev.category !== state.cat) return false;
+      // PBJ Select and Sponty: only that kind of event, so the cards shuffle like with the other categories
+      if (state.cat === "PBJ Select Events" && ev.kind !== "exclusive") return false;
       if (state.cat === "Sponty Plans" && ev.kind !== "sponty") return false;
       if (state.day === "today" && !same(d, today)) return false;
       if (state.day === "tomorrow" && !same(d, tomorrow)) return false;

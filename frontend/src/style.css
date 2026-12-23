@@ -1498,3 +1498,5 @@ html:not(.kb) :is(.ev-win-wrap, .km) :focus-visible { outline: none !important; 
 /* Scroll bars are hidden everywhere (owner, 11 Dec 2026). Pages and lists still scroll by wheel, trackpad, touch and keys. */
 * { scrollbar-width: none !important; }
 *::-webkit-scrollbar { display: none !important; }
+
+.ev-win-ask .cta button[hidden] { display: none; }

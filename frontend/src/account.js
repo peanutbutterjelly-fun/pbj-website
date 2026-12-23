@@ -90,6 +90,10 @@ export function setupAccount() {
       const next = takeNext();
       const { data } = await sb.auth.getSession();
       if (!error && data.session && next && next !== location.pathname) { location.replace(next); return; }
+      if (!error && data.session) { // someone brand new goes on to the welcome steps
+        const me = await fetchMe(data.session).catch(() => null);
+        if (me && !me.onboarded_at && !me.welcome_done_at && !me.host_kind) { location.replace("/account#/welcome"); return; }
+      }
       if (error) say(error.includes("expired") ? "That link has expired. Ask for a new one." : error, "bad");
       btn.click();
     }).catch(() => {

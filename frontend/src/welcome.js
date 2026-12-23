@@ -4,7 +4,7 @@ import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.j
 import { authReady, client, cameFromLink, sendLink, signOut, takeNext, fetchMe, saveMe, googleButtonHtml, wireGoogle } from "./auth.js";
 
 import { HOST_KINDS, KIND_ICON, currentKind } from "./hostKinds.js";
-import { canRing, splitPhone, joinPhone, needsCode, DIAL_CODES, NEED_NUMBER, NEED_CODE } from "./phone.js";
+import { canRing, splitPhone, joinPhone, needsCode, DIAL_CODES, NEED_NUMBER, NEED_CODE, numbersOnly } from "./phone.js";
 
 // Only show a photo from a normal web address (never javascript: or anything odd saved in the profile)
 const safeImg = (u) => (/^https:\/\/[^\s'"()<>]+$/.test(u || "") ? u : "");
@@ -109,6 +109,7 @@ function signInScreen(app, after, linkError) {
     const form = app.querySelector("form"), go = form.querySelector(".signin-submit"), msg = form.querySelector(".welcome-msg");
     const $ = (id) => form.querySelector("#" + id);
     const say = (t, tone = "") => { msg.textContent = t; msg.dataset.tone = tone; };
+    numbersOnly($("w-phone"));
     // Same email link either way: a new address makes the account, a known one signs in. Only the words and the extra boxes change.
     const WORDS = { create: ["Your PBJ Account", "So only you can see and manage your events. No password: we email you a link.", "Create my account", "Already have an account?", "Sign in"],
                     back: ["Welcome back", "Type your email and we send you a sign-in link. No password.", "Email me a link", "New here?", "Create an account"] };
@@ -224,6 +225,7 @@ export function profileForm(app, after, session, me) {
     const needs = () => { const on = callOn(); form.querySelector(".wk-when").hidden = !on; const n = form.querySelector("[data-need]"); if (n) n.textContent = on ? "Needed for the call" : "Optional"; };
     $("w-call").addEventListener("click", () => { $("w-call").setAttribute("aria-checked", String(!callOn())); needs(); settled(); });
     const settled = () => { if (msg.textContent === NEED_NUMBER || msg.textContent === NEED_CODE) msg.textContent = ""; }; // the warning goes once they act on it
+    numbersOnly($("w-phone"));
     $("w-phone")?.addEventListener("input", settled);
     $("w-code")?.addEventListener("change", settled);
     needs();

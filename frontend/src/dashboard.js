@@ -29,7 +29,7 @@ const BUILT = 8; // every step exists now
 // Commission and payout lines are placeholders until the owner decides PBJ's real terms
 const TYPES = [
   { id: "guestlist", icon: "📋", name: "Sponty Plan", desc: "Entry only for the guests you approve and admit.", commission: "Free (excl. listing fee)", payout: "N/A" },
-  { id: "exclusive", icon: "🔒", name: "Exclusive event", desc: "Tickets are available only on PBJ and no other platform.", commission: "To be set by PBJ", payout: "To be set by PBJ" },
+  { id: "exclusive", icon: "🔒", name: "PBJ Select event", desc: "Tickets are available only on PBJ and no other platform.", commission: "To be set by PBJ", payout: "To be set by PBJ" },
   { id: "open", icon: "🌐", name: "Non-exclusive event", desc: "Tickets are available on multiple platforms.", commission: "To be set by PBJ", payout: "To be set by PBJ" },
 ];
 
@@ -1969,7 +1969,7 @@ function stepTickets(host) {
   const paint = () => {
     // a Sponty plan only has free tickets: the paid kinds are locked, and a clash is explained with a one-tap fix
     const free = draft.type === "guestlist";
-    note.innerHTML = free ? `<div class="notice type-notice"><b>${typeClash(draft) ? "This event is set to Sponty but it has a paid ticket." : "Sponty plans only have free tickets."}</b><span>To sell paid tickets, switch the event type:</span><div class="type-notice-btns"><button type="button" class="btn small" data-settype="exclusive">Exclusive event</button><button type="button" class="btn small" data-settype="open">Non-exclusive event</button></div></div>` : "";
+    note.innerHTML = free ? `<div class="notice type-notice"><b>${typeClash(draft) ? "This event is set to Sponty but it has a paid ticket." : "Sponty plans only have free tickets."}</b><span>To sell paid tickets, switch the event type:</span><div class="type-notice-btns"><button type="button" class="btn small" data-settype="exclusive">PBJ Select event</button><button type="button" class="btn small" data-settype="open">Non-exclusive event</button></div></div>` : "";
     TICKET_TYPES.forEach((tt) => {
       const el = host.querySelector(`[data-t="${tt.id}"]`);
       el.classList.toggle("locked", free && tt.id !== "guest");
@@ -2317,7 +2317,7 @@ const dmyShort = (v) => { const [y, m, d] = v.split("-").map(Number); return `${
 /* ---------- Step 7: Review & create ---------- */
 const dmy = (v) => { if (!v) return "—"; const [y, m, d] = v.split("-").map(Number); return `${d} ${SHORT[m - 1]} ${y}`; };
 const hm = (t) => (t && t.h && t.m ? `${t.h}:${t.m}` : "—");
-const TYPE_SHORT = { guestlist: "Sponty", exclusive: "Exclusive", open: "Non-exclusive" };
+const TYPE_SHORT = { guestlist: "Sponty", exclusive: "PBJ Select", open: "Non-exclusive" };
 // a Sponty plan can only have free tickets: paid tickets on one is a mix-up that has to be fixed (see the Tickets step)
 const typeClash = (e) => e.type === "guestlist" && (e.tickets || []).some((t) => t.paid);
 

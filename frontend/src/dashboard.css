@@ -2370,6 +2370,8 @@ label .info-btn, .section-sub .info-btn { vertical-align: -0.2em; margin-left: 0
 .hc-reqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6em; }
 .hc-req { display: flex; align-items: center; gap: 1em; padding: 0.8em 1em; border: 1px solid var(--line); border-radius: 12px; }
 .hc-av { flex: none; width: 2.8em; height: 2.8em; border-radius: 50%; background: var(--bread); color: var(--brown); display: grid; place-items: center; font-weight: 700; }
+.hc-av img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.hc-about { flex: 0 0 100%; margin: 0.2em 0; overflow-wrap: anywhere; }
 .hc-who { flex: 1; min-width: 0; display: grid; gap: 0.1em; }
 .hc-who span, .hc-who small { opacity: 0.65; }
 .hc-req .hc-acts { flex: none; }

@@ -3,6 +3,7 @@
 import { fetchEvent, fetchVenue, fetchListedEvents, safeImg as remoteImg, LISTED, eventPath, eventIdFromUrl, locationHidden, isoToday, lastDayOf } from "./eventsStore.js";
 import { currentSession, authReady, apiReady, apiCall } from "./auth.js";
 import { openSigninCard } from "./signinCard.js";
+import { profileReady, finishProfile } from "./profileFirst.js";
 import { qrSvg } from "./qr.js";
 const app = document.getElementById("app");
 import { guestPays, rupees, hasGst, gstParts } from "./gst.js";
@@ -516,8 +517,11 @@ function show(e, others = []) {
       if (sum() > 0) { msg.hidden = true; openOrderSummary(order); return; } // something to pay: show the order first
       if (!live) { msg.textContent = "Booking isn't switched on yet, so nothing has been booked."; return; } // no database on this copy
       msg.hidden = true;
-      currentSession().catch(() => null).then((s) => {
+      currentSession().catch(() => null).then(async (s) => {
         if (!s) { openSignIn(); return; }
+        const me = await apiCall(s, "/api/me").catch(() => null); // unreadable: carry on, the server still checks
+        const sponty = e.type === "guestlist";
+        if (me && !profileReady(me, sponty)) { finishProfile(me, sponty); return; }
         openOrderSummary({
           ...order, free: true,
           lines: [{ label: `1 × ${chosen[0].t.name}`, amount: 0 }], gst: 0, saved: 0, total: 0,

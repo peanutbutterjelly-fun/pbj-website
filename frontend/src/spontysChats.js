@@ -110,7 +110,7 @@ export function initChats(k) {
     app.innerHTML = `<header class="fd-top msg"><span></span><h1 class="cut">${esc(name)}</h1><button type="button" class="sp-ico" data-people aria-label="Find people">${ic("userplus", "1.3em")}</button></header>
       <div class="fd-tabs mg-tabs" role="tablist"><button type="button" role="tab" class="${msgTab === "in" ? "on" : ""}" data-mtab="in" aria-selected="${msgTab === "in"}">events you're in${unreadIn2 ? ` <i class="bl-dot">${unreadIn2}</i>` : ""}</button><button type="button" role="tab" class="${msgTab === "mine" ? "on" : ""}" data-mtab="mine" aria-selected="${msgTab === "mine"}">your events</button></div>
       <div class="mg-cols"><div class="mg-side"><section class="ch-how"><b>${msgTab === "mine" ? "Your events" : "Updates from your hosts"}</b><p>${msgTab === "mine" ? "This is each event chat you host, as your members see it. Send updates from the host dashboard and check here that they look right." : "Buy a ticket and the event's chat opens here. Only the host posts updates. Joined a Sponty plan? You're added once the planner accepts you."}</p></section>
-      <a class="mg-entry" href="#/edit/hosting"><b>Want to host?</b><span>Set up your host profile to run events and group chats</span></a></div>
+      <a class="mg-entry" href="/dashboard.html"><b>Want to host?</b><span>Set up your host profile to run events and group chats</span></a></div>
       <div class="mg-main">
       ${shown.length ? chatSection(msgTab === "mine" ? "Your events" : "Events you're in", shown) : `<h2 class="fd-h cut">${msgTab === "mine" ? "Your events" : "Events you're in"}</h2>${empty}`}</div></div>`;
     app.querySelectorAll("[data-mtab]").forEach((b) => b.addEventListener("click", () => { msgTab = b.dataset.mtab; renderMessages(); }));
@@ -127,12 +127,6 @@ export function initChats(k) {
     const HOST_KEY = "pbj-sponty-ishost", remembered = () => { try { return localStorage.getItem(HOST_KEY) === "1"; } catch { return false; } }, remember = (v) => { try { localStorage.setItem(HOST_KEY, v ? "1" : "0"); } catch {} };
     if (posted.some((p) => p.type === "host" || p.type === "plan") || chatList().some((c) => canRun(c, k.profile().handle)) || (k.account.isSignedIn() && remembered())) asHost();
     else if (k.account.configured()) k.account.hosting().then((d) => { remember(Boolean(d?.host_kind)); if (d?.host_kind && entry.isConnected) asHost(); }).catch(() => {});
-    // Hosting details live on the account: signed-out people are asked to sign in first instead of landing on a page without them
-    entry.addEventListener("click", (e) => {
-      if (entry.getAttribute("href") !== "#/edit/hosting" || k.account.isSignedIn()) return;
-      e.preventDefault();
-      k.account.ready().then(() => { if (k.account.isSignedIn()) location.hash = "#/edit/hosting"; else k.account.openSheet("Sign in to set up hosting."); });
-    });
   }
 
   /** One question card in the chat: tap an option to answer; counts show once you have answered or it has closed. */

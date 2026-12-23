@@ -46,7 +46,7 @@ export function takeNext() {
 // scope "local" just forgets the sign-in on this device (used when it has already run out)
 export async function signOut(scope = "global") {
   // guest names and plan requests read from the server must not stay for the next person on this computer
-  try { localStorage.removeItem("pbj-plan-requests"); localStorage.removeItem("pbj-sponty-identity"); localStorage.removeItem("pbj-sponty-ishost"); localStorage.removeItem("pbj-sponty-outbox"); localStorage.removeItem("pbj-sponty-buyer-contact"); const k = "pbj-sponty-chats", all = JSON.parse(localStorage.getItem(k) || "{}"); for (const id of Object.keys(all)) if (all[id]?.serverGuests || id.startsWith("s:")) delete all[id]; else if (Array.isArray(all[id]?.audience)) all[id].audience = all[id].audience.filter((a) => a?.type !== "guest"); localStorage.setItem(k, JSON.stringify(all)); } catch { /* storage blocked: nothing was kept */ }
+  try { localStorage.removeItem("pbj-plan-requests"); localStorage.removeItem("pbj-back-after-profile"); localStorage.removeItem("pbj-sponty-identity"); localStorage.removeItem("pbj-sponty-ishost"); localStorage.removeItem("pbj-sponty-outbox"); localStorage.removeItem("pbj-sponty-buyer-contact"); const k = "pbj-sponty-chats", all = JSON.parse(localStorage.getItem(k) || "{}"); for (const id of Object.keys(all)) if (all[id]?.serverGuests || id.startsWith("s:")) delete all[id]; else if (Array.isArray(all[id]?.audience)) all[id].audience = all[id].audience.filter((a) => a?.type !== "guest"); localStorage.setItem(k, JSON.stringify(all)); } catch { /* storage blocked: nothing was kept */ }
   window.dispatchEvent(new Event("pbj-signout"));
   const sb = await client();
   try { return await sb.auth.signOut({ scope }); }
