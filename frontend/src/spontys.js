@@ -611,8 +611,8 @@ function renderPrivacy() {
   app.innerHTML = `${subTop("Privacy")}
     <div class="sp-row pv-card"><b>Private account</b><button type="button" class="sp-switch" role="switch" aria-checked="${!prefs().publicProfile}" aria-label="Private account" data-private></button></div>
     <section class="pv-say"><h2>With a public account</h2><p>Anyone can see your profile: photo, bio, links, followers and who you follow.</p>
-      <h2>With a private account</h2><p>Others see only your name, username and photo. Your current followers stay.</p>
-      <p>Your bio, links, follower lists and the events you went to are hidden.</p></section>
+      <h2>With a private account</h2><p>Others see only your name, username, photo and bio. Your current followers stay.</p>
+      <p>Your links, follower lists and the events you went to are hidden.</p></section>
     <section class="pv-went"><h2 id="pv-went">Events you went to</h2>
       <div class="pv-card pv-picks" role="radiogroup" aria-labelledby="pv-went">${SEEN_BY.map(([v, label]) => `<label><span>${label}</span><input type="radio" name="pv-seen" value="${v}" ${v === kept ? "checked" : ""} /></label>`).join("")}</div>
       <p class="pv-note"></p></section>`;
