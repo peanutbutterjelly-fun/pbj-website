@@ -1617,7 +1617,7 @@ function buildBrowse(root, saved) {
     const wasShown = new Set(cardEls.filter((el) => el.style.display !== "none"));
     const staying = cardEls.filter((el) => wasShown.has(el) && shown.has(el));
     const state0 = !firstRender && !calm && staying.length ? Flip.getState(staying) : null;
-    const leaving = !firstRender && !calm ? cardEls.filter((el) => wasShown.has(el) && !shown.has(el)).map((el) => [el, { left: el.offsetLeft - grid.offsetLeft, top: el.offsetTop - grid.offsetTop, width: el.offsetWidth }]) : [];
+    const leaving = !firstRender && !calm ? cardEls.filter((el) => wasShown.has(el) && !shown.has(el)).map((el) => [el, { left: el.offsetLeft - grid.offsetLeft, top: el.offsetTop - grid.offsetTop, width: el.offsetWidth, height: el.offsetHeight }]) : [];
     // the page below shouldn't jump while cards move (not when nothing matches, or the bored bread would sit low)
     if (!firstRender && !calm && list.length) Object.assign(grid.style, { minHeight: grid.offsetHeight + "px", alignContent: "start" });
     // order: the matching cards in their new order first, then the hidden ones
@@ -1638,7 +1638,7 @@ function buildBrowse(root, saved) {
     }
     if (leaving.length) {
       grid.style.position = "relative";
-      leaving.forEach(([el, at]) => { el.dataset.leaving = "1"; Object.assign(el.style, { display: "", position: "absolute", margin: "0", left: at.left + "px", top: at.top + "px", width: at.width + "px" }); });
+      leaving.forEach(([el, at]) => { el.dataset.leaving = "1"; Object.assign(el.style, { display: "", position: "absolute", margin: "0", left: at.left + "px", top: at.top + "px", width: at.width + "px", height: at.height + "px" }); });
       extra.push(gsap.to(leaving.map(([el]) => el), { opacity: 0, scale: 0, duration: 0.5, ease: "power1.inOut" }));
     }
     const entering = cardEls.filter((el) => shown.has(el) && !wasShown.has(el));
