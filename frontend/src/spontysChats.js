@@ -18,7 +18,7 @@ const DOUBT_CLASS = { sent: "sent", answered: "answered", dismissed: "dismissed"
 
 export function initChats(k) {
   const { app, esc, toast, bread, ic, KINDS, PAPER } = k;
-  const ev = (c) => EVENTS.find((e) => c.eventId && e.eventId === c.eventId) || EVENTS.find((e) => e.title === c.ref);
+  const ev = (c) => (c.eventId ? EVENTS.find((e) => e.eventId === c.eventId) : EVENTS.find((e) => e.title === c.ref));
   const covers = new Map(); // event id -> the cover of an event that has left the lineup, read once ("" when it has none or the read found nothing: those chats keep the people icon)
   const cover = (c) => safeImg(ev(c)?.photos?.[0] || covers.get(c.eventId) || "");
   const paintCovers = () => app.querySelectorAll("[data-cover]").forEach((el) => {
