@@ -73,7 +73,7 @@ async function fetchSignals(ids) {
   } catch { return {}; }
 }
 /** Adds hosts' published events to the lineup once per page. Never fails: without a connection, Spontys shows the lineup alone. */
-export function loadRealEvents({ timeoutMs = 4000 } = {}) {
+export function loadRealEvents({ timeoutMs = 15000 } = {}) {
   if (!eventsOnline()) return Promise.resolve(0);
   return (loaded ??= Promise.race([
     fetchListedEvents().catch(() => []),

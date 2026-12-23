@@ -1479,7 +1479,7 @@ function cutSoon(scope, still = false) {
 
 // While there are only a few real events, "Coming soon" cards fill the rest of the line on the brown belt, and each new event takes
 // one card's place. Below, they only fill the first row. They are not events: never counted, never offered in the filters.
-const SOON_IN_GRID = 3;
+const soonInGrid = () => (window.matchMedia("(max-width: 991px)").matches ? 2 : 3); // one row: two cards on tablets and phones
 const comingSoon = (realCount) => Array.from({ length: Math.max(0, SHOWN - realCount) }, () => ({ real: false }));
 
 const FILTERS = {
@@ -1571,7 +1571,7 @@ function buildBrowse(root, saved) {
   const render = () => {
     const unfiltered = !state.cat && !state.day && !state.month && !state.area && !state.price;
     let list = upcoming.filter((ev) => {
-      if (!ev.real) return unfiltered && upcoming.indexOf(ev) < SOON_IN_GRID;
+      if (!ev.real) return unfiltered && upcoming.indexOf(ev) < soonInGrid();
       const d = dateOf(ev), p = priceNum(ev.price);
       if (state.cat && state.cat !== "PBJ Exclusive Events" && state.cat !== "Sponty Plans" && ev.category !== state.cat) return false;
       // PBJ Exclusive and Sponty: only that kind of event, so the cards shuffle like with the other categories
