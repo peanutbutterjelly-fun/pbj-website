@@ -172,6 +172,7 @@ function wireTools(page) {
 }
 const searchBox = (placeholder) => `<input type="search" placeholder="${esc(placeholder)}" value="${esc(params().get("q") || "")}" aria-label="Search" />`;
 // What someone picked under "Want to book a call with us?" on a main-site form, as { how, at }; null when they didn't ask for one
+let selectCount; // how many PBJ Select requests wait, shared by renders of the People screen
 const callOf = (l) => {
   const v = l.answers?.["Want to book a call with us?"];
   if (!v || v === "Not now") return null;
@@ -281,16 +282,19 @@ const screens = {
 
   async people() {
     const show = params().get("show") || "all";
-    const [rows, totals] = await Promise.all([api(`/admin/people?${query()}`), api("/admin/overview")]);
+    // the chip's count comes from the overview, fetched once and remembered: searching re-renders this screen
+    // on every few keystrokes, and each overview call counts the whole workspace
+    selectCount ??= api("/admin/overview").then((s2) => s2.select_requests ?? 0).catch(() => { selectCount = null; return null; });
+    const [rows, waiting] = await Promise.all([api(`/admin/people?${query()}`), selectCount]);
     view.innerHTML = head("People", "Approve hosts, give badges, and mark people identity-verified once you've checked their ID.") +
-      `<div class="bo-tools">${searchBox("Search name, handle, email or phone")}${chips("show", [["all", "Everyone"], ["unverified_hosts", "Hosts to check"], ["hosts", "Hosts"], ["verified", "Verified"], ["select", `PBJ Select requests (${totals.select_requests ?? 0})`]], show)}</div>` +
+      `<div class="bo-tools">${searchBox("Search name, handle, email or phone")}${chips("show", [["all", "Everyone"], ["unverified_hosts", "Hosts to check"], ["hosts", "Hosts"], ["verified", "Verified"], ["select", `PBJ Select requests${waiting == null ? "" : ` (${waiting})`}`]], show)}</div>` +
       (rows.length ? table(["Person", "Contact", "Role", "Badge", "Activity", ""], rows.map((p) => {
         const photo = img(p.avatar_url);
         return `<tr>
           ${td("Person", `<div class="bo-who">${photo ? `<img class="bo-thumb" src="${esc(photo)}" alt="" loading="lazy" />` : `<span class="bo-thumb"></span>`}<div><span class="bo-title">${esc(p.full_name || "No name yet")}</span><span class="bo-sub">${p.handle ? `@${esc(p.handle)} · ` : ""}${esc(p.city || "")}</span>${p.verified_at ? `<span class="bo-pill live">Verified</span>` : ""}${p.host_kind === "PBJ Select Host" ? (p.badge === "exclusive" ? `<span class="bo-pill live">Has PBJ Select</span>` : `<span class="bo-pill bread">Wants PBJ Select</span>`) : ""}</div></div>`)}
           ${td("Contact", `${esc(p.email || "")}<span class="bo-sub">${esc(p.phone || "")}</span>${p.host_kind ? `<span class="bo-sub">Says: ${esc(p.host_kind)}</span>` : ""}`)}
           ${td("Role", `<select data-role="${esc(p.id)}" aria-label="Role">${["guest", "host", "admin"].map((r) => `<option value="${r}"${r === p.role ? " selected" : ""}>${r}</option>`).join("")}</select>`)}
-          ${td("Badge", `<select data-badge="${esc(p.id)}" aria-label="Badge">${["vibes", "sponty", "newbie", "pro", "exclusive"].map((b) => `<option value="${b}"${b === p.badge ? " selected" : ""}>${b === "exclusive" ? "PBJ select" : b}</option>`).join("")}</select>`)}
+          ${td("Badge", `<select data-badge="${esc(p.id)}" aria-label="Badge">${["vibes", "sponty", "newbie", "pro", "exclusive"].map((b) => `<option value="${b}"${b === p.badge ? " selected" : ""}>${b === "exclusive" ? "PBJ Select" : b}</option>`).join("")}</select>`)}
           ${td("Activity", `${esc(plural(p.events, "event"))} made<span class="bo-sub">${esc(plural(p.tickets, "ticket"))} · joined ${esc(when(p.created_at))}</span>`)}
           ${td("", p.verified_at ? `<button class="bo-btn small ghost" data-verify="${esc(p.id)}" data-on="false">Unverify</button>` : `<button class="bo-btn small bread" data-verify="${esc(p.id)}" data-on="true">Mark verified</button>`, "actions")}
         </tr>`;
@@ -365,20 +369,20 @@ const screens = {
       rows.length ? `<button class="bo-btn" id="csv">Download CSV</button>` : "") +
       `<div class="bo-tools">${searchBox("Search name, email or message")}<div class="bo-chips">${[["all", "All"], ["signup", "Sign-ups"], ["form", "Forms"], ["call", "Wants a call"]].map(([v, l]) =>
         `<button type="button" class="bo-chip${v === kind ? " on" : ""}" data-kind="${v}" aria-pressed="${v === kind}">${l}</button>`).join("")}</div></div>` +
-      (rows.length ? table(["Who", "Contact", "As", "Message", "Sent"], rows.map((l) => `<tr>
-        ${td("Who", `<span class="bo-title">${esc(l.name)}</span><span class="bo-pill">${esc(l.kind)}</span>${callOf(l) ? `<span class="bo-pill open">Wants a call</span>` : ""}${l.user_id ? `<span class="bo-pill live">Has account</span>` : ""}`)}
-        ${td("Contact", `${esc(l.email)}<span class="bo-sub">${esc(l.phone || "")}</span>${callOf(l) ? `<span class="bo-sub"><b>${esc(callOf(l).how)}:</b> ${esc(callOf(l).at || "no number given")}</span>` : ""}${img(l.link) ? `<a class="bo-sub" href="${esc(img(l.link))}" target="_blank" rel="noopener noreferrer">${esc(l.link)}</a>` : (l.link ? `<span class="bo-sub">${esc(l.link)}</span>` : "")}`)}
+      (rows.length ? table(["Who", "Contact", "As", "Message", "Sent"], rows.map((l) => { const call = callOf(l); return `<tr>
+        ${td("Who", `<span class="bo-title">${esc(l.name)}</span><span class="bo-pill">${esc(l.kind)}</span>${call ? `<span class="bo-pill open">Wants a call</span>` : ""}${l.user_id ? `<span class="bo-pill live">Has account</span>` : ""}`)}
+        ${td("Contact", `${esc(l.email)}<span class="bo-sub">${esc(l.phone || "")}</span>${call ? `<span class="bo-sub"><b>${esc(call.how)}:</b> ${esc(call.at || "no number given")}</span>` : ""}${img(l.link) ? `<a class="bo-sub" href="${esc(img(l.link))}" target="_blank" rel="noopener noreferrer">${esc(l.link)}</a>` : (l.link ? `<span class="bo-sub">${esc(l.link)}</span>` : "")}`)}
         ${td("As", esc(l.role || "—"))}
         ${td("Message", `<span class="bo-note">${esc(l.message || (l.answers ? Object.entries(l.answers).map(([k, v]) => `${k}: ${v}`).join("\n") : "—"))}</span>`)}
         ${td("Sent", esc(when(l.created_at)))}
-      </tr>`)) : empty("No leads yet."));
+      </tr>`; })) : empty("No leads yet."));
     wireTools("leads");
     view.querySelectorAll("[data-kind]").forEach((b) => b.addEventListener("click", () => go("leads", { kind: b.dataset.kind === "all" ? "" : b.dataset.kind })));
     $("#csv")?.addEventListener("click", () => {
       // a leading = + - @ would make a spreadsheet run it as a formula, so those cells get a ' in front
       const cell = (v) => { let s = String(v ?? ""); if (/^[=+\-@]/.test(s)) s = `'${s}`; return `"${s.replace(/"/g, '""')}"`; };
       const cols = ["created_at", "kind", "role", "name", "email", "phone", "call", "link", "message", "answers", "page"];
-      const value = (l, c) => (c === "call" ? [callOf(l)?.how, callOf(l)?.at].filter(Boolean).join(": ") : c === "answers" ? Object.entries(l.answers || {}).map(([k, v]) => `${k}: ${v}`).join("\n") : l[c]);
+      const value = (l, c) => (c === "call" ? ((call) => (call ? [call.how, call.at].filter(Boolean).join(": ") : ""))(callOf(l)) : c === "answers" ? Object.entries(l.answers || {}).map(([k, v]) => `${k}: ${v}`).join("\n") : l[c]);
       const csv = [cols.join(","), ...rows.map((l) => cols.map((c) => cell(value(l, c))).join(","))].join("\n");
       const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(new Blob([csv], { type: "text/csv" })), download: `pbj-leads-${new Date().toISOString().slice(0, 10)}.csv` });
       a.click();
