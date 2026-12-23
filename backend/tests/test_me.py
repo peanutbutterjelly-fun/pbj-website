@@ -233,7 +233,7 @@ def test_public_profile_needs_no_login_and_hides_private_fields(client):
     r = c.get("/api/people/Asha_K")  # no login, capitals ignored
     assert r.status_code == 200
     body = r.json()
-    assert set(body) == PUBLIC | {"private"}  # "private" says whether this is the short version (name and photo only)
+    assert set(body) == PUBLIC | {"private"}  # "private" says whether this is the short version (name, photo and bio only)
     assert body["handle"] == "asha_k" and body["badge"] == "vibes" and body["about"] == "Hunting hidden gems"
     assert c.get("/api/people/nobody_here").status_code == 404
     assert c.get("/api/people/a").status_code == 422

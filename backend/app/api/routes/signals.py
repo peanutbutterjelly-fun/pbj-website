@@ -43,7 +43,8 @@ def signals(db: Db, ids: Annotated[str, Query(max_length=2500)]) -> dict:
         host = None
         if r["handle"]:  # a host with no handle yet has no profile page to open
             host = {"handle": r["handle"], "name": r["full_name"] or r["handle"], "joined": r["joined_at"].strftime("%b %Y")}
-            if r["public_profile"]:  # a private profile shows only a name and handle, as on its own page
-                host |= {"city": r["city"] or "", "about": r["about"] or ""}
+            host["about"] = r["about"] or ""  # a bio shows even on a private profile, as on its own page
+            if r["public_profile"]:
+                host["city"] = r["city"] or ""
         out[r["id"]] = {"badge": r["badge"], "host": host, "heat": 3 * r["joined"] + 2 * r["saved"] + r["reacted"] + r["talked"]}
     return out

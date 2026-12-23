@@ -120,7 +120,7 @@ def _follow_list(handle: str, user, db: Connection, who: str) -> dict:
             order by f.created_at desc limit {SHOWN_PEOPLE}""",
         {"them": them["id"], "viewer": viewer},
     ).fetchall()
-    for p in rows:  # someone with a private profile shows only their name, handle and photo, as on their profile page
+    for p in rows:  # someone with a private profile shows only their name, handle and photo here (their page also shows the bio)
         if not p.pop("public_profile"):
             p.pop("badge", None)
     return {"private": False, "people": rows}
