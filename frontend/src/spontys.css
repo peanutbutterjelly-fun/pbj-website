@@ -618,6 +618,7 @@ a.sp-zoom { cursor: pointer; }
 .fd-pbjnote .fd-av .sp-avatar { width: 3.4em; height: 3.6em; }
 .fd-pbjnote p { margin: 0; text-transform: uppercase; line-height: 1.4; }
 .fd-pbjnote .btn { justify-self: end; white-space: nowrap; }
+.fd-pbjnote .fd-link { grid-column: 1 / -1; justify-self: start; }
 .fd-empty { text-align: center; margin: 3em 0; }
 @media (max-width: 767px) { .fd-pbjnote { grid-template-columns: 3.4em 1fr; } .fd-pbjnote .btn { grid-column: 1 / -1; justify-self: start; } }
 .fd-act { display: inline-flex; align-items: center; gap: 0.5em; opacity: 0.65; }
@@ -633,6 +634,7 @@ a.sp-zoom { cursor: pointer; }
 .pp-x:hover { background: var(--bread); }
 .pp-list { overflow-y: auto; padding: 5em 0 1em; display: grid; align-content: start; gap: 0.3em; }
 .pp-tag { margin: 2em 0 0; text-align: center; opacity: 0.6; text-transform: uppercase; line-height: 1.4; }
+.pp-invite { margin: 1.6em 0 0; text-align: center; }
 .pp-row { display: grid; grid-template-columns: 3.6em 1fr auto; gap: 1.2em; align-items: center; padding: 0.7em 0.3em; border-radius: 18px; }
 .pp-row:hover { background: color-mix(in srgb, var(--bread) 40%, transparent); }
 .pp-av .sp-avatar { width: 3.4em; height: 3.6em; }

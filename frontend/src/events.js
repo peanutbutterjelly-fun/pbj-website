@@ -1420,7 +1420,7 @@ const priceNum = (p) => (/free/i.test(p) ? 0 : Number(String(p).replace(/[^\d]/g
 const dateOf = (ev) => { const [y, m, d] = ev.date.split("-").map(Number); return new Date(y, m - 1, d); };
 const longDate = (ev) => { const d = dateOf(ev); return `${String(d.getDate()).padStart(2, "0")} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
 
-// For now every card is empty, with only "Coming soon" on it in the same paper-cut lettering as the page headline
+// A real event gets its cover card; a filler slide is empty, with only "Coming soon" in the same paper-cut lettering as the page headline
 const SHOWN = 5; // cards in the line on the brown belt
 let bannerList = []; // the events on the belt, so the belt can draw real ones as it turns
 const slideHTML = (i) => bannerList[i]?.real
@@ -1477,36 +1477,10 @@ function cutSoon(scope, still = false) {
   });
 }
 
-// Until the real events arrive, the cards are placeholders with made-up details, spread out at random (the same spread every visit)
-// so every category and every filter option has a different, uneven number of cards (some a lot, some only one or two).
-function makePlaceholders(today) {
-  let seed = 20261024;
-  const rand = () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-  const pick = (arr) => arr[Math.floor(rand() * arr.length)];
-  const shuffle = (arr) => arr.map((v) => [rand(), v]).sort((a, b) => a[0] - b[0]).map((p) => p[1]);
-  const cats = [...new Set(EVENTS.map((e) => e.category))];
-  const areas = [...new Set(EVENTS.map((e) => e.area))];
-  const prices = ["Free", "₹300", "₹400", "₹500", "₹600", "₹800", "₹1,200", "₹1,500"];
-  const N = 20;
-  const catOrder = shuffle(cats);
-  const areaOrder = shuffle(areas);
-  const out = [];
-  for (let i = 0; i < N; i++) {
-    const d = new Date(today);
-    // the first few land on today, tomorrow and the weekend, the rest are spread over the next ten weeks
-    d.setDate(d.getDate() + (i === 0 ? 0 : i === 1 ? 1 : Math.floor(rand() * 70)));
-    const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    out.push({
-      category: i < cats.length ? catOrder[i] : pick(cats), // every category gets at least one, then it is up to chance
-      area: i < areas.length ? areaOrder[i] : pick(areas),
-      price: i < prices.length ? prices[i] : pick(prices),
-      kind: ["exclusive", "sponty", "open"][i % 3], // placeholders: a fixed mix, so the PBJ Exclusive and Sponty tabs have cards to show
-      date,
-      time: "7:00 PM",
-    });
-  }
-  return out.sort((a, b) => a.date.localeCompare(b.date));
-}
+// While there are only a few real events, "Coming soon" cards fill the rest of the line on the brown belt, and each new event takes
+// one card's place. Below, they only fill the first row. They are not events: never counted, never offered in the filters.
+const soonInGrid = () => (window.matchMedia("(max-width: 991px)").matches ? 2 : 3); // one row: two cards on tablets and phones
+const comingSoon = (realCount) => Array.from({ length: Math.max(0, SHOWN - realCount) }, () => ({ real: false }));
 
 const FILTERS = {
   sort: { label: "Sort By", opts: [["soon", "Soonest first"], ["low", "Price: low to high"], ["high", "Price: high to low"]], def: "soon" },
@@ -1528,19 +1502,16 @@ function buildBrowse(root, saved) {
   const host = root.querySelector(".ev-browse");
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  // real (published) events first, soonest first, then the "Coming soon" placeholders
-  const upcoming = [...publishedEvents(today, saved), ...makePlaceholders(today)].sort((a, b) => (b.real ? 1 : 0) - (a.real ? 1 : 0) || a.date.localeCompare(b.date));
-  if (!upcoming.length) {
-    host.innerHTML = `<p class="lineup-empty">The next lineup is being mined. Check back soon.</p>`;
-    return;
-  }
+  // real (published) events first, soonest first, then any "Coming soon" cards
+  const real = publishedEvents(today, saved).sort((a, b) => a.date.localeCompare(b.date));
+  const upcoming = [...real, ...comingSoon(real.length)];
   const uniq = (arr) => [...new Set(arr)];
-  FILTERS.month.opts = uniq(upcoming.map((e) => e.date.slice(0, 7))).map((k) => { const [y, m] = k.split("-").map(Number); return [k, `${MONTHS[m - 1]} ${y}`]; });
-  FILTERS.area.opts = uniq(upcoming.map((e) => e.area)).sort().map((a) => [a, a]);
-  const cats = uniq(upcoming.map((e) => e.category));
+  FILTERS.month.opts = uniq(real.map((e) => e.date.slice(0, 7))).map((k) => { const [y, m] = k.split("-").map(Number); return [k, `${MONTHS[m - 1]} ${y}`]; });
+  FILTERS.area.opts = uniq(real.map((e) => e.area)).sort().map((a) => [a, a]);
+  const cats = uniq(real.map((e) => e.category).filter(Boolean));
 
   const state = { cat: "", sort: "soon", day: "", month: "", area: "", price: "" };
-  const banner = [...upcoming.filter((e) => e.real), ...upcoming.filter((e) => !e.real)].slice(0, 8); // real events lead the belt
+  const banner = upcoming.slice(0, 8); // real events lead the belt
   bannerList = banner;
   // Fetch the first covers quietly while people are still on Home (Events is hidden, so nothing loads them yet).
   // The browser then has them at hand the moment Events opens, even on the first visit of the day.
@@ -1598,7 +1569,9 @@ function buildBrowse(root, saved) {
   const same = (a, b) => a.getTime() === b.getTime();
 
   const render = () => {
+    const unfiltered = !state.cat && !state.day && !state.month && !state.area && !state.price;
     let list = upcoming.filter((ev) => {
+      if (!ev.real) return unfiltered && upcoming.indexOf(ev) < soonInGrid();
       const d = dateOf(ev), p = priceNum(ev.price);
       if (state.cat && state.cat !== "PBJ Exclusive Events" && state.cat !== "Sponty Plans" && ev.category !== state.cat) return false;
       // PBJ Exclusive and Sponty: only that kind of event, so the cards shuffle like with the other categories
@@ -1615,8 +1588,8 @@ function buildBrowse(root, saved) {
       if (state.price === "o1000" && p <= 1000) return false;
       return true;
     });
-    if (state.sort === "low") list = [...list].sort((a, b) => priceNum(a.price) - priceNum(b.price));
-    if (state.sort === "high") list = [...list].sort((a, b) => priceNum(b.price) - priceNum(a.price));
+    if (state.sort === "low") list = [...list].sort((a, b) => b.real - a.real || priceNum(a.price) - priceNum(b.price));
+    if (state.sort === "high") list = [...list].sort((a, b) => b.real - a.real || priceNum(b.price) - priceNum(a.price));
     const shown = new Set(list.map((ev) => cardEls[upcoming.indexOf(ev)]));
     // if a move is still going when the next filter is picked, finish it off first, so cards never get stuck half way
     settle();
@@ -1642,7 +1615,8 @@ function buildBrowse(root, saved) {
       setTimeout(() => { if (mine === token) settle(); }, 3200);
     }
     firstRender = false;
-    count.textContent = `${list.length} event${list.length === 1 ? "" : "s"} in Mumbai`;
+    const n = list.filter((ev) => ev.real).length;
+    count.textContent = n ? `${n} event${n === 1 ? "" : "s"} in Mumbai` : "";
   };
   const sync = () => {
     host.querySelectorAll(".ev-cats-track button").forEach((b) => b.classList.toggle("on", b.dataset.cat === state.cat));
@@ -1659,7 +1633,8 @@ function buildBrowse(root, saved) {
     render();
   };
 
-  host.addEventListener("click", (e) => {
+  // (onclick, not addEventListener: this page is built twice, and two listeners would open a dropdown and shut it again)
+  host.onclick = (e) => {
     const cat = e.target.closest("[data-cat]");
     if (cat) { state.cat = cat.dataset.cat; sync(); return; }
     const dd = e.target.closest(".ev-dd");
@@ -1684,7 +1659,7 @@ function buildBrowse(root, saved) {
     }
     const link = e.target.closest("a[aria-disabled], a[href='#']");
     if (link) e.preventDefault();
-  });
+  };
   // dropdowns close when you click anywhere else or press Escape
   const closeDD = () => host.querySelectorAll(".ev-dd").forEach((d) => {
     d.querySelector(".ev-dd-list").hidden = true;

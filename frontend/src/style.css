@@ -559,7 +559,7 @@ html.intro .intro-swirl {
 .ev-banner { position: relative; background: var(--brown); padding: calc(var(--u) * 2) clamp(1.5rem, 6vw, 6rem); display: flex; align-items: center; gap: 1rem; }
 .ev-banner .ev-arrow { position: absolute; z-index: 2; top: 50%; translate: 0 -50%; background: var(--brown); color: var(--cream); border-color: var(--cream); }
 .ev-banner .prev { left: 0.8rem; } .ev-banner .next { right: 0.8rem; }
-.ev-banner-track { position: relative; display: flex; gap: 20px; overflow: hidden; width: 100%; touch-action: pan-y; }
+.ev-banner-track { position: relative; display: flex; justify-content: safe center; gap: 20px; overflow: hidden; width: 100%; touch-action: pan-y; }
 .ev-slide.hide { display: none; }
 .ev-banner-track::-webkit-scrollbar, .ev-cats-track::-webkit-scrollbar { display: none; }
 .ev-slide { flex: 0 0 calc((100% - 80px) / 5); display: block; text-decoration: none; }

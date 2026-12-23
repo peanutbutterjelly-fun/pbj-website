@@ -17,7 +17,7 @@
 //  (a host tab posting an update shows up in an open chat tab straight away). Sending real emails or texts, and the planner's accept
 //  button, need the backend; the outbox lists exactly what would be sent. See DEMO_AUTO_ACCEPT below.
 import { EVENTS } from "./eventsData.js";
-import { PEOPLE, POSTS, personBy, hostOfEvent } from "./people.js";
+import { POSTS, personBy, hostOfEvent, SAMPLE_HANDLES } from "./people.js";
 import { PREFIX, read, write } from "./spontysStore.js";
 import { savedUserId } from "./auth.js";
 
@@ -37,20 +37,14 @@ export const ms = (at) => { const t = typeof at === "string" ? Date.parse(at) : 
 /** One chat with every list present and every time in milliseconds, so odd or half-saved data can't break a screen. */
 const tidy = (c) => ({
   ...c, host: c.host || { handle: "@pbj", name: "PBJ" },
-  members: Array.isArray(c.members) ? c.members : [], audience: Array.isArray(c.audience) ? c.audience : [],
+  // chats saved before the sample people were removed still list them as members; they're dropped on read
+  members: (Array.isArray(c.members) ? c.members : []).filter((m) => !SAMPLE_HANDLES.has(m?.handle)), audience: Array.isArray(c.audience) ? c.audience : [],
   messages: (Array.isArray(c.messages) ? c.messages : []).map((m) => ({ ...m, at: ms(m.at) })),
   questions: Array.isArray(c.questions) ? c.questions : [], doubts: (Array.isArray(c.doubts) ? c.doubts : []).map((d) => ({ ...d, at: ms(d.at) })),
 });
 const store = () => { const s = read(CHATS, {}), out = {}; if (s && typeof s === "object") for (const [id, c] of Object.entries(s)) if (c && typeof c === "object") out[id] = tidy({ id, ...c }); return out; };
 const save = (s) => { write(CHATS, s); ping(); };
 
-/** A few other people who are going, picked the same way every time for the same chat (made-up people for now). */
-const going = (seed, n) => {
-  let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const pool = PEOPLE.filter((p) => p.badge === "vibes" || p.badge === "sponty"), out = [];
-  for (let i = 0; out.length < n && i < pool.length * 2; i++) { const p = pool[(h + i * 7) % pool.length]; if (p && !out.some((o) => o.handle === p.handle)) out.push({ handle: p.handle, name: p.name }); }
-  return out;
-};
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 /* ---------- Reading ---------- */
@@ -125,7 +119,7 @@ export function buyTicket(title, who = { loggedIn: true }) {
   const e = EVENTS.find((x) => x.title === title); if (!e) return null;
   const id = chatIdForEvent(title), host = personBy(hostOfEvent(e)) || { handle: "@pbj", name: "PBJ" }, s = store();
   if (!s[id]) {
-    s[id] = { id, kind: "event", ref: title, title, area: e.area, when: e.date, endsOn: e.date, host: { handle: host.handle, name: host.name }, members: [{ handle: "me", name: "You" }, ...going(title, 5)], audience: [], questions: [], doubts: [], messages: [] };
+    s[id] = { id, kind: "event", ref: title, title, area: e.area, when: e.date, endsOn: e.date, host: { handle: host.handle, name: host.name }, members: [{ handle: "me", name: "You" }], audience: [], questions: [], doubts: [], messages: [] };
     save(s);
     add(id, { from: "system", role: "system", text: `You have a ticket for ${title}. Welcome to its group chat.` });
     add(id, { from: host.handle, role: "update", text: `Hi everyone, ${host.name} here. Thanks for coming to ${title}! I'll post every update here: timings, the exact spot, anything you should bring.` });
@@ -162,7 +156,7 @@ export function acceptPlan(postId) {
   const st = planStates(); st[postId] = "accepted"; write(PLANS, st);
   const id = chatIdForPlan(postId), s = store(), planner = personBy(po.by) || { handle: po.by, name: po.by };
   if (!s[id]) {
-    s[id] = { id, kind: "plan", ref: postId, title: po.plan.title, area: po.plan.area, when: po.plan.when, host: { handle: planner.handle, name: planner.name }, members: [{ handle: "me", name: "You" }, ...going(postId, Math.max(2, Math.min(5, po.plan.spots - 1)))], audience: [{ type: "member" }], questions: [], doubts: [], messages: [] };
+    s[id] = { id, kind: "plan", ref: postId, title: po.plan.title, area: po.plan.area, when: po.plan.when, host: { handle: planner.handle, name: planner.name }, members: [{ handle: "me", name: "You" }], audience: [{ type: "member" }], questions: [], doubts: [], messages: [] };
     save(s);
     add(id, { from: "system", role: "system", text: `${planner.name} accepted you. You're in ${po.plan.title}.` });
     add(id, { from: planner.handle, role: "update", text: `Welcome in! ${po.plan.title}, ${po.plan.when}, ${po.plan.area}. I'll post the meeting spot and any change right here.` });
@@ -228,17 +222,6 @@ export function answerQuestion(chatId, qid, optionId, note = "") {
 export const tally = (q) => q.options.map((o) => ({ ...o, n: Object.values(q.answers).filter((a) => a.option === o.id).length }));
 /** The notes people left, with their names: for the planner only (the planner's screen reads this; members never see it). */
 export const plannerNotes = (c, qid) => { const q = questionById(c, qid); return q ? Object.entries(q.answers).filter(([, a]) => a.note).map(([h, a]) => ({ handle: h, name: c.members.find((m) => m.handle === h)?.name || h, option: q.options.find((o) => o.id === a.option)?.label, note: a.note })) : []; };
-export const DEMO_EVENT_QUESTIONS = [
-  { text: "Veg or non-veg snacks?", options: ["Veg", "Non-veg", "Either is fine"], allowNote: true },
-  { text: "Coming straight from work?", options: ["Yes, a bit late", "No, on time"], allowNote: false },
-];
-export const DEMO_QUESTIONS = [
-  { text: "Where should we meet?", options: ["Gateway of India", "Colaba Causeway", "Wherever, I'll find you"], allowNote: true },
-  { text: "Bringing a bike or renting one?", options: ["Bringing my own", "Renting there"], allowNote: false },
-  { text: "What pace feels right?", options: ["Easy and chatty", "Medium", "Sporty"], allowNote: true },
-];
-
-
 /* ---------- Last-minute doubts: a member asks the host or planner privately ---------- */
 export const DOUBT_MAX = 160, DOUBT_LIMIT = 3;
 export const myDoubts = (c) => (c?.doubts || []).filter((d) => d.from === "me");
@@ -266,15 +249,6 @@ export const waitingDoubts = () => chatList().reduce((n, c) => n + pendingDoubts
 /** Who an update reaches: members in the app, and guests by email or text (the outbox). */
 export const reach = (c) => ({ inApp: c.members.length, email: c.audience.filter((a) => a.type === "guest" && a.email).length, sms: c.audience.filter((a) => a.type === "guest" && a.phone).length });
 
-/** Ready-made updates for the demo button. */
-export const DEMO_DOUBT_UPDATE = "A few of you asked about getting there and parking. The nearest car park is behind the studio, and the lane entrance is the easiest to find. See you soon!";
-export const DEMO_UPDATES = [
-  "Doors open 15 minutes early. Come in through the side gate.",
-  "Small change: we're starting at 7:45 PM instead of 7:30. See you soon!",
-  "Reminder: bring a water bottle and a light jacket.",
-  "Last few spots in the photo booth are going. Say hi if you see me.",
-];
-
 /** Listen for any change to chats, in this tab or another one. */
 export function onChats(fn) {
   const f = () => fn();
@@ -291,13 +265,6 @@ export function ensureHostChat(eventId, { title, area = "", when = "", endsOn = 
   else if (c.title !== title || c.area !== area || c.when !== when || c.endsOn !== endsOn || (hostName && c.host?.name !== hostName)) { Object.assign(c, { title, ref: title, area, when, endsOn }); if (hostName) c.host = { ...(c.host || { handle: "@host" }), name: hostName }; save(s); }
   return id;
 }
-/** Demo only: fills a host's chat with made-up people who have tickets (some in the app, some as guests by email or text). */
-export function addSampleGuests(chatId, appOnly = false) {
-  const s = store(), c = s[chatId]; if (!c || c.members.some((m) => m.handle !== "me")) return false;
-  c.members = [...c.members.filter((m) => m.handle === "me"), ...going(chatId, 5)]; c.audience = appOnly ? [{ type: "member" }] : [{ type: "member" }, { type: "guest", email: "guest1@example.com", phone: "" }, { type: "guest", email: "guest2@example.com", phone: "+91 90000 00002" }, { type: "guest", email: "", phone: "+91 90000 00003" }];
-  save(s); return true;
-}
-
 /** Demo only: the person using this browser joins a host's event chat as a member, so the host side and the member side can be tried in one browser. */
 export function joinHostChat(chatId) {
   const s = store(), c = s[chatId]; if (!c || !isHostChat(c)) return false;
