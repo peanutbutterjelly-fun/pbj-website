@@ -125,7 +125,7 @@ def test_me_welcome_can_be_skipped_without_name_or_role(client):
 
 
 @pytest.mark.parametrize("kind,column,value", [("Host", "badge", "newbie"), ("Spontaneous Planner", "badge", "sponty"),
-                                               ("Venue", "account_type", "venue"), ("Sponsor", "account_type", "sponsor")])
+                                               ("Venue", "account_type", "venue"), ("Brand", "account_type", "brand"), ("Sponsor", "account_type", "sponsor")])
 def test_first_answer_shows_on_the_profile(client, kind, column, value):
     c, db = client
     r = c.patch("/api/me", json={"full_name": "Asha", "host_kind": kind, "onboarded": True, "welcome_done": True}, headers=auth_header())
@@ -147,6 +147,12 @@ def test_pbj_select_is_never_given_by_answering(client):
     c, db = client
     c.patch("/api/me", json={"full_name": "Asha", "host_kind": "PBJ Select Host", "onboarded": True}, headers=auth_header())
     assert "badge" not in db.updates[-1][1]
+
+
+def test_the_old_select_name_is_saved_as_the_new_one(client):
+    c, db = client
+    c.patch("/api/me", json={"host_kind": "PBJ Exclusive Host"}, headers=auth_header())
+    assert db.updates[-1][1]["host_kind"] == "PBJ Select Host"
 
 
 def test_me_ignores_empty_wants_call(client):
