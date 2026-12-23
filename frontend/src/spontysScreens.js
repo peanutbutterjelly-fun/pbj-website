@@ -15,6 +15,7 @@ import { planState, planStates, requestPlan, chatIdForPlan, onChats as onChatCha
 import { PREFIX, read, write, evId, safeUrl, safeImg } from "./spontysStore.js";
 import { rememberJoin } from "./joinFlow.js";
 import { invitedBy, clearInvite, inviteLink } from "./invite.js";
+import { boredSlice } from "./boredSlice.js";
 
 const FOLLOW = PREFIX + "follow";
 
@@ -178,7 +179,7 @@ export function initScreens(k) {
     const local = chip ? "" : mineFeed();
     if (!c) return `<div class="fd-feed a">${local}<p class="sp-sub fd-empty">Loading posts…</p></div>`;
     const items = list.map(ownPost);
-    if (!items.length && !local) return `<div class="fd-feed a"><p class="sp-sub fd-empty">${c.failed ? "Couldn't load posts. Check your connection and try again." : chip ? "Nothing matches that yet. Try another tag." : "No posts yet. Tap + to share an event, a plan or a hidden gem."}</p></div>`;
+    if (!items.length && !local) return `<div class="fd-feed a">${c.failed || chip ? `<p class="sp-sub fd-empty">${c.failed ? "Couldn't load posts. Check your connection and try again." : "Nothing matches that yet. Try another tag."}</p>` : boredSlice("All quiet in Mumbai", "Got a hidden gem? Tap + and share it.")}</div>`;
     return `<div class="fd-feed a">${local}${items.slice(0, 3).join("")}</div><div class="fd-feed b">${items.slice(3).join("")}${moreBtn("foryou", c)}</div>`;
   };
   /** Report a real post to the PBJ team (the back office's Reports list). */
