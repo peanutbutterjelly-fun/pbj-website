@@ -595,6 +595,10 @@ function setupWindows(stage, sections, LOOP) {
         }
         if (!box.hidden) box.focus({ preventScroll: true });
       });
+      f.addEventListener("input", (e) => { // the call box takes numbers only while it is asking for a phone number
+        const box = e.target;
+        if (box.matches(".pick-other") && box.type === "tel") box.value = box.value.replace(/[^\d+() -]/g, "");
+      });
       f.addEventListener("submit", async (e) => {
         e.preventDefault();
         const d = Object.fromEntries(new FormData(f));

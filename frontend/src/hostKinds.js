@@ -18,5 +18,5 @@ export const KIND_ICON = {
   Sponsor: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
 };
 // Roles saved under their old names still count
-const OLD_KINDS = { "Artist or teacher": "Host", "Venue or studio": "Venue", "Club or group": "Host", "Just me": "Spontaneous Planner" };
+const OLD_KINDS = { "PBJ Exclusive Host": "PBJ Select Host", "Artist or teacher": "Host", "Venue or studio": "Venue", "Club or group": "Host", "Just me": "Spontaneous Planner" };
 export const currentKind = (k) => (Object.hasOwn(OLD_KINDS, k) ? OLD_KINDS[k] : k) || "";

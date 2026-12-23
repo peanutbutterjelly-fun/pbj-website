@@ -2346,7 +2346,7 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 .ob-row .ob-in, .ob-row .ob-grow { flex: 1; min-width: 0; }
 .ob-grow { display: block; }
 .ob .ob-in { width: 100%; min-height: 3.4em; border: 1px solid var(--line); border-radius: 14px; padding: 0 1.1em; background: var(--card); color: inherit; font: inherit; text-transform: uppercase; }
-.ob .ob-in:focus, .ob .ob-in:focus-visible { outline: none; box-shadow: none; border-color: var(--line); }
+.ob .ob-in:focus, .ob .ob-in:focus-visible { outline: none; box-shadow: none; border-color: var(--pop); }
 .ob .hs-box.with-icon .ob-in { padding-left: 3.3em; }
 .ob-ok { flex: none; min-width: 7em; border: 0; border-radius: 8px; background: var(--bread); color: var(--brown); font: inherit; font-weight: 700; text-transform: uppercase; cursor: pointer; box-shadow: 3px 3px 0 var(--brown); transition: transform .08s, box-shadow .08s, background-color .15s; }
 .ob .hs-code .dd.pill .dd-btn { min-height: 3.4em; border-radius: 14px; }

@@ -258,7 +258,7 @@ export async function takeTicket(eventId) {
     return { ok: true, status: r.status, chatId: r.chat_id ? "s:" + r.chat_id : null };
   } catch (err) {
     const d = typeof err.detail === "string" ? err.detail : "";
-    if (d === PROFILE_FIRST || d === PROFILE_FULL) finishProfile(await apiCall(s, "/api/me").catch(() => null), d === PROFILE_FULL);
+    if (d === PROFILE_FIRST || d === PROFILE_FULL) { const me = await apiCall(s, "/api/me").catch(() => null); if (me) finishProfile(me, d === PROFILE_FULL); } // unreadable: stay here and show the message
     return { ok: false, message: d || "We couldn't get your ticket just now. Try again in a bit." };
   }
 }

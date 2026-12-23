@@ -372,7 +372,8 @@ const asServer = (p) => ({ avatar_url: p.photo, full_name: p.name, handle: p.han
 
 /* ---------- Welcome: first-time hosting questions, one step at a time (nothing here is shown on the public profile) ---------- */
 const CALL_SAYS = { new: "Call requested. We'll reach out within 2 working days.", contacted: "We've reached out to you.", booked: "Your call is booked.", done: "Your call is done. To ask again, switch it off, save, then switch it on." };
-let welcomeChecked = false; // asked once per page load whether a signed-in person still needs the welcome steps
+let welcomeChecked = false; // asked once per sign-in whether this person still needs the welcome steps
+window.addEventListener("pbj-signout", () => { welcomeChecked = false; });
 /** First sign-in: someone who has not finished the welcome steps (skipping them counts as finished, kept on their account) is taken there once. */
 function checkWelcome() {
   if (welcomeChecked || !account.isSignedIn() || !account.configured() || pendingJoin() || location.hash.startsWith("#/welcome")) return;

@@ -1969,7 +1969,7 @@ function stepTickets(host) {
   const paint = () => {
     // a Sponty plan only has free tickets: the paid kinds are locked, and a clash is explained with a one-tap fix
     const free = draft.type === "guestlist";
-    note.innerHTML = free ? `<div class="notice type-notice"><b>${typeClash(draft) ? "This event is set to Sponty but it has a paid ticket." : "Sponty plans only have free tickets."}</b><span>To sell paid tickets, switch the event type:</span><div class="type-notice-btns"><button type="button" class="btn small" data-settype="exclusive">Exclusive event</button><button type="button" class="btn small" data-settype="open">Non-exclusive event</button></div></div>` : "";
+    note.innerHTML = free ? `<div class="notice type-notice"><b>${typeClash(draft) ? "This event is set to Sponty but it has a paid ticket." : "Sponty plans only have free tickets."}</b><span>To sell paid tickets, switch the event type:</span><div class="type-notice-btns"><button type="button" class="btn small" data-settype="exclusive">PBJ Select event</button><button type="button" class="btn small" data-settype="open">Non-exclusive event</button></div></div>` : "";
     TICKET_TYPES.forEach((tt) => {
       const el = host.querySelector(`[data-t="${tt.id}"]`);
       el.classList.toggle("locked", free && tt.id !== "guest");
