@@ -1479,6 +1479,7 @@ function cutSoon(scope, still = false) {
   scope.querySelectorAll(".ev-soon:not([data-cut]), .bs h2:not([data-cut])").forEach((el) => {
     el.dataset.cut = "1";
     const text = el.textContent;
+    if (el.tagName === "H2") el.setAttribute("aria-label", text); // screen readers get the words, not the drawn letters
     el.textContent = "";
     text.split(" ").forEach((word) => {
       const w = document.createElement("span");
