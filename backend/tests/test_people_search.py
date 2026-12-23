@@ -29,6 +29,19 @@ def test_finds_members_and_keeps_private_ones_to_name_and_photo(api):
     assert hidden["private"] is True and hidden["badge"] is None and hidden["city"] is None
 
 
+def test_search_is_rate_limited(api):
+    from app.api.routes import people
+
+    c, pg = api
+    person(pg, "zray_pal")
+    people._searches.clear()  # other tests' searches must not count against this one
+    try:
+        answers = [c.get("/api/people", params={"q": "zray"}).status_code for _ in range(people.SEARCH_LIMIT + 1)]
+        assert answers[: people.SEARCH_LIMIT] == [200] * people.SEARCH_LIMIT and answers[-1] == 429
+    finally:
+        people._searches.clear()  # and this test's burst must not starve the tests after it
+
+
 def test_needs_two_letters_and_takes_wildcards_literally(api):
     c, pg = api
     person(pg, "wqx_zvj")
