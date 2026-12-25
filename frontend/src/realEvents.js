@@ -3,6 +3,7 @@
 // So when the Spontys page opens, the published events are fetched once, turned into the same shape as a lineup event, and added
 // to that list. Every screen then shows them without knowing where they came from.
 // They carry `real: true` and a `link` to their own public page (/e/<name>-<id>), where tickets are bought.
+import { keySavedPicks } from "./spontysStore.js";
 import { EVENTS } from "./eventsData.js";
 import { addHost } from "./people.js";
 import { fetchListedEvents, fetchEventsByIds, safeImg, eventPath, eventsOnline, locationHidden } from "./eventsStore.js";
@@ -79,12 +80,13 @@ export function loadRealEvents({ timeoutMs = 15000 } = {}) {
     fetchListedEvents().catch(() => []),
     new Promise((resolve) => setTimeout(() => resolve([]), timeoutMs)),
   ]).then(async (list) => {
-    const have = new Set(EVENTS.map((e) => e.title));
-    const add = list.filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.title));
+    const have = new Set(EVENTS.map((e) => e.id));
+    const add = list.filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.id));
     const sig = await fetchSignals(add.map((e) => e.eventId));
     add.forEach((e) => { e.hostBadge = sig[e.eventId]?.badge || ""; e.heat = sig[e.eventId]?.heat || 0;
-      const h = sig[e.eventId]?.host; if (h) e.host = addHost(e.title, { ...h, badge: e.hostBadge }); }); // for the Exclusive, Sponty and Trending options
+      const h = sig[e.eventId]?.host; if (h) e.host = addHost(e.id, { ...h, badge: e.hostBadge }); }); // for the Exclusive, Sponty and Trending options
     EVENTS.push(...add);
+    keySavedPicks();
     return add.length;
   }));
 }

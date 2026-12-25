@@ -184,3 +184,14 @@ def test_anyone_can_pick_a_profile_type_and_it_shows_publicly(api):
     assert c.get("/api/people/hp_venue1/card").json()["account_type"] == "venue"
     assert c.patch("/api/me", json={"account_type": "admin"}, headers=token(who)).status_code == 422
     assert c.patch("/api/me", json={"account_type": None}, headers=token(who)).status_code == 422
+
+
+def test_the_hosted_list_keeps_finished_events(api):
+    c, pg = api
+    host = person(pg, "hp_host20")
+    done, coming, draft = past_event(pg, host), event(pg, host, start=4), past_event(pg, host, status="draft")
+    r = c.get("/api/people/HP_HOST20/hosted").json()  # no login, any capitals
+    assert r["events"] == [coming, done] and draft not in r["events"] and r["host"]["handle"] == "hp_host20"
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.profiles set public_profile = false where id = %s", (host,))
+    assert c.get("/api/people/hp_host20/hosted").json() == {"private": True, "events": []}
