@@ -128,7 +128,7 @@ export function initScreens(k) {
     <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${evCat(e)} · past</em><small><span class="ev-wide">${esc(e.area)} · ${esc(e.price)} · ${when(e)}${e.going ? ` · ${e.going} went` : ""}</span><span class="ev-slim">${when(e)} · ${esc(e.area)} · past</span></small></span><span class="pe-tag">Past</span></a>`;
   /** One row for any event: the live ones can be saved with the heart, the past ones show how many went. */
   const evRow = (e) => (isPast(e) ? pastRow(e) : `<div class="fd-ev pe-ev">${evThumb(e, KINDS[e.kind] || "✨")}
-    <span class="fd-ev-t"><b>${evGo(e)}</b><em>${evCat(e)} · coming up</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)} · ${esc(e.time)}</small></span>${rxBtn(e)}</div>`);
+    <span class="fd-ev-t"><b>${evGo(e)}</b><em>${evCat(e)}<span class="ev-up"> · coming up</span></em><small>${esc(e.area)} · ${esc(e.price)}<span class="ev-sep"> · </span><span class="ev-when">${when(e)}${e.time ? " · " + esc(e.time) : ""}</span></small></span>${rxBtn(e)}</div>`);
   // "I'm in" is a request: the planner accepts, and only then are you in the plan's group chat
   const planBtn = (po) => { const st = planState(po.id);
     return `<button type="button" class="btn small ${st === "none" ? "" : "ghost"}" data-in="${esc(po.id)}" data-st="${st}" aria-pressed="${st !== "none"}">${st === "accepted" ? "You're in ✓ Open chat" : st === "requested" ? "Requested · waiting" : "I'm in"}</button>`; };
