@@ -3,6 +3,7 @@
 // Badges are what a person calls themselves. The first three are for hosts, the last two for everyone else:
 //   exclusive  PBJ Select Host      pro  Professional Host      newbie  Newbie Host
 //   sponty     Sponty Planner          vibes  Here For The Vibes (a user who browses and joins)
+import { findByKey, keyOf } from "./spontysStore.js";
 import { EVENTS } from "./eventsData.js";
 import { today } from "./assistant.js";
 
@@ -32,7 +33,7 @@ export const badgeOf = (b) => (BADGE_ORDER.includes(b) ? b : "");
  *  of these exact handles, an old visitor's stale follow of the sample person is dropped — acceptable.) */
 export const SAMPLE_HANDLES = new Set(["@aarav.plans", "@boardgamekabir", "@bunmaskawalks", "@clayandchai", "@dev.snacks", "@meera_here", "@midnightshorts", "@nisha.out", "@openmicmasala", "@rohan.vibes", "@sketchandsip", "@sunsetsessions", "@vinylspin", "@zoya_walks"]);
 
-const HOST_OF = {}; // event title -> the @handle of the real host, set by addHost
+const HOST_OF = {}; // event key (its id; the name for a sample) -> the @handle of the real host, set by addHost
 export const PAST = []; // no made-up past events (the name stays: other screens look events up through it)
 export const PEOPLE = [];
 export const POSTS = []; // no made-up thread: posts come from the server
@@ -47,17 +48,17 @@ export function addPerson(h) {
   if (!pe) { pe = { handle, name: h.full_name || h.name || h.handle, badge: badgeOf(h.badge), area: h.city && h.city !== "Mumbai" ? h.city : "", joined: h.joined || "", followers: 0, following: 0, bio: h.about || "", attended: [], real: true }; PEOPLE.push(pe); }
   return pe;
 }
-export function addHost(eventTitle, h) {
+export function addHost(eventKey, h) {
   if (!h?.handle) return "";
   const handle = "@" + h.handle;
   if (!personBy(handle)) PEOPLE.push({ handle, name: h.name || h.handle, badge: badgeOf(h.badge), area: h.city && h.city !== "Mumbai" ? h.city : "", joined: h.joined || "", followers: 0, following: 0, bio: h.about || "", attended: [], real: true });
-  HOST_OF[eventTitle] = handle;
+  HOST_OF[eventKey] = handle;
   return handle;
 }
 export const isPast = (e) => (e.endDate || e.date) < today();
 /** Find an event by a PAST id or an Events lineup title. */
-export const byRef = (ref) => PAST.find((e) => e.id === ref) || EVENTS.find((e) => e.title === ref);
+export const byRef = (ref) => PAST.find((e) => e.id === ref) || findByKey(ref);
 /** Everything a person hosted, newest first (past ones and the ones coming up). */
-export const hostedOf = (p) => [...PAST.filter((e) => e.host === p.handle), ...EVENTS.filter((e) => HOST_OF[e.title] === p.handle).map((e) => ({ ...e, host: p.handle }))].sort((a, b) => b.date.localeCompare(a.date));
+export const hostedOf = (p) => [...PAST.filter((e) => e.host === p.handle), ...EVENTS.filter((e) => HOST_OF[keyOf(e)] === p.handle).map((e) => ({ ...e, host: p.handle }))].sort((a, b) => b.date.localeCompare(a.date));
 export const attendedOf = (p) => p.attended.map(byRef).filter(Boolean).sort((a, b) => b.date.localeCompare(a.date));
-export const hostOfEvent = (e) => HOST_OF[e.title];
+export const hostOfEvent = (e) => HOST_OF[keyOf(e)];

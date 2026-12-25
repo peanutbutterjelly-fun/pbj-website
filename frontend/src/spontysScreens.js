@@ -12,7 +12,7 @@ import { initEvents } from "./spontysEvents.js";
 import { picksLoaded, livePicks } from "./featured.js";
 import { initChats } from "./spontysChats.js";
 import { planState, planStates, requestPlan, chatIdForPlan, onChats as onChatChange } from "./chats.js";
-import { PREFIX, read, write, evId, safeUrl, safeImg } from "./spontysStore.js";
+import { PREFIX, read, write, evId, safeUrl, safeImg, findByKey, keyOf } from "./spontysStore.js";
 import { rememberJoin } from "./joinFlow.js";
 import { invitedBy, clearInvite, inviteLink } from "./invite.js";
 import { boredSlice } from "./boredSlice.js";
@@ -71,7 +71,7 @@ export function initScreens(k) {
   /** Each event's pick (love, like or curious), read from the saved lists. */
   const reactions = () => { const m = {}; places().forEach((x) => { const r = x.src && Object.keys(RX).find((id) => RX[id].list === x.list); if (r && !m[x.src]) m[x.src] = r; }); return m; };
   const ic = (n, s = "1.2em") => `<span class="ic" style="width:${s};height:${s}">${svg(ICONS[n] || "")}</span>`;
-  const saved = (e) => places().some((x) => x.src === e.title);
+  const saved = (e) => places().some((x) => x.src === keyOf(e));
   const follows = () => read(FOLLOW, []);
 
   const invite = async () => {
@@ -80,7 +80,7 @@ export function initScreens(k) {
   };
 
   // The one reaction button every event card has: shows your pick, opens the Love / Like / Curious tray
-  const rxBtn = (e, cls = "") => { const r = reactions()[e.title]; return `<button type="button" class="fd-rx ${cls} ${r ? "on " + r : ""}" data-rx-open="${esc(e.title)}" aria-haspopup="menu" aria-label="${r ? "Your pick: " + RX[r].label : "Love, like or be curious about this"}">${ic(r ? RX[r].icon : "heart", "1.5em")}</button>`; };
+  const rxBtn = (e, cls = "") => { const r = reactions()[keyOf(e)]; return `<button type="button" class="fd-rx ${cls} ${r ? "on " + r : ""}" data-rx-open="${esc(keyOf(e))}" aria-haspopup="menu" aria-label="${r ? "Your pick: " + RX[r].label : "Love, like or be curious about this"}">${ic(r ? RX[r].icon : "heart", "1.5em")}</button>`; };
   // An event's name as a link to its page. The link stretches over the whole card, so a tap anywhere but the heart opens it.
   const evGo = (e) => `<a class="ev-go" href="#/e/${esc(evId(e))}">${esc(e.title)}</a>`;
   // One event card: little coloured tile, name, kind, area · price, and a save button (saves to "Want to go")
@@ -120,7 +120,7 @@ export function initScreens(k) {
   /** One post in the thread: who, their badge, what they said, and the event or plan it points at. */
   const threadPost = (po) => {
     const pe = person(po); if (!pe) return "";
-    const ev = po.ev ? upcoming().find((e) => e.title === po.ev) || byRef(po.ev) : null, past = po.past ? byRef(po.past) : null;
+    const ev = po.ev ? byRef(po.ev) : null, past = po.past ? byRef(po.past) : null;
     const go = ev || past;
     return `<article class="fd-post th-post"${go ? ` data-go="#/e/${esc(evId(go))}"` : ""}><a class="fd-av th-av" href="#/u/${esc(pe.handle.slice(1))}" aria-label="${esc(pe.name)}'s profile">${bread({ name: pe.name })}</a><div class="fd-body">
       <header class="th-head"><span class="th-who"><a class="th-name" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a><small>${esc(pe.handle)} · ${esc(po.ago)}</small></span>${fBtn(pe.handle)}</header>${bdg(pe.badge)}
@@ -150,7 +150,8 @@ export function initScreens(k) {
     const home = mine ? "#/profile" : `#/u/${encodeURIComponent(by.handle || "")}`;
     // the event it points at: a real event from the server (its screen when the lineup has it), or a lineup or sample event by name
     const real_ev = real && po.event ? EVENTS.find((e) => e.eventId === po.event.id) : null;
-    const ev = real ? (real_ev && !isPast(real_ev) ? real_ev : null) : upcoming().find((e) => e.title === po.ref);
+    const local = real ? null : findByKey(po.refId || po.ref); // a post kept in this browser
+    const ev = real ? (real_ev && !isPast(real_ev) ? real_ev : null) : local && !isPast(local) ? local : null;
     const past = real ? (real_ev && isPast(real_ev) ? real_ev : null) : !ev && po.ref ? PAST.find((e) => e.title === po.ref) : null;
     const meta = [po.area, po.when ? shortDate(po.when) : po.event?.day ? shortDate(po.event.day) : "", po.spots ? po.spots + " spots" : ""].filter(Boolean).join(" · ");
     const card = ev ? evCard(ev) : past ? pastRow(past)
@@ -169,7 +170,7 @@ export function initScreens(k) {
       <div class="fd-acts">${real ? postBtn(po.key, mine ? "Your post" : name + "'s post") : ownBtn(po.id)}${real && !mine ? `<button type="button" class="fd-rep" data-report-post="${esc(po.id)}">Report</button>` : ""}</div></div></article>`;
   };
   /** A post's category comes from the event it is about (found by its name), never from who posted it. A Sponty plan post is a Sponty plan. */
-  const typeOfPost = (po) => (po.plan || po.type === "plan" ? "guestlist" : (EVENTS.find((e) => e.title === (po.ev || po.ref)) || {}).type || "");
+  const typeOfPost = (po) => (po.plan || po.type === "plan" ? "guestlist" : (findByKey(po.event ? "db-" + po.event.id : po.refId || po.ev || po.ref) || {}).type || "");
   const mineFeed = (keep = () => true) => myPosts().filter(keep).map(ownPost).join("");
   /** Real posts for a feed: what the server sent (null while it loads), shown with your posts still kept on this device on top. */
   const realPosts = (feed) => postsFor(feed);
@@ -237,31 +238,31 @@ export function initScreens(k) {
   // The Love / Like / Curious tray
   let tray = null;
   const closeTray = () => { tray?.remove(); tray = null; };
-  const syncRx = (title) => {
-    const r = reactions()[title];
-    document.querySelectorAll(`[data-rx-open="${CSS.escape(title)}"]`).forEach((b) => {
+  const syncRx = (key) => {
+    const r = reactions()[key];
+    document.querySelectorAll(`[data-rx-open="${CSS.escape(key)}"]`).forEach((b) => {
       b.className = b.className.replace(/\b(on|love|like|curious)\b/g, "").replace(/\s+/g, " ").trim() + (r ? " on " + r : "");
       b.innerHTML = ic(r ? RX[r].icon : "heart", "1.5em");
       b.setAttribute("aria-label", r ? "Your pick: " + RX[r].label : "Love, like or be curious about this");
     });
   };
-  const setReaction = (title, r) => {
-    const e = EVENTS.find((x) => x.title === title); if (!e) return;
-    const cur = reactions()[title]; let list = places().filter((x) => x.src !== title);
-    if (cur !== r) list = [{ id: newId(), title, area: e.area, list: RX[r].list, src: title }, ...list];
+  const setReaction = (key, r) => {
+    const e = findByKey(key); if (!e) return;
+    const cur = reactions()[key]; let list = places().filter((x) => x.src !== key);
+    if (cur !== r) list = [{ id: newId(), title: e.title, area: e.area, list: RX[r].list, src: key }, ...list];
     if (!writePlaces(list)) return; // couldn't save, and writePlaces already said so
-    toast(cur === r ? "Removed your pick" : RX[r].done); syncRx(title);
+    toast(cur === r ? "Removed your pick" : RX[r].done); syncRx(key);
   };
   const openTray = (btn) => {
     closeTray();
-    const title = btn.dataset.rxOpen, cur = reactions()[title];
-    tray = document.createElement("div"); tray.className = "rx-tray"; tray.dataset.for = title; tray.setAttribute("role", "menu");
+    const key = btn.dataset.rxOpen, cur = reactions()[key];
+    tray = document.createElement("div"); tray.className = "rx-tray"; tray.dataset.for = key; tray.setAttribute("role", "menu");
     tray.innerHTML = Object.entries(RX).map(([id, x]) => `<button type="button" role="menuitem" data-rx="${id}" class="${cur === id ? "on" : ""}">${ic(x.icon, "1.4em")}<span>${x.label}</span></button>`).join("");
     document.body.append(tray);
     const r = btn.getBoundingClientRect(), h = tray.offsetHeight, room = innerHeight - 110; // keep clear of the bottom bar
     tray.style.right = Math.max(8, innerWidth - r.right) + "px";
     if (r.bottom + h + 12 > room && r.top > h + 12) tray.style.bottom = innerHeight - r.top + 8 + "px"; else tray.style.top = r.bottom + 8 + "px";
-    tray.addEventListener("click", (ev) => { const c = ev.target.closest("[data-rx]"); if (!c) return; setReaction(title, c.dataset.rx); closeTray(); });
+    tray.addEventListener("click", (ev) => { const c = ev.target.closest("[data-rx]"); if (!c) return; setReaction(key, c.dataset.rx); closeTray(); });
     tray.querySelector("button").focus({ preventScroll: true });
   };
   document.addEventListener("click", (ev) => { if (tray && !ev.target.closest(".rx-tray") && !ev.target.closest("[data-rx-open]")) closeTray(); });
@@ -539,7 +540,7 @@ export function initScreens(k) {
       ${it.text ? `<p class="fr-text">${esc(it.text)}</p>` : ""}</div></article>`;
   function renderFeed() {
     document.title = "For you — PeanutButterJelly.fun";
-    const ups = upcoming(), list = filt(ups), hl = highlights(ups).filter((e) => !missedGone.has(e.title)), rest = list.filter((e) => !hl.some((h) => h.title === e.title));
+    const ups = upcoming(), list = filt(ups), hl = highlights(ups).filter((e) => !missedGone.has(keyOf(e))), rest = list.filter((e) => !hl.some((h) => keyOf(h) === keyOf(e)));
     const fol = follows();
     // nobody to suggest yet: no empty "People to follow" heading, just a "find people" link by the invite button
     const sugg = suggest(6), findLink = sugg.length ? "" : `<button type="button" class="fd-link" data-people>find people</button>`;
@@ -587,13 +588,13 @@ export function initScreens(k) {
       <section class="sp-card fd-invite"><div class="fd-bread">${bread({ name: "PB" })}</div><h2>Have friends with good taste?</h2><button type="button" class="btn" data-invite>${ic("send", "1.2em")} Invite them</button>${findLink}</section>
       ${hl.length ? `<div class="fd-hrow"><h2 class="fd-h cut">Don't miss these</h2>${hl.length > 1 ? `<span class="fd-count">${hl.length}</span>` : ""}</div><div class="fd-stack" data-n="${Math.min(hl.length, 3)}">
         ${hl.slice(1, 3).map((_, i) => `<div class="fd-missed back" style="--i:${i + 1}" aria-hidden="true"></div>`).join("")}
-        <section class="fd-missed top"><button type="button" class="fd-x" data-gone="${esc(hl[0].title)}" aria-label="Dismiss">${ic("close", "1.1em")}</button>
+        <section class="fd-missed top"><button type="button" class="fd-x" data-gone="${esc(keyOf(hl[0]))}" aria-label="Dismiss">${ic("close", "1.1em")}</button>
         <div class="fd-mhead"><div class="fd-av">${bread({ name: "PB" })}</div><p class="fd-line"><b>pbj</b> <span class="fd-pick">${esc(hl[0].pickTitle || "PBJ highlight")}</span> <span>${when(hl[0])}</span></p></div>
         <div class="fd-poster" style="--bg:${hl[0].paper === "cream" ? "var(--crust)" : PAPER[hl[0].paper] || "var(--bread)"}"><span class="fd-big" aria-hidden="true">${esc(hl[0].title.slice(0, 1))}</span>
           ${rxBtn(hl[0], "poster")}
           <div class="fd-cap"><b><a href="#/e/${esc(evId(hl[0]))}">${esc(hl[0].title)}</a></b><em>${esc(hl[0].category)}</em><small>${esc(hl[0].area)} · ${esc(hl[0].price)}</small></div></div>
         <div class="fd-macts">${cmtBtn(hl[0])}
-          ${hl.length > 1 ? `<div class="fd-pill"><button type="button" data-gone="${esc(hl[0].title)}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button></div>` : ""}</div>
+          ${hl.length > 1 ? `<div class="fd-pill"><button type="button" data-gone="${esc(keyOf(hl[0]))}" aria-label="Next highlight">${ic("arrow", "1.5em")}</button></div>` : ""}</div>
         </section></div>` : ""}
       ${listsBlock()}
       ${peopleBlock}
@@ -801,7 +802,7 @@ export function initScreens(k) {
           addPins(more, from); flyTo(fitView(pins.map((p) => [p.x, p.y]))); find.textContent = "look beyond PBJ";
         });
       } else if (picks.length) {
-        ans.innerHTML = `<p>Nothing new on PBJ for that, but you have ${plural(picks.length, "pick")} that match.</p><div class="fd-results">${picks.map((p) => { const e = upcoming().find((x) => x.title === p.title) || PAST.find((x) => x.title === p.title); return e ? evRow(e) : `<div class="fd-ev"><span class="fd-thumb">${esc(p.title.slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(p.title)}</b><em>${esc(LISTNAME[p.list] || "Saved")}</em><small>${esc(p.area)}</small></span><span></span></div>`; }).join("")}</div>`; setChips([], q);
+        ans.innerHTML = `<p>Nothing new on PBJ for that, but you have ${plural(picks.length, "pick")} that match.</p><div class="fd-results">${picks.map((p) => { const e = findByKey(p.src || p.title) || PAST.find((x) => x.title === p.title); return e ? evRow(e) : `<div class="fd-ev"><span class="fd-thumb">${esc(p.title.slice(0, 1))}</span><span class="fd-ev-t"><b>${esc(p.title)}</b><em>${esc(LISTNAME[p.list] || "Saved")}</em><small>${esc(p.area)}</small></span><span></span></div>`; }).join("")}</div>`; setChips([], q);
       } else {
         ans.innerHTML = `${boredSlice("Nothing found yet", "Nothing on PBJ for that.")}<p>Would you like to try something else, or should I step out of the zone to fetch what you need?</p><div class="as-btns"><button type="button" class="btn small ghost" data-else>Try something else</button><button type="button" class="btn small" data-out>Step out of the zone</button></div>`;
         ans.querySelector("[data-else]").addEventListener("click", (e) => { e.currentTarget.parentElement.remove(); form.q.value = ""; form.q.focus(); });
@@ -1027,7 +1028,7 @@ export function initScreens(k) {
   wire(app);
   const ch = initChats({ ...k, ic, KINDS, PAPER, openPeople });
   const ev = initEvents({ ...k, ic, when, PAPER, KINDS, bdg, fBtn, places, writePlaces, ch });
-  /** A saved event as the same card the feed shows (with its heart), or "" when the saved name isn't a known event. */
-  const savedCard = (title) => { const e = EVENTS.find((x) => x.title === title); return e ? evCard(e) : ""; };
+  /** A saved event as the same card the feed shows (with its heart), or "" when the saved entry isn't a known event. */
+  const savedCard = (key) => { const e = findByKey(key); return e ? evCard(e) : ""; };
   return { ownRate, typePill, openFollowList, renderList, savedCard, editPost: (po, done) => postSheet(po, done), renderFeed, renderSearch, renderPerson, renderPlan, renderMessages: ch.renderMessages, renderNotifications: ch.renderNotifications, renderChat: ch.renderChat, openPlus, ic, ev, ch };
 }
