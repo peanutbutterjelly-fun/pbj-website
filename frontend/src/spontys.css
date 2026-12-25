@@ -990,7 +990,7 @@ h2.ep-h[data-ic="star"]::before { background-image: url("data:image/svg+xml;utf8
 .ep-more::before { content: ""; right: 0; top: 0.1em; background: #F0A830; transform: rotate(10deg); }
 .ep-more span { left: 0; bottom: 0; display: grid; place-items: center; background: #463721; color: #F8F8F0; transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
 .ep-more:hover span, .ep-more:focus-visible span { transform: rotate(-7deg) scale(1.06); }
-@media (prefers-reduced-motion: reduce) { .ep-more span { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .ep-more span { transition: none; } .ep-more:hover span, .ep-more:focus-visible span { transform: none; } }
 .ep-who { display: flex; gap: 0.6em; flex-wrap: wrap; margin-top: 1em; }
 .rf-intro { margin: 0 0 1.2em; }
 .sp-form label[hidden] { display: none; }

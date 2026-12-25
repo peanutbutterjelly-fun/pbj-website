@@ -17,7 +17,7 @@ export async function loadPastEvent(id) {
     if (!row || !/^\d{4}-\d{2}-\d{2}$/.test(row.dateFrom || "")) return false;
     const e = asLineupEvent(row), sig = (await fetchSignals([eventId]))[eventId];
     e.hostBadge = sig?.badge || "";
-    if (sig?.host) { const who = { ...sig.host, badge: e.hostBadge }; e.host = addHost(e.title, who); addHost(e.id, who); } // by name and by id
+    if (sig?.host) { const who = { ...sig.host, badge: e.hostBadge }; e.host = addHost(e.id, who); } // by id only: two events can share a name
     if (!EVENTS.some((x) => x.id === e.id)) EVENTS.push(e);
     return true;
   } catch { askedEvents.delete(eventId); return false; }
