@@ -957,6 +957,9 @@ html.intro .intro-swirl {
 .fstatic .fstage { position: static; overflow: visible; padding: 0 clamp(1.5rem, 6vw, 6rem); }
 .fstatic .ftext { width: auto; white-space: normal; flex-wrap: wrap; padding-left: 0; row-gap: 0.15em; }
 
+.about-legal { margin: 0; padding: 2rem 1rem 3rem; text-align: center; }
+.about-legal a { display: inline-block; padding: 0.6rem; color: inherit; text-decoration: underline; }
+
 /* ---------- About: the journey (the page holds still while the steps change as you scroll) ---------- */
 .about-journey { position: relative; height: calc(var(--steps, 5) * 85svh); }
 .jstage { position: sticky; top: var(--topbar-h); height: calc(100svh - var(--topbar-h)); box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; gap: 1.2rem; padding: 0 clamp(1.5rem, 6vw, 6rem); }
