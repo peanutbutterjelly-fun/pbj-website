@@ -2436,7 +2436,7 @@ body:has(.ob-bar, .ob-done) .sp-dock { display: none; } /* nothing floats over t
   .fd-ev .fd-ev-t { gap: 0.8em; padding: 0.3em 0; }
   .fd-ev .fd-ev-t em { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7em 0.8em; line-height: 1.4; }
   .fd-ev .fd-ev-t small { line-height: 1.6; }
-  .fd-ev .ev-up { display: none; } /* the "Coming up" heading above already says it */
+  .pe-h + .fd-results .ev-up { display: none; } /* the "Coming up" heading above already says it */
   .fd-ev .ev-sep { display: none; }
   .fd-ev .ev-when { display: block; }
 }
