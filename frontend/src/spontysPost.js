@@ -25,11 +25,13 @@ export const myPosts = () => read(KEY, []);
 const PLACES = PREFIX + "places", ATT = PREFIX + "attended";
 // The profile list a post drops its event into: Favorites or Recommend for a rated "I went", otherwise Going ("" = none)
 const listFor = (type, rate) => (type === "went" ? (rate === "fav" ? "fav" : rate === "rec" ? "rec" : "going") : type === "going" ? "going" : "");
+/** The saved-pick key for a name kept by an older post: its event's id once exactly one event has that name. */
+const keyFor = (name) => { const e = findByKey(name); return e ? keyOf(e) : name; };
 /** Takes a post's event back out of the list the post put it in. Entries the person added on their own stay. */
 const dropPlace = (post) => {
   const list = listFor(post.type, post.rate), all = read(PLACES, []);
   // Newer posts remember the list entry they made; older ones (and posts read from the account) are matched by the event's name and the list.
-  const mine = (x) => (post.placeId ? x.id === post.placeId : (x.src === (post.refId || post.title) || x.src === post.title) && x.list === list);
+  const mine = (x) => (post.placeId ? x.id === post.placeId : (x.src === (post.refId || keyFor(post.title)) || x.src === post.title) && x.list === list);
   if (list && all.some(mine)) write(PLACES, all.filter((x) => !mine(x)));
 };
 /** Deletes a post kept in this browser, and takes its event back out of its list.
@@ -499,7 +501,7 @@ export function openPost(opts) {
       const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: placeOf(), list, src: st.refId || title } : null;
       if (place) post.placeId = place.id;
       if (!write(KEY, edit ? myPosts().map((x) => (x.id === edit.id ? post : x)) : [post, ...myPosts()])) { say("Couldn't save. The browser storage is full, so try fewer photos."); return; }
-      const src = st.refId || title, gone = edit ? edit.refId || edit.title : src; // an edit may have changed the event, so clear the old list entry too
+      const src = st.refId || title, gone = edit ? edit.refId || keyFor(edit.title) : src; // an edit may have changed the event, so clear the old list entry too
       if (list || edit) writePlaces([...(place ? [place] : []), ...places().filter((x) => x.src !== src && x.src !== gone)]);
       close(); toast(edit ? "Saved ✓" : "Posted ✓"); onSaved?.(post);
     }
@@ -528,7 +530,7 @@ export function openPost(opts) {
         if (edit) removeImages(s, (edit.photos || []).filter((u) => !up.urls.includes(u))); // photos taken off the post
         // The same event also lands in the right list on the profile (and "I went" on a real event that has started marks it attended)
         const list = listFor(st.type, st.rate), place = list ? { id: newId(), title, area: placeOf(), list, src: st.refId || title } : null;
-        const src = st.refId || title, gone = edit ? edit.refId || edit.title : src;
+        const src = st.refId || title, gone = edit ? edit.refId || keyFor(edit.title) : src;
         if (list || edit) writePlaces([...(place ? [place] : []), ...places().filter((x) => x.src !== src && x.src !== gone)]);
         if (!edit && st.type === "went" && ev && ev.date && ev.date <= today()) {
           const att = read(ATT, []);
