@@ -49,6 +49,7 @@
 .ep-rich a { text-underline-offset: 0.2em; }
 .ep-rich img { max-width: 100%; height: auto; border-radius: 10px; display: block; margin: 0 0 1em; }
 .ep-rich iframe { display: block; width: 100%; max-width: 640px; aspect-ratio: 16 / 9; height: auto; border: 0; border-radius: 10px; margin: 0 0 1em; }
+.ep-rich pre { margin: 0 0 1em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .ep-rich hr { border: 0; border-top: 1px solid var(--line); margin: 1.2em 0; }
 .ep-rich blockquote { margin: 0 0 1em; padding-left: 1em; border-left: 3px solid var(--bread); }
 .ep-terms { opacity: 0.8; }
