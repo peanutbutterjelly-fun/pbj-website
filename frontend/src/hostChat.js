@@ -155,7 +155,7 @@ export function renderHostChat(k, ev, startTab) {
           <div id="hc-glist">${guestRows(c)}</div>` : noOne}</section>`;
     },
     requests(c) {
-      const list = planRequests(ev.id), pend = list.filter((q) => q.status === "pending"), acc = list.filter((q) => q.status === "accepted"), wait = list.filter((q) => q.status === "waiting"), dec = list.filter((q) => q.status === "declined").length, left = spotsLeft(ev.id, cap), auto = planAuto(ev.id);
+      const list = planRequests(ev.id), pend = list.filter((q) => q.status === "pending"), acc = list.filter((q) => q.status === "accepted"), wait = list.filter((q) => q.status === "waiting"), dec = list.filter((q) => q.status === "declined"), left = spotsLeft(ev.id, cap), auto = planAuto(ev.id);
       const initials = (n) => esc(initialsOf(n));
       const who = (q, sub, acts) => `<li class="hc-req"><span class="hc-av" aria-hidden="true">${/^https?:\/\/[^\s'"()<>]+$/.test(q.photo || "") ? `<img src="${esc(q.photo)}" alt="" loading="lazy" />` : initials(q.name)}</span><div class="hc-who"><b>${esc(q.name)}</b><span>${esc(q.handle)}</span>${q.about ? `<p class="hc-about">${esc(q.about)}</p>` : ""}${sub ? `<small>${sub}</small>` : ""}</div>${isOver(ev) ? "" : acts}</li>`;
       return `<section class="card hc-card"><div class="hc-head"><div><h2>Requests to join</h2><p class="hc-sub">${isOver(ev) ? "The event has ended, so this list is read only." : `You decide who joins.${apiReady() ? "" : " Everyone here has passed the identity check (marked by hand for now)."}`}</p></div>
@@ -166,9 +166,9 @@ export function renderHostChat(k, ev, startTab) {
             ${pend.length ? `<ul class="hc-reqs">${pend.map((q) => who(q, `${apiReady() ? "Asked" : "ID verified · asked"} ${ago(q.at)}${q.note ? " · “" + esc(q.note) + "”" : ""}`, `<span class="hc-acts"><button type="button" class="btn small ghost" data-dec="${esc(q.id)}"${lock}>Decline</button><button type="button" class="btn small" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Accept</button></span>`)).join("")}</ul>${left ? "" : `<p class="hc-note hc-full">The plan is full. Remove someone to make room.</p>`}` : `<p class="hc-none">${isOver(ev) ? "Nobody was left waiting." : "No one is waiting. New requests show up here."}</p>`}
             ${wait.length ? `<h3 class="hc-lab hc-wl">Waiting list (${wait.length})</h3>${isOver(ev) ? "" : `<p class="hc-note">The plan is full. When a spot opens, ${auto ? "the first person joins automatically" : "the first person moves up to your decision list"}.</p>`}<ol class="hc-reqs">${wait.map((q, i) => who(q, `#${i + 1} in line · asked ${ago(q.at)}`, `<span class="hc-acts"><button type="button" class="btn small ghost" data-dec="${esc(q.id)}"${lock}>Decline</button><button type="button" class="btn small" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Accept</button></span>`)).join("")}</ol>` : ""}</div>
           <div><h3 class="hc-lab">Accepted (${acc.length})</h3>
-            ${acc.length ? `<ul class="hc-reqs">${acc.map((q) => who(q, "", `<button type="button" class="hc-link" data-rem="${esc(q.id)}"${lock}>Remove</button>`)).join("")}</ul>` : `<p class="hc-none">No one yet.</p>`}</div>
-        </div>
-        ${dec ? `<p class="hc-demo">${dec} declined</p>` : ""}</section>`;
+            ${acc.length ? `<ul class="hc-reqs">${acc.map((q) => who(q, "", `<button type="button" class="hc-link" data-rem="${esc(q.id)}"${lock}>Remove</button>`)).join("")}</ul>` : `<p class="hc-none">No one yet.</p>`}
+            ${dec.length ? `<h3 class="hc-lab hc-wl">Declined (${dec.length})</h3><ul class="hc-reqs">${dec.map((q) => who(q, "", `<span class="hc-acts"><button type="button" class="btn small ghost" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Let them in</button></span>`)).join("")}</ul>` : ""}</div>
+        </div></section>`;
     },
   };
   const tidy = (t) => esc(t).replace(/\n{2,}/g, "\n").trim();
