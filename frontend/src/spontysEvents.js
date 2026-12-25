@@ -17,7 +17,7 @@ import { openCoverAdjust, spotStyle, cleanSpot } from "./coverAdjust.js";
 import { currentSession, apiCall } from "./auth.js";
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { loadMyEvents, eventsOnline } from "./eventsStore.js";
-import { PREFIX, read, write as save, evId, safeImg, safeUrl } from "./spontysStore.js";
+import { PREFIX, read, write as save, evId, safeImg, safeUrl, findByKey, keyOf } from "./spontysStore.js";
 
 const ATT = PREFIX + "attended", REC = PREFIX + "recaps";
 const MOODS = [["love", "🤩", "Loved it"], ["like", "🙂", "Liked it"], ["meh", "😐", "It was okay"]];
@@ -143,7 +143,7 @@ export function initEvents(k) {
       <div class="ep-side"><header class="ep-head"><h1 class="cut">${esc(e.title)}</h1><p class="ep-meta">${when(e)}${e.time ? " · " + esc(e.time) + (e.endTime ? " – " + esc(e.endTime) : "") : ""} · ${esc(e.area || "Mumbai")} · ${esc(e.price || "Free")}</p>
         <div class="ep-tiles"><div><span>When</span><b>${when(e)}</b></div>${e.time ? `<div><span>Time</span><b>${esc(e.time)}${e.endTime ? " – " + esc(e.endTime) : ""}</b></div>` : ""}<div><span>Where</span><b>${esc(e.area || "Mumbai")}</b></div><div><span>Price</span><b>${esc(e.price || "Free")}</b></div></div>
         <div class="ep-host">${e.mine || (host && me.handle && host.handle.toLowerCase() === ("@" + me.handle).toLowerCase().replace("@@", "@")) ? `<a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(me.name || "You")}</b><small>Hosted by you</small></span>` : host ? `<a class="ep-hav" href="#/u/${esc(host.handle.slice(1))}">${bread({ name: host.name })}</a><span><span class="ep-nm"><a class="th-name" href="#/u/${esc(host.handle.slice(1))}">${esc(host.name)}</a>${fBtn(host.handle)}</span><span class="ep-idrow"><small>${esc(host.handle)}</small>${bdg(host.badge)}</span></span>` : e.hostName ? `<div class="ep-hav">${bread({ name: e.hostName })}</div><span><b>${esc(e.hostName)}</b><small>Host</small></span>` : ""}</div></header>
-      <div class="ep-acts${past ? "" : " ep-go"}">${past ? "" : `${e.real ? `<span class="ep-rsvp" id="ep-rsvp" data-eid="${esc(e.eventId)}"><a class="btn" href="${esc(e.link)}">See the event and tickets</a></span>` : EVENTS.some((x) => x.title === e.title) ? (hasTicket(e.title) ? `<a class="btn" href="#/chat/${esc(chatIdForEvent(e.title))}">✓ You have a ticket · open chat</a>` : `<button type="button" class="btn" data-ticket="${esc(e.title)}">${/free/i.test(e.price || "") ? "Reserve a spot" : "Get ticket"}</button>`) : ""}<button type="button" class="fd-rx big" data-rx-open="${esc(e.title)}" aria-haspopup="menu" aria-label="Love, like or be curious about this">${ic("heart", "1.5em")}</button>`}${e.mine ? `<a class="btn create-btn" href="#/recap/${esc(e.id)}"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>Edit your event</a><button type="button" class="btn create-btn ep-del" data-del aria-label="Delete recap" title="Delete recap"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>` : ""}</div></div>
+      <div class="ep-acts${past ? "" : " ep-go"}">${past ? "" : `${e.real ? `<span class="ep-rsvp" id="ep-rsvp" data-eid="${esc(e.eventId)}"><a class="btn" href="${esc(e.link)}">See the event and tickets</a></span>` : EVENTS.some((x) => x.title === e.title) ? (hasTicket(e.title) ? `<a class="btn" href="#/chat/${esc(chatIdForEvent(e.title))}">✓ You have a ticket · open chat</a>` : `<button type="button" class="btn" data-ticket="${esc(e.title)}">${/free/i.test(e.price || "") ? "Reserve a spot" : "Get ticket"}</button>`) : ""}<button type="button" class="fd-rx big" data-rx-open="${esc(keyOf(e))}" aria-haspopup="menu" aria-label="Love, like or be curious about this">${ic("heart", "1.5em")}</button>`}${e.mine ? `<a class="btn create-btn" href="#/recap/${esc(e.id)}"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>Edit your event</a><button type="button" class="btn create-btn ep-del" data-del aria-label="Delete recap" title="Delete recap"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>` : ""}</div></div>
       ${past && !e.mine && !mine ? `<section class="sp-card ep-ask"><b>Were you there?</b><button type="button" class="btn create-btn" data-went="${esc(id)}">I went</button></section>` : ""}
       ${mine ? `<section class="sp-card ep-mine"><b>${MOODS.find((m) => m[0] === mine.mood)?.[1] || ""} ${MOODS.find((m) => m[0] === mine.mood)?.[2] || ""}</b>${mine.note ? `<p>${esc(mine.note)}</p>` : ""}<button type="button" class="fd-link" data-went="${esc(id)}">${mine.note ? "Edit" : "Add a note"}</button></section>` : ""}
       ${e.blurb || e.details ? `<h2 class="ep-h" data-ic="info">About</h2><p class="ep-text ep-full">${esc(e.details || e.blurb)}</p>` : ""}
@@ -390,7 +390,7 @@ export function initEvents(k) {
   /* ---------- "Did you go?" ask: events saved as Going whose day has passed ---------- */
   const askList = () => {
     const have = new Set(attended().map((a) => a.ref));
-    const saved = places().filter((x) => x.list === "going" && x.src).map((x) => EVENTS.find((e) => e.title === x.src)), ticketed = EVENTS.filter((e) => e.real && hasTicketFor(e)); // saved as Going, or joined / bought a ticket
+    const saved = places().filter((x) => x.list === "going" && x.src).map((x) => findByKey(x.src)), ticketed = EVENTS.filter((e) => e.real && hasTicketFor(e)); // saved as Going, or joined / bought a ticket
     return [...new Set([...saved, ...ticketed])].filter((e) => e && isPast(e) && !have.has(evId(e)) && !(e.mine || e.host === "me"))
       .sort((a, b) => String(b.endDate || b.date).localeCompare(String(a.endDate || a.date))); // most recent first
   };
@@ -398,7 +398,7 @@ export function initEvents(k) {
   function askCard() {
     const ask = askList(); if (!ask.length) return "";
     const e = ask[0], more = ask.length - 1;
-    return `<div class="sp-card hw-ask fd-didgo"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(e.title)}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div>${more ? `<a class="sp-sub" href="#/profile/attended">+${more} more in your Attended tab</a>` : ""}</div>`;
+    return `<div class="sp-card hw-ask fd-didgo"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(keyOf(e))}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div>${more ? `<a class="sp-sub" href="#/profile/attended">+${more} more in your Attended tab</a>` : ""}</div>`;
   }
 
   /* ---------- The Attended and Hosted tabs on your own profile ---------- */
@@ -408,20 +408,24 @@ export function initEvents(k) {
       const ask = askList();
       const rows = done.map((a) => ({ a, e: find(a.ref) })).filter((x) => x.e);
       return `<div class="pe-list">${how("attended", !rows.length)}
-        ${ask.map((e) => `<div class="sp-card hw-ask"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(e.title)}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div></div>`).join("")}
+        ${ask.map((e) => `<div class="sp-card hw-ask"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(keyOf(e))}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div></div>`).join("")}
         ${rows.length ? `<div class="fd-results">${rows.map(({ a, e }) => row(e, MOODS.find((m) => m[0] === a.mood)?.slice(1).join(" ") || "", "", a.note ? `<q class="pe-note">${esc(a.note.slice(0, 40))}${a.note.length > 40 ? "…" : ""}</q>` : "", "pe-mood")).join("")}</div>` : ask.length ? "" : `<p class="sp-sub hw-none">Nothing here yet. Open any past event and tap I went.</p>`}</div>`;
     }
-    const rows = recaps();
-    return `<div class="pe-list">${how("hosted", !rows.length, rows.length ? "" : ADD_BTN)}${rows.length ? ADD_BTN : ""}
-      ${rows.length ? `<div class="fd-results">${rows.map((r) => row({ ...r, price: money(r.price), paper: "sun" }, "Yours", r.came ? ` · ${r.came} came` : "")).join("")}</div>` : `<p class="sp-sub hw-none">Nothing hosted yet. Your write-ups will show up here.</p>`}</div>`;
+    const live = hosting(), rows = writeUps(live), any = live.length + rows.length;
+    return `<div class="pe-list">${how("hosted", !any, any ? "" : ADD_BTN)}${any ? ADD_BTN : ""}
+      ${any ? `<div class="fd-results">${live.map((e) => row(e, "Yours", isPast(e) ? "" : " · coming up")).join("")}${rows.map((r) => row({ ...r, price: money(r.price), paper: "sun" }, "Yours", r.came ? ` · ${r.came} came` : "")).join("")}</div>` : `<p class="sp-sub hw-none">Nothing hosted yet. Your events, Spontys and write-ups will show up here.</p>`}</div>`;
   }
   function bindOwn(root, again) {
     root.querySelectorAll("[data-import]").forEach((b) => b.addEventListener("click", openImport));
     root.querySelectorAll("[data-went]").forEach((b) => b.addEventListener("click", () => openWent(b.dataset.went, again)));
     root.querySelectorAll("[data-nogo]").forEach((b) => b.addEventListener("click", () => { if (writePlaces(places().filter((x) => !(x.list === "going" && x.src === b.dataset.nogo)))) { toast("Okay, removed from Going"); again(); } }));
   }
+  /** The events and Spontys listed on PBJ under your name, newest first. */
+  const hosting = () => { const h = String(profile().handle || "").toLowerCase(); return h ? EVENTS.filter((e) => e.real && String(e.host || "").toLowerCase() === "@" + h).sort((a, b) => b.date.localeCompare(a.date)) : []; };
+  /** Write-ups for anything not already in that list, so one event is never counted twice. */
+  const writeUps = (live) => recaps().filter((r) => !live.some((e) => r.src === e.id || r.src === e.eventId || (r.title === e.title && r.date === e.date)));
   /** Counts for the tabs on your own profile. */
-  const counts = () => ({ attended: attended().length, hosted: recaps().length });
+  const counts = () => { const live = hosting(); return { attended: attended().length, hosted: live.length + writeUps(live).length }; };
 
   /** Once per person and browser: write-ups made before they were shared with the server (from a real event) are sent now, so their photos reach the Gallery. */
   async function catchUp() {

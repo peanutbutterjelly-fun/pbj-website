@@ -734,6 +734,7 @@ a.sp-zoom { cursor: pointer; }
 .fs-ev:hover, .fs-ev.flash { box-shadow: 0 4px 14px rgba(70, 55, 33, 0.12); border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .fs-art { position: relative; border: 1px solid var(--ink); border-radius: 14px; display: grid; place-items: center; min-height: 7em; overflow: hidden; }
 .fs-art span { font-size: 3.2em; line-height: 1; }
+.fs-art.ph { background: var(--bread) center / cover no-repeat; }
 .fs-art b { position: absolute; top: 0.4em; left: 0.4em; min-width: 1.9em; height: 1.9em; border-radius: 999px; background: var(--ink); color: var(--cream); display: grid; place-items: center; }
 .fs-info { display: grid; gap: 0.55em; align-content: start; min-width: 0; padding-top: 0.3em; }
 .fs-info h3 { margin: 0; font-family: var(--mono); font-weight: 700; font-size: 1.25em; letter-spacing: 0; line-height: 1.15; text-transform: uppercase; }

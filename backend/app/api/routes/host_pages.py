@@ -1,6 +1,7 @@
 """What a profile shows about someone who hosts: a rating, a gallery and reviews. All public, no login needed.
 
   - GET /api/people/{handle}/card      the rating (out of 5, one decimal) and how many ratings it is made of, and events hosted
+  - GET /api/people/{handle}/hosted    the ids of the events they host, finished ones too
   - GET /api/people/{handle}/gallery   photos from the events they hosted: their recap photos first, then the events' own pictures
   - GET /api/people/{handle}/reviews   what guests said in "How was it?" after going to their events, newest first
 
@@ -86,6 +87,17 @@ def gallery_photos(db: Connection, host_id, limit: int = MY_GALLERY_MAX, skip: f
 
 def hidden_urls(db: Connection, host_id) -> set[str]:
     return {r["url"] for r in db.execute("select url from public.hidden_gallery_photos where user_id = %s", (host_id,)).fetchall()}
+
+
+@router.get("/{handle}/hosted")
+def hosted_events(handle: Handle, user: OptionalUser, db: Db) -> dict:
+    """The ids of every listed event this person hosts, finished ones included: the site's lineup only holds what is still to come."""
+    who = person(db, handle, user)
+    if who is None:
+        return {"private": True, "events": []}
+    rows = db.execute(f"select e.id from public.events e where {HOSTED} order by coalesce(e.starts_on, e.ends_on) desc nulls last, e.id limit 50", (who["id"],)).fetchall()
+    me = db.execute("select handle, full_name, badge from public.profiles where id = %s", (who["id"],)).fetchone()
+    return {"private": False, "events": [r["id"] for r in rows], "host": {"handle": me["handle"], "name": me["full_name"] or me["handle"], "badge": me["badge"]}}
 
 
 @router.get("/{handle}/gallery")
