@@ -40,12 +40,15 @@ export const POSTS = []; // no made-up thread: posts come from the server
 
 export const personBy = (h) => PEOPLE.find((p) => String(p.handle).toLowerCase() === String(h).toLowerCase());
 /** A real host from the server: adds them to the people we know and ties the event to them, so their name opens their page. Counts and bio fill in from the server when the page opens. */
+// Some server answers send the full date and time: show it as "Dec 2026". Text that is already short stays as it is.
+const joinedOn = (v) => (/^\d{4}-\d{2}/.test(v || "") ? new Date(v).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : v || "");
+
 /** A real member (from the server) as one of PEOPLE, so their card and profile open like anyone else's. Returns them. */
 export function addPerson(h) {
   if (!h?.handle) return null;
   const handle = "@" + h.handle;
   let pe = personBy(handle);
-  if (!pe) { pe = { handle, name: h.full_name || h.name || h.handle, badge: badgeOf(h.badge), area: h.city && h.city !== "Mumbai" ? h.city : "", joined: h.joined || "", followers: 0, following: 0, bio: h.about || "", attended: [], real: true }; PEOPLE.push(pe); }
+  if (!pe) { pe = { handle, name: h.full_name || h.name || h.handle, badge: badgeOf(h.badge), area: h.city && h.city !== "Mumbai" ? h.city : "", joined: joinedOn(h.joined), followers: 0, following: 0, bio: h.about || "", attended: [], real: true }; PEOPLE.push(pe); }
   return pe;
 }
 export function addHost(eventKey, h) {
