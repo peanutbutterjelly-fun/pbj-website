@@ -402,17 +402,21 @@ export function initEvents(k) {
         ${ask.map((e) => `<div class="sp-card hw-ask"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(keyOf(e))}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div></div>`).join("")}
         ${rows.length ? `<div class="fd-results">${rows.map(({ a, e }) => row(e, MOODS.find((m) => m[0] === a.mood)?.slice(1).join(" ") || "", "", a.note ? `<q class="pe-note">${esc(a.note.slice(0, 40))}${a.note.length > 40 ? "…" : ""}</q>` : "", "pe-mood")).join("")}</div>` : ask.length ? "" : `<p class="sp-sub hw-none">Nothing here yet. Open any past event and tap I went.</p>`}</div>`;
     }
-    const rows = recaps();
-    return `<div class="pe-list">${how("hosted", !rows.length, rows.length ? "" : ADD_BTN)}${rows.length ? ADD_BTN : ""}
-      ${rows.length ? `<div class="fd-results">${rows.map((r) => row({ ...r, price: money(r.price), paper: "sun" }, "Yours", r.came ? ` · ${r.came} came` : "")).join("")}</div>` : `<p class="sp-sub hw-none">Nothing hosted yet. Your write-ups will show up here.</p>`}</div>`;
+    const live = hosting(), rows = writeUps(live), any = live.length + rows.length;
+    return `<div class="pe-list">${how("hosted", !any, any ? "" : ADD_BTN)}${any ? ADD_BTN : ""}
+      ${any ? `<div class="fd-results">${live.map((e) => row(e, "Yours", isPast(e) ? "" : " · coming up")).join("")}${rows.map((r) => row({ ...r, price: money(r.price), paper: "sun" }, "Yours", r.came ? ` · ${r.came} came` : "")).join("")}</div>` : `<p class="sp-sub hw-none">Nothing hosted yet. Your events, Spontys and write-ups will show up here.</p>`}</div>`;
   }
   function bindOwn(root, again) {
     root.querySelectorAll("[data-import]").forEach((b) => b.addEventListener("click", openImport));
     root.querySelectorAll("[data-went]").forEach((b) => b.addEventListener("click", () => openWent(b.dataset.went, again)));
     root.querySelectorAll("[data-nogo]").forEach((b) => b.addEventListener("click", () => { if (writePlaces(places().filter((x) => !(x.list === "going" && x.src === b.dataset.nogo)))) { toast("Okay, removed from Going"); again(); } }));
   }
+  /** The events and Spontys listed on PBJ under your name, newest first. */
+  const hosting = () => { const h = String(profile().handle || "").toLowerCase(); return h ? EVENTS.filter((e) => e.real && String(e.host || "").toLowerCase() === "@" + h).sort((a, b) => b.date.localeCompare(a.date)) : []; };
+  /** Write-ups for anything not already in that list, so one event is never counted twice. */
+  const writeUps = (live) => recaps().filter((r) => !live.some((e) => r.src === e.id || r.src === e.eventId || (r.title === e.title && r.date === e.date)));
   /** Counts for the tabs on your own profile. */
-  const counts = () => ({ attended: attended().length, hosted: recaps().length });
+  const counts = () => { const live = hosting(); return { attended: attended().length, hosted: live.length + writeUps(live).length }; };
 
   /** Once per person and browser: write-ups made before they were shared with the server (from a real event) are sent now, so their photos reach the Gallery. */
   async function catchUp() {
