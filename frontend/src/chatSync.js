@@ -7,7 +7,7 @@
 import { PROFILE_FIRST, PROFILE_FULL, finishProfile } from "./profileFirst.js";
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
 import { qrSvg } from "./qr.js";
-import { safeImg } from "./spontysStore.js";
+import { safeImg, keySavedPicks } from "./spontysStore.js";
 import { EVENTS } from "./eventsData.js";
 import { fetchEventsByIds, isoToday } from "./eventsStore.js";
 import { asLineupEvent } from "./realEvents.js";
@@ -156,9 +156,10 @@ async function addPastTicketed(tickets) {
     const missing = tickets.filter((t) => t.status === "going" && (t.ends_on || t.starts_on || "9") < today && !known.has(t.event_id) && !askedPast.has(t.event_id)).map((t) => t.event_id).slice(0, 50);
     if (!missing.length) return 0;
     missing.forEach((id) => askedPast.add(id));
-    const have = new Set(EVENTS.map((e) => e.title));
-    const add = (await fetchEventsByIds(missing)).filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.title));
+    const have = new Set(EVENTS.map((e) => e.id));
+    const add = (await fetchEventsByIds(missing)).filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.id));
     EVENTS.push(...add);
+    keySavedPicks();
     return add.length;
   } catch { return 0; /* the reminder just waits for next time */ }
 }
