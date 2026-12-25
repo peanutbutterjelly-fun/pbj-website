@@ -356,15 +356,9 @@ textarea.po-in { min-height: 7em; line-height: 1.35; }
 .po-in:focus-visible, .po-link input:focus-visible, .po-back :focus-visible, .cr-back :focus-visible, .pv-back :focus-visible { outline: 1.5px solid #F0A830; outline-offset: 2px; }
 .po-search:focus-within, .po-chip.po-owntxt:focus { border-color: #F0A830; box-shadow: none; }
 
-/* Photos in a person's own posts on their profile: small thumbnails, so a post doesn't fill the whole screen */
-.mp-list .mp-photos, .pe-posts .mp-photos { grid-template-columns: repeat(auto-fill, 11em); justify-content: start; gap: 8px; }
-.mp-list .mp-photos img, .pe-posts .mp-photos img { width: 11em; max-width: 100%; aspect-ratio: 1; height: auto; max-height: none; }
-.mp-list .mp-photos.n1, .pe-posts .mp-photos.n1 { grid-template-columns: minmax(0, 20em); }
-.mp-list .mp-photos.n1 img, .pe-posts .mp-photos.n1 img { width: auto; max-width: 100%; aspect-ratio: auto; max-height: 18em; }
-@media (max-width: 767px) {
-  .mp-list .mp-photos, .pe-posts .mp-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .mp-list .mp-photos img, .pe-posts .mp-photos img { width: 100%; }
-  .mp-list .mp-photos.n1, .pe-posts .mp-photos.n1 { grid-template-columns: minmax(0, 1fr); }
-  .mp-list .mp-photos.n1 img, .pe-posts .mp-photos.n1 img { max-height: 16em; width: auto; }
-}
+/* a profile's posts: the photos share the card's width three across; one photo on its own keeps its shape */
+.mp-list .mp-photos, .pe-posts .mp-photos { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.mp-list .mp-photos img, .pe-posts .mp-photos img { width: 100%; aspect-ratio: 1; height: auto; max-height: none; }
+.mp-list .mp-photos.n1, .pe-posts .mp-photos.n1 { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+.mp-list .mp-photos.n1 img, .pe-posts .mp-photos.n1 img { width: auto; max-width: 100%; aspect-ratio: auto; max-height: 30em; }
 
