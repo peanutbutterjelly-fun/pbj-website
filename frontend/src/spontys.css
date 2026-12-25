@@ -23,6 +23,8 @@
 .sp-counts { display: flex; gap: 2.6em; margin-top: 1.6em; }
 .sp-counts b { display: block; font-family: var(--display); font-size: calc(var(--h) * 0.6); letter-spacing: -1.44px; line-height: 1; margin-bottom: 0.4em; }
 .sp-counts span { opacity: 0.6; }
+/* your own profile has four counts: on narrow phones they sit closer, and wrap before they would be cut off */
+@media (max-width: 767px) { .sp-counts:not(.pe-counts) { flex-wrap: wrap; justify-content: center; gap: 1em 1.3em; } }
 .sp-bio { margin: 1.6em 0 0; text-transform: uppercase; max-width: 56ch; line-height: 1.4; }
 .sp-meta { margin: 0.8em 0 0; opacity: 0.6; }
 .sp-nudge { margin-top: 1.8em; }
@@ -2430,6 +2432,3 @@ body:has(.ob-bar, .ob-done) .sp-dock { display: none; } /* nothing floats over t
   .sp-form.ob .ob-row:has(.hs-code) .ob-ok { height: 45px; } /* on its own line: same as Continue */
 }
 @media (max-width: 700px) { .ob-cta { width: 100%; min-width: 0; padding: 1.15em 1em; } .ob-ok { min-width: 5.6em; } .ob-q { font-size: 1.7em; } .ob .hs-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ob-row:has(.hs-code) { flex-wrap: wrap; } .ob-row:has(.hs-code) .ob-in { flex-basis: 40%; } .ob .ob-row:has(.hs-code) .ob-ok { flex: 1 0 100%; padding: 1.15em 1em; margin-top: 0.5em; } /* only the number step has two boxes, so its button sits underneath */ }
-
-/* your own profile has four counts: on narrow phones they sit closer, and wrap before they would be cut off */
-@media (max-width: 767px) { .sp-counts:not(.pe-counts) { flex-wrap: wrap; justify-content: center; gap: 1em 1.3em; } }
