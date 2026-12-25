@@ -238,7 +238,7 @@ function renderProfile() {
         <div class="sp-name"><h1 class="cut">${esc(p.name || "Your name")}</h1>
           <div class="sp-icons"><a class="sp-ico" href="#/edit" aria-label="Edit profile">${svg(I.pen)}</a><a class="sp-ico" href="#/settings" aria-label="Settings">${svg(I.dots)}</a></div></div>
         <div class="sp-idrow"><p class="sp-handle">@${esc(handle)}</p>${screens.typePill(p.accountType)}<span class="bd bd-${badgeOf(p.badge) || "vibes"}">${esc(BADGES[badgeOf(p.badge) || "vibes"].label)}</span>${handle ? screens.ownRate(p.handle, () => { if (location.hash.startsWith("#/profile")) renderProfile(); }) : ""}${isVerified() ? `<span class="sp-idok">ID verified ✓</span>` : ""}</div>
-        <div class="sp-counts"><div role="button" tabindex="0" data-count="events"><b>${screens.ev.counts().attended}</b><span>events</span></div><div role="button" tabindex="0" data-count="following"><b>${read(PREFIX + "follow", []).length || 1}</b><span>following</span></div><div role="button" tabindex="0" data-count="followers"><b>0</b><span>followers</span></div></div>
+        <div class="sp-counts"><div role="button" tabindex="0" data-count="hosted"><b>${screens.ev.counts().hosted}</b><span>hosted</span></div><div role="button" tabindex="0" data-count="attended"><b>${screens.ev.counts().attended}</b><span>attended</span></div><div role="button" tabindex="0" data-count="followers"><b>0</b><span>followers</span></div><div role="button" tabindex="0" data-count="following"><b>${read(PREFIX + "follow", []).length || 1}</b><span>following</span></div></div>
         ${p.bio ? `<p class="sp-bio">${esc(p.bio)}</p>` : ""}<p class="sp-meta">${esc(p.cities)}</p>
         ${complete ? "" : `<div class="sp-nudge"><a class="btn" href="#/edit">Complete your profile</a></div>`}
       </div>
@@ -257,13 +257,14 @@ function renderProfile() {
   // live only in this browser), so an old @handle left in this browser is never counted. The handle is the one the account has saved, never one
   // made up from the name here (that could be someone else's). They are your own counts, so a private profile still sees them.
   const myFollows = read(PREFIX + "follow", []);
-  app.querySelectorAll(".sp-counts:not(.pe-counts) b")[1].textContent = myFollows.length; // none followed shows 0
+  const num = (k) => app.querySelector(`.sp-counts:not(.pe-counts) [data-count="${k}"] b`);
+  num("following").textContent = myFollows.length; // none followed shows 0
   if (account.isSignedIn()) {
     const s = account.session(), samples = myFollows.filter((h) => personBy(String(h).toLowerCase()));
     Promise.all([fetchMe(s).then((me) => (me?.handle ? apiCall(s, `/api/people/${encodeURIComponent(me.handle)}/follows`) : null)), samples.length ? apiCall(s, "/api/me/following").catch(() => []) : []]).then(([c, real]) => {
-      const b = app.querySelectorAll(".sp-counts:not(.pe-counts) b"); if (!c || !b[2] || !app.isConnected) return;
+      const following = num("following"), followers = num("followers"); if (!c || !following || !followers || !app.isConnected) return;
       const isReal = new Set(real.map((p) => "@" + String(p.handle).toLowerCase())); // a sample handle someone real now has is counted once, by the account
-      b[1].textContent = c.following + samples.filter((h) => !isReal.has(String(h).toLowerCase())).length; b[2].textContent = c.followers;
+      following.textContent = c.following + samples.filter((h) => !isReal.has(String(h).toLowerCase())).length; followers.textContent = c.followers;
     }).catch(() => {});
   }
   if (pview !== "saved") app.querySelectorAll(".sp-bar, .sp-posts").forEach((n) => { n.hidden = true; });
@@ -290,7 +291,7 @@ function renderProfile() {
   app.querySelectorAll(".sp-counts [data-count]").forEach((c) => {
     const go = () => {
       const w = c.dataset.count;
-      if (w === "events") { pview = "attended"; renderProfile(); app.querySelector(".pe-seg")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+      if (w === "hosted" || w === "attended") { pview = w; renderProfile(); app.querySelector(".pe-seg")?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
       if (!account.isSignedIn()) { toast("Sign in to see this list"); account.openSheet(); return; }
       screens.openFollowList(w, handle, p.name, true);
     };
