@@ -4,6 +4,8 @@
 // The write-ups are kept in this browser (localStorage) for now. When signed in, their photos are uploaded to photo storage at a good
 // medium size; without sign-in they stay in the browser too, so they have to be made small.
 import { EVENTS } from "./eventsData.js";
+import { openPhotos } from "./spontysPost.js";
+import { loadPastEvent } from "./pastEvent.js";
 import { PAST, PEOPLE, BADGES, personBy, isPast, hostOfEvent } from "./people.js";
 import { hasTicket, hasTicketFor, chatIdForEvent } from "./chats.js";
 import { rsvpState, takeTicket, giveBackTicket, ticketCard } from "./chatSync.js";
@@ -109,23 +111,30 @@ export function initEvents(k) {
     requestAnimationFrame(() => { back.classList.add("show"); back.querySelector("form").focus({ preventScroll: true }); });
   }
 
-  const viewPhoto = (src) => {
-    const back = document.createElement("div"); back.className = "sp-lb";
-    back.innerHTML = `<button type="button" class="sp-lb-x" aria-label="Close">×</button><img src="${esc(safeImg(src))}" alt="Event photo" />`;
-    const done = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 250); };
-    const onKey = (ev) => { if (ev.key === "Escape") done(); };
-    document.addEventListener("keydown", onKey); back.addEventListener("click", done);
-    document.body.append(back); requestAnimationFrame(() => back.classList.add("show"));
-  };
+  /* What a host wrote about a finished PBJ event, read once from the server (null while loading, or when there is none) */
+  const hostRecaps = new Map();
+  function hostRecap(e, id) {
+    if (hostRecaps.has(e.eventId)) return hostRecaps.get(e.eventId);
+    const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+    if (!base) return null;
+    hostRecaps.set(e.eventId, null);
+    fetch(`${base}/api/events/${encodeURIComponent(e.eventId)}/recap`).then((r) => (r.ok ? r.json() : null)).then((r) => {
+      if (!r) return;
+      hostRecaps.set(e.eventId, { summary: r.body || "", photos: (r.photos || []).filter((u) => safeImg(u)) });
+      if (location.hash.startsWith("#/e/" + id)) renderEvent(id);
+    }).catch(() => hostRecaps.delete(e.eventId));
+    return null;
+  }
 
   /* ---------- Event page: details, the host's recap, who went ---------- */
   function renderEvent(id) {
     const e = find(id);
+    if (!e && id.startsWith("db-")) loadPastEvent(id).then((ok) => { if (ok && location.hash.startsWith("#/e/" + id)) renderEvent(id); });
     if (!e) { document.title = "Not found — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that event</h2><p class="sp-sub">It may have been removed.</p><a class="btn" href="#/">Back to the thread</a></section>`; return; }
     document.title = `${e.title} — PeanutButterJelly.fun`;
     const past = isPast(e) || e.mine, mine = attended().find((a) => a.ref === id), host = e.mine ? null : personBy(e.host);
     const me = profile(), who = PEOPLE.filter((p) => p.attended.includes(id) || p.attended.includes(e.title));
-    const recap = e.mine ? e : e.recap ? { summary: e.recap, best: e.best, photos: [] } : null;
+    const recap = e.mine ? e : e.recap ? { summary: e.recap, best: e.best, photos: [] } : e.real && past ? hostRecap(e, id) : null;
     const went = (e.going || e.came || who.length) + (mine ? 1 : 0);
     const inApp = !firstPage(); // only step back when the last page was inside the app, never off the site
     const back = e.mine ? "← Back to profile" : inApp ? "← Back" : "← Back to the thread";
@@ -139,7 +148,7 @@ export function initEvents(k) {
       ${mine ? `<section class="sp-card ep-mine"><b>${MOODS.find((m) => m[0] === mine.mood)?.[1] || ""} ${MOODS.find((m) => m[0] === mine.mood)?.[2] || ""}</b>${mine.note ? `<p>${esc(mine.note)}</p>` : ""}<button type="button" class="fd-link" data-went="${esc(id)}">${mine.note ? "Edit" : "Add a note"}</button></section>` : ""}
       ${e.blurb || e.details ? `<h2 class="ep-h" data-ic="info">About</h2><p class="ep-text ep-full">${esc(e.details || e.blurb)}</p>` : ""}
       ${e.place ? `<h2 class="ep-h" data-ic="pin">Where</h2><div class="ep-place"><span><b>${esc(e.place.name)}</b>${e.place.address ? `<small>${esc(e.place.address)}</small>` : ""}</span><a class="btn small ghost" href="${esc(e.place.directions)}" target="_blank" rel="noopener noreferrer">Get directions</a></div>` : ""}
-      ${past ? `<h2 class="ep-h" data-ic="star">How it went</h2>${recap ? `<p class="ep-text">${esc(recap.summary)}</p>${recap.best ? `<p class="ep-best">⭐ Best moment: ${esc(recap.best)}</p>` : ""}${recap.link ? `<div class="ep-link"><a href="${esc(recap.link)}" target="_blank" rel="noopener noreferrer">See the original event ↗</a></div>` : ""}${recap.photos?.length ? `<div class="ep-gal">${recap.photos.map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo"><img src="${esc(safeImg(p))}" alt="" loading="lazy" /></button>`).join("")}</div>` : e.mine ? "" : `<p class="sp-sub">No photos from the host yet.</p>`}` : `<p class="sp-sub">The host hasn't written this one up yet.</p>`}` : ""}
+      ${past ? `<h2 class="ep-h" data-ic="star">How it went</h2>${recap ? `<p class="ep-text${e.real && !e.mine ? " ep-full" : ""}">${esc(recap.summary)}</p>${recap.best ? `<p class="ep-best">⭐ Best moment: ${esc(recap.best)}</p>` : ""}${recap.link ? `<div class="ep-link"><a href="${esc(recap.link)}" target="_blank" rel="noopener noreferrer">See the original event ↗</a></div>` : ""}${recap.photos?.length ? `<div class="ep-gal${recap.photos.length > 3 ? " has-more" : ""}">${recap.photos.slice(0, 3).map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo"><img src="${esc(safeImg(p))}" alt="" loading="lazy" /></button>`).join("")}${recap.photos.length > 3 ? `<button type="button" class="ep-more" data-ph="3" aria-label="See all ${recap.photos.length} photos"><span>+${recap.photos.length - 3}</span></button>` : ""}</div>` : e.mine ? "" : `<p class="sp-sub">No photos from the host yet.</p>`}` : `<p class="sp-sub">The host hasn't written this one up yet.</p>`}` : ""}
       ${e.mine && !went ? "" : `<h2 class="ep-h" data-ic="people">${past ? "Turnout" : "Who's interested"}</h2>
       <p class="ep-text" id="ep-turnout">${went ? (past ? `${went} ${went === 1 ? "person" : "people"} came` : `${went} interested`) : (past ? "No one has said they went yet." : "Nobody yet. Be the first!")}</p>`}
       ${who.length ? `<div class="ep-who">${who.map((p) => `<a href="#/u/${esc(p.handle.slice(1))}" title="${esc(p.name)}">${bread({ name: p.name })}</a>`).join("")}</div>` : ""}
@@ -202,7 +211,7 @@ export function initEvents(k) {
     }
     app.querySelector("[data-ticket]")?.addEventListener("click", (ev2) => ch.openTicket(ev2.currentTarget.dataset.ticket, () => renderEvent(id)));
     app.querySelector("[data-back]")?.addEventListener("click", (ev) => { if (inApp && !e.mine) { ev.preventDefault(); history.back(); } });
-    app.querySelectorAll("[data-ph]").forEach((b) => b.addEventListener("click", () => viewPhoto(recap.photos[+b.dataset.ph])));
+    app.querySelectorAll("[data-ph]").forEach((b) => b.addEventListener("click", () => openPhotos(recap.photos.map(safeImg), +b.dataset.ph, `${e.title} photos`)));
     const del = app.querySelector("[data-del]");
     del?.addEventListener("click", async () => {
       if (del.dataset.sure) {

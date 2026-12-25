@@ -65,7 +65,7 @@ export function asLineupEvent(e) {
 
 let loaded;
 /** Each event's host badge and how much people did around it lately (the server sends one number). Never fails: without it, those options simply find nothing. */
-async function fetchSignals(ids) {
+export async function fetchSignals(ids) {
   const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
   if (!base || !ids.length) return {};
   try {
