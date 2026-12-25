@@ -53,6 +53,7 @@ export function asLineupEvent(e) {
     price: low ? rupees(Math.round(low)) : "Free",
     blurb: short(plain(e.description)),
     details: paragraphs(e.description),
+    html: e.description || "", // the same with the host's colours and bold; cleaned before it's shown
     endTime: e.showEnd ? clock(e.end) : "",
     place: open ? { name: e.venue, address: e.venueAddress || "", directions: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(dest)}` } : null,
     geo, // where the map pins it

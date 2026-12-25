@@ -966,6 +966,10 @@ a.sp-zoom { cursor: pointer; }
 .ep-h { font-size: calc(var(--h) * 0.4); margin: 1.6em 0 0.6em; text-align: left; }
 .ep-text { margin: 0; line-height: 1.5; text-transform: uppercase; }
 .ep-full { white-space: pre-line; overflow-wrap: anywhere; }
+.ep-about { overflow-wrap: anywhere; }
+.ep-about :is(p, ul, ol, h1, h2, h3, h4, blockquote) { margin-block: 0 0.6em; }
+.ep-about :is(img, iframe) { max-width: 100%; }
+.ep-about img { height: auto; }
 .ep-place { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1em; text-transform: uppercase; }
 .ep-place span { display: grid; gap: 0.4em; min-width: 0; overflow-wrap: anywhere; }
 .ep-place small { opacity: 0.6; line-height: 1.4; }
