@@ -101,13 +101,16 @@ export async function loadHosted(handle) {
   try {
     await loadRealEvents();
     const res = await fetch(`${base}/api/people/${encodeURIComponent(h)}/hosted`, { signal: AbortSignal.timeout(8000) });
-    const data = res.ok ? await res.json() : null;
+    if (!res.ok) throw new Error(`hosted-${res.status}`); // forget we asked, so a later visit tries again
+    const data = await res.json();
     if (!data?.events?.length) return 0;
     const have = new Set(EVENTS.filter((e) => e.real).map((e) => e.eventId));
     const rows = await fetchEventsByIds(data.events.filter((id) => !have.has(id)));
     const add = rows.filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !EVENTS.some((x) => x.id === e.id));
-    add.forEach((e) => { e.hostBadge = data.host.badge || ""; e.host = addHost(e.title, data.host); addHost(e.id, data.host); }); // by name and by id
+    add.forEach((e) => { e.hostBadge = data.host.badge || ""; e.host = addHost(e.id, data.host); }); // by id only: two events can share a name
+    let claimed = 0; // already in the lineup, but its host never arrived
+    for (const e of EVENTS) if (e.real && !e.host && data.events.includes(e.eventId)) { e.hostBadge = data.host.badge || ""; e.host = addHost(e.id, data.host); claimed++; }
     EVENTS.push(...add);
-    return add.length;
+    return add.length + claimed;
   } catch { askedHosts.delete(h); return 0; }
 }
