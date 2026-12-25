@@ -8,7 +8,7 @@ import { openPost, myPosts, TYPES, shortDate, postsLive, postsFor, morePosts, po
 import { EVENTS } from "./eventsData.js";
 import { apiCall, currentSession } from "./auth.js";
 import { upcoming, priceNum, lookUp, searchPicks, words, stepOutside, STEPS } from "./assistant.js";
-import { PEOPLE, SAMPLE_HANDLES, ACCOUNT_TYPES, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf, addPerson } from "./people.js";
+import { PEOPLE, SAMPLE_HANDLES, ACCOUNT_TYPES, BADGES, BADGE_ORDER, POSTS, PAST, personBy, hostedOf, attendedOf, byRef, isPast, badgeOf, addPerson, joinedOn } from "./people.js";
 import { initEvents } from "./spontysEvents.js";
 import { picksLoaded, livePicks } from "./featured.js";
 import { initChats } from "./spontysChats.js";
@@ -895,6 +895,9 @@ export function initScreens(k) {
         .then((p) => { members.set(key, p); if (p && app.isConnected && location.hash.toLowerCase().startsWith("#/u/" + key)) renderPerson(slug); }).catch(() => {});
     }
     const avatar = mem ? safeImg(mem.avatar_url) : "";
+    // a host known only from their list of events has no bio or join date yet: their profile answer has both
+    const bio = pe.bio || mem?.about || "", joined = pe.joined || joinedOn(mem?.created_at);
+    const area = pe.area || (mem?.city && mem.city !== "Mumbai" ? mem.city : "");
     const srv = pe.real ? (account.session() ? postsFor(h) : false) : null; // their server posts (false = signed out, null = still loading)
     const posts = pe.real ? (srv && !srv.private ? srv.posts : []) : POSTS.filter((po) => po.by === h);
     const view = ptab[h] || (posts.length ? "posts" : hosted.length ? "hosted" : "attended"), on = isF(h), plans = POSTS.filter((po) => po.by === h && po.plan);
@@ -906,7 +909,7 @@ export function initScreens(k) {
         <div class="sp-name"><h1 class="cut">${esc(pe.name)}</h1></div>
         <div class="sp-idrow"><p class="sp-handle">${esc(pe.handle)}</p>${typePill(hp?.card?.account_type)}${bdg(pe.badge)}${hp?.card && !hp.card.private ? rateLine(hp.card) : ""}</div>
         <div class="sp-counts pe-counts"><div role="button" tabindex="0" data-count="hosted"><b>${hosted.length}</b><span>hosted</span></div><div role="button" tabindex="0" data-count="attended"><b>${att.length}</b><span>attended</span></div><div role="button" tabindex="0" data-count="followers"><b data-fc="${esc(h)}">${pe.followers + (on ? 1 : 0)}</b><span>followers</span></div><div role="button" tabindex="0" data-count="following"><b>${pe.following}</b><span>following</span></div></div>
-        <p class="sp-bio">${esc(pe.bio)}</p><p class="sp-meta">${pe.area ? esc(pe.area) + ", " : ""}Mumbai · joined ${esc(pe.joined)}</p>
+        <p class="sp-bio">${esc(bio)}</p><p class="sp-meta">${area ? esc(area) + ", " : ""}Mumbai${joined ? ` · joined ${esc(joined)}` : ""}</p>
         <div class="pe-btns">${fBtn(h, "big")}</div></div></section></div><div class="pe-right">
       <div class="pe-seg" role="tablist"><button type="button" role="tab" class="${view === "posts" ? "on" : ""}" data-pt="posts" aria-selected="${view === "posts"}">Posts ${pe.real && !(srv && !srv.private) ? "" : `<b>${posts.length}</b>`}</button><button type="button" role="tab" class="${view === "hosted" ? "on" : ""}" data-pt="hosted" aria-selected="${view === "hosted"}">Hosted <b>${hosted.length}</b></button><button type="button" role="tab" class="${view === "attended" ? "on" : ""}" data-pt="attended" aria-selected="${view === "attended"}">Attended <b>${att.length}</b></button>${[["gallery", "Gallery", hp?.gallery?.photos?.length || ""], ["reviews", "Reviews", hp?.reviews?.ratings || ""]].map(([t, l, n]) => `<button type="button" role="tab" class="${view === t ? "on" : ""}" data-pt="${t}" aria-selected="${view === t}">${l} ${n === "" ? "" : `<b>${n}</b>`}</button>`).join("")}</div>
       <div class="pe-list">${view === "gallery" ? galleryView(hp, pe.name) : view === "reviews" ? reviewsView(hp, pe.name) : view === "posts"
