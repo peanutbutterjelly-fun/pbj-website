@@ -20,8 +20,8 @@ export function initChats(k) {
   const { app, esc, toast, bread, ic, KINDS, PAPER } = k;
   // a dashboard chat ("h:<event id>") carries its event id in its own id
   const eventId = (c) => c.eventId || (isHostChat(c) ? c.id.slice(2) : "");
-  // by id when the chat has one: another event can have the same title
-  const ev = (c) => { const id = eventId(c); return EVENTS.find((e) => (id ? e.eventId === id : e.title === c.ref)); };
+  // by id only, never by name: two events can share a name, and one must not wear the other's cover
+  const ev = (c) => { const id = eventId(c); return id ? EVENTS.find((e) => e.eventId === id) : undefined; };
   const covers = new Map(); // event id -> the cover of an event that has left the lineup, read once ("" when it has none or the read found nothing: those chats keep the people icon)
   const cover = (c) => safeImg(ev(c)?.photos?.[0] || covers.get(eventId(c)) || "");
   const paintCovers = () => app.querySelectorAll("[data-cover]").forEach((el) => {
@@ -118,8 +118,8 @@ export function initChats(k) {
     // and the chats of events they're going to or plans they got accepted into.
     const runs = (c) => c.runByMe || isHostChat(c) || canRun(c, handle); // my own event: tagged by the server, made by this device's dashboard, or under my handle
     const all = chatList().filter(runs);
-    const real = new Set(all.filter((c) => c.server).flatMap((c) => [String(c.eventId), c.title]));
-    const mine = all.filter((c) => !isHostChat(c) || !(real.has(c.id.slice(2)) || real.has(c.title))); // one chat per event: the real one wins over this device's dashboard copy
+    const real = new Set(all.filter((c) => c.server).map((c) => String(c.eventId)));
+    const mine = all.filter((c) => !isHostChat(c) || !real.has(c.id.slice(2))); // one chat per event: the real one wins over this device's dashboard copy
     const list = memberChats().filter((c) => !runs(c));
     const unreadIn2 = list.reduce((n, c) => n + unreadIn(c), 0), shown = msgTab === "mine" ? mine : list;
     const empty = msgTab === "mine"
