@@ -97,7 +97,7 @@ export function initScreens(k) {
       if (!goneWanted.size) setTimeout(readGoneCovers);
       goneWanted.add(id);
     }
-    return `<span class="fd-thumb" data-gone="${esc(id)}" style="background:var(--bread);color:var(--brown)">${glyph}</span>`;
+    return `<span class="fd-thumb" data-gonecover="${esc(id)}" style="background:var(--bread);color:var(--brown)">${glyph}</span>`;
   };
   function readGoneCovers() {
     const ids = [...goneWanted];
@@ -105,8 +105,8 @@ export function initScreens(k) {
     ids.forEach((id) => goneCovers.set(id, ""));
     fetchMyChatEvents(ids).then((rows) => {
       rows.forEach((r) => goneCovers.set(r.id, r.images?.[0] || ""));
-      app.querySelectorAll("[data-gone]").forEach((el) => {
-        const url = safeImg(goneCovers.get(el.dataset.gone) || "");
+      app.querySelectorAll("[data-gonecover]").forEach((el) => {
+        const url = safeImg(goneCovers.get(el.dataset.gonecover) || "");
         if (url) { el.className = "fd-thumb ph"; el.removeAttribute("style"); el.style.backgroundImage = `url('${url}')`; el.textContent = ""; }
       });
     }).catch(() => {});
