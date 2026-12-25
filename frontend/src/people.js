@@ -41,7 +41,7 @@ export const POSTS = []; // no made-up thread: posts come from the server
 export const personBy = (h) => PEOPLE.find((p) => String(p.handle).toLowerCase() === String(h).toLowerCase());
 /** A real host from the server: adds them to the people we know and ties the event to them, so their name opens their page. Counts and bio fill in from the server when the page opens. */
 // Some server answers send the full date and time: show it as "Dec 2026". Text that is already short stays as it is.
-const joinedOn = (v) => (/^\d{4}-\d{2}/.test(v || "") ? new Date(v).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : v || "");
+export const joinedOn = (v) => (/^\d{4}-\d{2}/.test(v || "") ? new Date(v).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "Asia/Kolkata" }) : v || "");
 
 /** A real member (from the server) as one of PEOPLE, so their card and profile open like anyone else's. Returns them. */
 export function addPerson(h) {
