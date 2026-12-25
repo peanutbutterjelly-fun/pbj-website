@@ -264,6 +264,14 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
         raise HTTPException(409, "This event has already happened")
     if ev["postponed"]:
         raise HTTPException(409, "This event is postponed")
+    # Hosts need to know who is asking: a name, and the welcome steps finished or skipped (the website asks for both first)
+    me = db.execute("select avatar_url, handle, about from public.profiles where id = %s and btrim(coalesce(full_name, '')) <> '' "
+                    "and coalesce(onboarded_at, welcome_done_at) is not null", (user.id,)).fetchone()
+    if me is None:
+        raise HTTPException(403, "Finish your profile first")
+    # A Sponty planner lets each person in themselves, so they need to see who is asking: photo, @username and bio too
+    if ev["type"] == "guestlist" and not all((me[k] or "").strip() for k in ("avatar_url", "handle", "about")):
+        raise HTTPException(403, "Complete your profile first")
     cap = free_spots(ev["tickets"])
     if cap is None:
         raise HTTPException(409, "This event has no free tickets to RSVP for")

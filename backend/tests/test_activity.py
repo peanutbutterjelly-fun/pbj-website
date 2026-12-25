@@ -177,6 +177,8 @@ def test_a_drafts_recap_stays_with_its_host(api):
 def test_a_private_profile_shows_only_name_photo_and_bio(api):
     c, pg = api
     asha, ravi = person(pg, "asha_pp"), person(pg, "ravi_pp")
+    with psycopg.connect(pg, autocommit=True) as conn:  # no photos here: their addresses carry the account id
+        conn.execute("update public.profiles set avatar_url = null where id = any(%s)", (list((asha, ravi)),))
     c.patch("/api/me", json={"about": "Potter and plant person", "instagram": "asha.pots", "attended_visibility": "public"}, headers=token(asha))
     c.put("/api/people/asha_pp/follow", headers=token(ravi))
     seen = c.get("/api/people/asha_pp").json()
