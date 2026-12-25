@@ -121,7 +121,7 @@ export function initEvents(k) {
     fetch(`${base}/api/events/${encodeURIComponent(e.eventId)}/recap`).then((r) => (r.ok ? r.json() : null)).then((r) => {
       if (!r) return;
       hostRecaps.set(e.eventId, { summary: r.body || "", photos: (r.photos || []).filter((u) => safeImg(u)) });
-      if (location.hash.startsWith("#/e/" + id)) renderEvent(id);
+      if (location.hash.split("?")[0] === "#/e/" + id) renderEvent(id);
     }).catch(() => hostRecaps.delete(e.eventId));
     return null;
   }
@@ -129,7 +129,7 @@ export function initEvents(k) {
   /* ---------- Event page: details, the host's recap, who went ---------- */
   function renderEvent(id) {
     const e = find(id);
-    if (!e && id.startsWith("db-")) loadPastEvent(id).then((ok) => { if (ok && location.hash.startsWith("#/e/" + id)) renderEvent(id); });
+    if (!e && id.startsWith("db-")) loadPastEvent(id).then((ok) => { if (ok && location.hash.split("?")[0] === "#/e/" + id) renderEvent(id); });
     if (!e) { document.title = "Not found — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that event</h2><p class="sp-sub">It may have been removed.</p><a class="btn" href="#/">Back to the thread</a></section>`; return; }
     document.title = `${e.title} — PeanutButterJelly.fun`;
     const past = isPast(e) || e.mine, mine = attended().find((a) => a.ref === id), host = e.mine ? null : personBy(e.host);
