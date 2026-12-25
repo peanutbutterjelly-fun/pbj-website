@@ -23,6 +23,8 @@
 .sp-counts { display: flex; gap: 2.6em; margin-top: 1.6em; }
 .sp-counts b { display: block; font-family: var(--display); font-size: calc(var(--h) * 0.6); letter-spacing: -1.44px; line-height: 1; margin-bottom: 0.4em; }
 .sp-counts span { opacity: 0.6; }
+/* your own profile has four counts: on narrow phones they sit closer, and wrap before they would be cut off */
+@media (max-width: 767px) { .sp-counts:not(.pe-counts) { flex-wrap: wrap; justify-content: center; gap: 1em 1.3em; } }
 .sp-bio { margin: 1.6em 0 0; text-transform: uppercase; max-width: 56ch; line-height: 1.4; }
 .sp-meta { margin: 0.8em 0 0; opacity: 0.6; }
 .sp-nudge { margin-top: 1.8em; }
