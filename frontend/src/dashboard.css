@@ -2366,7 +2366,7 @@ label .info-btn, .section-sub .info-btn { vertical-align: -0.2em; margin-left: 0
 .hc-meter-top span { opacity: 0.65; }
 .hc-cols { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 2em; align-items: start; }
 .hc-cols .hc-lab { margin-top: 0; }
-.hc-wl { margin-top: 1.6em; }
+.hc-wl, .hc-cols .hc-wl { margin-top: 1.6em; } /* a second list in a column keeps its distance */
 .hc-reqs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.6em; }
 .hc-req { display: flex; align-items: center; gap: 1em; padding: 0.8em 1em; border: 1px solid var(--line); border-radius: 12px; }
 .hc-av { flex: none; width: 2.8em; height: 2.8em; border-radius: 50%; background: var(--bread); color: var(--brown); display: grid; place-items: center; font-weight: 700; }
