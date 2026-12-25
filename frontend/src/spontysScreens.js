@@ -389,7 +389,7 @@ export function initScreens(k) {
     const onKey = (e) => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
     back.querySelector(".pp-x").addEventListener("click", close);
-    list.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) { if (e.target.closest("a[href^=\"#/u/\"]")) fromFind = location.hash; fromFindQ = input.value; close(); } });
+    list.addEventListener("click", (e) => { if (e.target.closest("[data-close]")) close(); });
     requestAnimationFrame(() => back.classList.add("show"));
     const s = k.account.session();
     const row = (p) => { const who = `<b>${esc(p.full_name || p.handle)}</b><small>@${esc(p.handle)}</small>`;
