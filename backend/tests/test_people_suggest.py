@@ -7,6 +7,7 @@ import pytest
 pytest.importorskip("psycopg")
 import psycopg  # noqa: E402
 
+from app.api.routes import activity  # noqa: E402
 from tests.test_events_chats import api, day, event, person, token  # noqa: E402,F401  (api is a fixture)
 
 
@@ -60,3 +61,22 @@ def test_friends_feed(api):
     items = c.get("/api/me/friends-feed", headers=token(me)).json()["items"]
     assert not any(i["kind"] == "went" for i in items)
     assert c.get("/api/me/friends-feed").status_code == 401  # needs a login
+
+
+def test_signed_out_suggestions_are_kept_for_a_minute(api):
+    c, pg = api
+    host = person(pg, "host_sug9")
+    busy = event(pg, host)
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("insert into public.tickets (event_id, user_id, status) values (%s, %s, 'going')", (busy, person(pg, "fan_sug9")))
+    activity._signed_out.clear()
+    first = c.get("/api/suggested-people?limit=20").json()
+    top = first["people"][0]["handle"]
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.profiles set public_profile = false where handle = %s", (top,))
+        assert c.get("/api/suggested-people?limit=20").json() == first
+        assert top not in handles(c, person(pg, "me_sug9"))[0]  # signed-in answers are always fresh
+        activity._signed_out.clear()
+        assert top not in handles(c)[0]
+        conn.execute("update public.profiles set public_profile = true where handle = %s", (top,))
+    activity._signed_out.clear()

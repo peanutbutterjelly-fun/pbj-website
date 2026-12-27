@@ -10,6 +10,7 @@ change goes through these routes. The backend connects as the database owner, so
 """
 
 import re
+from time import monotonic
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -373,11 +374,19 @@ def delete_recap(event_id: EventId, user: LoggedIn, db: Db) -> Response:
 # someone you already follow, never staff-hidden or draft events.
 SUGGEST_REASON = {"taste": "Hosts events you like", "friends": "Followed by people you follow", "same": "Likes the same events",
                   "trending": "Trending in Mumbai", "active": "Active this week"}
+# Ranking reads follows, tickets, reactions and comments, and every signed-out visitor gets the same answer, so it is kept
+# for a minute (per server process, at most one entry per page size). Signed-in answers are personal and always fresh.
+SUGGEST_SECONDS = 60.0
+_signed_out: dict[int, tuple[float, dict]] = {}
 
 
 @router.get("/suggested-people")
 def suggested_people(user: OptionalUser, db: Db, limit: int = 6) -> dict:
     me = user.id if user else None
+    size = max(1, min(limit, 20))
+    kept = _signed_out.get(size) if me is None else None
+    if kept and monotonic() - kept[0] < SUGGEST_SECONDS:
+        return kept[1]
     rows = db.execute(
         f"""
         with live as (select id, host_id from public.events where status <> 'draft' and hidden_at is null),
@@ -405,7 +414,7 @@ def suggested_people(user: OptionalUser, db: Db, limit: int = 6) -> dict:
           and not exists (select 1 from public.follows x where x.follower_id = %(me)s and x.followee_id = p.id)
         order by (s.taste + s.friends + s.same) desc, (s.trend + s.act) desc, p.created_at desc  -- your own taste first, then trending
         limit %(n)s""",
-        {"me": me, "n": max(1, min(limit, 20))},
+        {"me": me, "n": size},
     ).fetchall()
     out = []
     for r in rows:
@@ -413,6 +422,8 @@ def suggested_people(user: OptionalUser, db: Db, limit: int = 6) -> dict:
         mine = {k: parts[k] for k in ("taste", "friends", "same")}
         r["reason"] = SUGGEST_REASON[max(mine, key=mine.get) if any(mine.values()) else max(parts, key=parts.get)]
         out.append(r)
+    if me is None:
+        _signed_out[size] = (monotonic(), {"people": out})
     return {"people": out}
 
 
