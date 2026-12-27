@@ -285,7 +285,7 @@ export function leaveChat(chatId) {
 const codeOf = (seed) => { let h = 7; for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return "PBJ-" + h.toString(36).toUpperCase().padStart(6, "0").slice(-6); };
 /** Everyone with a ticket for a chat as one list: people in the app, and guests who gave an email or number. Each has a ticket code for the door. */
 export const attendees = (c) => !c ? [] : [
-  ...c.members.map((m) => ({ key: m.handle, name: m.name, via: "In the app", contact: m.handle === "me" ? "Demo member" : m.handle, ...(m.ticketId ? { ticketId: m.ticketId, code: m.code, checkedIn: m.checkedIn || 0 } : {}) })),
+  ...c.members.map((m) => ({ key: m.handle, name: m.name, photo: m.photo || "", via: "In the app", contact: m.handle === "me" ? "Demo member" : m.handle, ...(m.ticketId ? { ticketId: m.ticketId, code: m.code, checkedIn: m.checkedIn || 0 } : {}) })),
   ...c.audience.filter((a) => a.type === "guest").map((g) => ({ key: "g:" + (g.email || g.phone), name: g.email || g.phone, via: "Guest login", contact: [g.email, g.phone].filter(Boolean).join(" · ") })),
 ].map((a) => ({ ...a, code: a.code || codeOf(c.id + a.key), checkedIn: a.checkedIn ?? (c.checkins?.[a.key] || 0) }));
 /** Check someone in (or undo). Returns the attendee, or null if the chat or person isn't found. */
@@ -347,7 +347,7 @@ export function mergeServerHistory(chatId, talk) {
 export function mergeServerGuests(chatId, guests) {
   const s = store(), c = s[chatId]; if (!c) return;
   const members = (guests || []).filter((g) => g.status === "going").map((g) => ({
-    handle: g.handle ? "@" + g.handle : "t:" + g.ticket_id, name: g.full_name || g.handle || "Someone", ticketId: String(g.ticket_id), code: g.code, checkedIn: ms(g.checked_in_at),
+    handle: g.handle ? "@" + g.handle : "t:" + g.ticket_id, name: g.full_name || g.handle || "Someone", photo: g.avatar_url || "", ticketId: String(g.ticket_id), code: g.code, checkedIn: ms(g.checked_in_at),
   }));
   if (JSON.stringify(c.members) === JSON.stringify(members) && c.serverGuests) return;
   c.members = members; c.serverGuests = true; save(s);

@@ -29,7 +29,7 @@ export async function commentCounts(ids) {
   return (await call(`/api/comment-counts?ids=${real.join(",")}`).catch(() => null)) || {};
 }
 
-const avatar = (b) => (safeImg(b.avatar_url) ? `<img class="cm-av" src="${esc(safeImg(b.avatar_url))}" alt="" loading="lazy">` : `<span class="cm-av">${esc((b.full_name || b.handle || "?").slice(0, 1).toUpperCase())}</span>`);
+const avatar = (b) => `<span class="cm-av">${safeImg(b.avatar_url) ? `<img src="${esc(safeImg(b.avatar_url))}" alt="" loading="lazy">` : esc((b.full_name || b.handle || "?").slice(0, 1).toUpperCase())}</span>`;
 
 /** The comments box on an event page: the list, a box to write in, and delete for your own (or anything, if it is your event).
  *  focus: a comment's id (from a bell note): the server sends that one along even when it's past the newest 100, and once
