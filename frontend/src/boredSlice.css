@@ -3,6 +3,11 @@
 .bs > h2 { margin: 0.4em 0; text-align: center; } /* sized by .fd-h, the same as "New for you" */
 .bs > p { margin: 0; white-space: nowrap; font-size: min(1em, 3.6vw); } /* one line, shrinking a little on small phones */
 
+.bs-wrap > p, .bs-sm > p { white-space: normal; text-wrap: balance; max-width: 34em; }
+.bs-sm svg { max-width: 12em; }
+.bs.bs-sm { padding-top: 0.6em; }
+.bs.bs-sm > h2.fd-h { font-size: 1.1em; margin: 0.3em 0; }
+
 /* one 6 second loop: looks down, then up, blinks, and the thought bubble pops */
 .bs-look { animation: bs-look 6s ease-in-out infinite; }
 .bs-eyes { transform-origin: 478px 265px; animation: bs-blink 6s infinite; }
