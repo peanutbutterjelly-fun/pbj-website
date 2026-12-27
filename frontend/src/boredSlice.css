@@ -21,3 +21,12 @@
 
 /* on computers, a little more air under the heading above */
 @media (min-width: 992px) { .bs { padding-top: 30px; } }
+
+.bs-fill { display: flex; flex-direction: column; align-items: center; justify-content: center; box-sizing: border-box; }
+.bs.bs-fill { padding-top: 0; }
+.msg-empty.bs-fill { display: flex; margin-block: 0; }
+.pp-list.pp-mid { align-content: center; justify-items: center; }
+.bs.bs-sm > h2.fd-h { letter-spacing: -0.01em !important; } /* the big headline's tight spacing crams small text */
+.msg-empty.bs-fill { padding-inline: 1em; }
+.msg-empty.bs-fill > .bs { width: 100%; }
+.msg-empty.bs-fill .btn { white-space: nowrap; }
