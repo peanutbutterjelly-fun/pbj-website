@@ -32,6 +32,8 @@ KIND_SHOWS = {
     "Brand": {"account_type": "brand"},
     "Sponsor": {"account_type": "sponsor"},
 }
+# what the signed-out "People to follow" list shows of a person, or picks them by
+SHOWN_IN_SUGGESTIONS = {"handle", "full_name", "avatar_url", "badge", "city", "about", "public_profile"}
 UNTOUCHED = {"badge": "vibes", "account_type": "person"}  # what every profile starts with
 
 
@@ -149,7 +151,9 @@ def update_me(body: ProfileUpdate, user: LoggedIn, db: Db) -> dict:
             db.execute(f"update public.profiles set {sets} where id = %(id)s", {**changes, "id": user.id})
         except errors.UniqueViolation:
             raise HTTPException(409, "That handle is taken") from None
-        forget_suggestions()  # a profile made private (or renamed) must not linger in the kept suggestions
+        if changes.keys() & SHOWN_IN_SUGGESTIONS:
+            db.commit()  # saved first, so the suggestions can't be rebuilt from the old profile
+            forget_suggestions()  # a profile made private (or renamed) must not linger in the kept suggestions
     return read_me(user, db)
 
 

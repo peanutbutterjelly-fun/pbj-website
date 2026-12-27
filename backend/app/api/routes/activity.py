@@ -380,7 +380,12 @@ SUGGEST_SECONDS = 60.0
 _signed_out: dict[int, tuple[float, dict]] = {}
 
 
+_forgotten = 0  # goes up each time, so a list that was being built meanwhile isn't kept
+
+
 def forget_suggestions() -> None:
+    global _forgotten
+    _forgotten += 1
     _signed_out.clear()
 
 
@@ -391,6 +396,7 @@ def suggested_people(user: OptionalUser, db: Db, limit: int = 6) -> dict:
     kept = _signed_out.get(size) if me is None else None
     if kept and monotonic() - kept[0] < SUGGEST_SECONDS:
         return kept[1]
+    before = _forgotten
     rows = db.execute(
         f"""
         with live as (select id, host_id from public.events where status <> 'draft' and hidden_at is null),
@@ -426,7 +432,7 @@ def suggested_people(user: OptionalUser, db: Db, limit: int = 6) -> dict:
         mine = {k: parts[k] for k in ("taste", "friends", "same")}
         r["reason"] = SUGGEST_REASON[max(mine, key=mine.get) if any(mine.values()) else max(parts, key=parts.get)]
         out.append(r)
-    if me is None:
+    if me is None and before == _forgotten:
         _signed_out[size] = (monotonic(), {"people": out})
     return {"people": out}
 
