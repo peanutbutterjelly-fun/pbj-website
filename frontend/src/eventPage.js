@@ -179,6 +179,8 @@ function show(e, others = []) {
   // The host's picture: the same bread-slice outline as profiles in the PBJ account, with their first letter on it
   const BREAD = "M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z";
   const breadInit = (name) => `<span class="ep-bread" aria-hidden="true"><svg viewBox="-3 -3 106 106" preserveAspectRatio="none"><path class="crumb" d="${BREAD}"/><text x="50" y="64">${esc((String(name || "?").trim() || "?")[0])}</text><path class="edge" d="${BREAD}"/></svg></span>`;
+  // A host with a PBJ profile wears their photo once their profile answers; until then, and without one, the letter
+  const breadFace = (url) => `<defs><clipPath id="ep-slice"><path d="${BREAD}"/></clipPath></defs><path class="crumb" d="${BREAD}"/><g clip-path="url(#ep-slice)"><image href="${esc(url)}" x="-3" y="-4" width="106" height="108" preserveAspectRatio="xMidYMid slice"/></g><path class="edge" d="${BREAD}"/>`;
   const orgs = (e.organizers || []).length ? `<section class="ep-sec"><h2>Hosted by</h2><div class="ep-people">${e.organizers.map((o) => { const h = /^[A-Za-z0-9._]{3,30}$/.test(o.pbj || "") ? o.pbj : ""; const inner = `${breadInit(o.holder)}<div class="ep-who"><b>${esc(o.holder)}</b>${h ? `<small class="ep-handle">@${esc(h)} · View PBJ profile</small>` : ""}</div>`; return h ? `<a class="ep-person ep-host ep-person-link" href="/account#/u/${h}">${inner}</a>` : `<div class="ep-person ep-host">${inner}</div>`; }).join("")}</div></section>` : "";
 
   // each ticket: is it on sale today, and how many can be picked
@@ -303,6 +305,11 @@ function show(e, others = []) {
 
   // gallery
   const main = app.querySelector("#ep-main");
+  app.querySelectorAll("a.ep-host[href*='#/u/']").forEach((a) => {
+    const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, ""), h = a.getAttribute("href").split("#/u/")[1];
+    if (base && h) fetch(`${base}/api/people/${encodeURIComponent(h)}`).then((r) => (r.ok ? r.json() : null))
+      .then((p) => { const url = remoteImg(p?.avatar_url); if (url) a.querySelector(".ep-bread svg").innerHTML = breadFace(url); }).catch(() => {});
+  });
   app.querySelector(".ep-thumbs")?.addEventListener("click", (ev) => {
     const b = ev.target.closest("button[data-i]");
     if (!b) return;

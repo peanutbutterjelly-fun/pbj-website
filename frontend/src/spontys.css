@@ -891,6 +891,8 @@ a.sp-zoom { cursor: pointer; }
 .hw-ask { display: grid; gap: 0.6em; margin-bottom: 1em; padding: 1.4em; }
 .hw-ask span { opacity: 0.6; }
 .wd-btns { display: flex; gap: 0.7em; justify-content: flex-end; flex-wrap: wrap; }
+/* "Did you go?" on wider screens: the question on the left, its buttons beside it, not on a line of their own */
+@media (min-width: 768px) { .hw-ask { grid-template-columns: minmax(0, 1fr) auto; column-gap: 1em; align-items: center; } .hw-ask > :not(.wd-btns) { grid-column: 1; } .hw-ask > .wd-btns { grid-column: 2; grid-row: 1 / span 2; } }
 .wd-back { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1em; background: rgba(70, 55, 33, 0.45); opacity: 0; transition: opacity 0.2s; }
 .wd-back.show { opacity: 1; }
 .wd-card { width: min(30em, 100%); background: var(--page); border-radius: 28px; padding: 1.8em; display: grid; gap: 1.2em; }

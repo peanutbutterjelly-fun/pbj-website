@@ -148,11 +148,13 @@ export function initChats(k) {
     else if (k.account.configured()) k.account.hosting().then((d) => { remember(Boolean(d?.host_kind)); if (d?.host_kind && entry.isConnected) asHost(); }).catch(() => {});
   }
 
+  // Updates and questions are the host's: their picture comes with the message, or with the chat
+  const face = (c, m) => m.photo || (m.from === c.host?.handle ? c.host.photo : "");
   /** One question card in the chat: tap an option to answer; counts show once you have answered or it has closed. */
   const qCard = (c, m) => {
     const q = questionById(c, m.qid); if (!q) return "";
     const mine = q.answers.me, closed = q.status === "closed" || isClosed(c), show = Boolean(mine) || closed, t = tally(q), total = t.reduce((n, o) => n + o.n, 0) || 1, name = esc(who(c, m.from));
-    return `<article class="ch-q ${closed ? "closed" : ""}" data-q="${esc(q.id)}" role="group" aria-labelledby="qt-${esc(q.id)}"><span class="ch-av">${bread({ name: who(c, m.from) })}</span><div class="ch-bub">
+    return `<article class="ch-q ${closed ? "closed" : ""}" data-q="${esc(q.id)}" role="group" aria-labelledby="qt-${esc(q.id)}"><span class="ch-av">${bread({ name: who(c, m.from), photo: face(c, m) })}</span><div class="ch-bub">
       <header class="ch-h"><b>${name}</b><span class="ch-role">${asker(c).toUpperCase()}</span><time title="${esc(full(m.at))}" datetime="${iso(m.at)}">${ago(m.at)}</time></header>
       <p class="ch-qk">${closed ? "Question · closed" : "Question · optional"}</p><p class="ch-qt" id="qt-${esc(q.id)}">${esc(q.text)}</p>
       <div class="ch-opts">${t.map((o) => `<button type="button" class="ch-opt ${mine?.option === o.id ? "on" : ""}" data-opt="${esc(o.id)}" aria-pressed="${mine?.option === o.id}" ${closed ? "disabled" : ""}><span class="ch-fill" style="width:${show ? Math.round((o.n / total) * 100) : 0}%"></span><span class="ch-ol">${mine?.option === o.id ? "✓ " : ""}${esc(o.label)}</span>${show ? `<b aria-label="${o.n} chose this">${o.n}</b>` : ""}</button>`).join("")}</div>
@@ -203,7 +205,7 @@ export function initChats(k) {
         if (m.role === "system") { html += `<p class="ch-sys">${esc(m.text)}</p>`; prev = null; return; }
         if (m.role === "question") { html += qCard(cur, m); prev = null; return; }
         const cont = prev && prev.from === m.from && m.at - prev.at < 5 * 60 * 1000 && prev.role === "update" && !m.fromDoubts && !prev.fromDoubts, nm = who(cur, m.from);
-        html += `<article class="ch-upd ${cont ? "cont" : ""}" aria-label="${asker(cur)} update from ${esc(nm)}, ${ago(m.at)}"><span class="ch-av">${cont ? "" : bread({ name: nm })}</span><div class="ch-bub">${cont ? "" : `<header class="ch-h"><b>${esc(nm)}</b><span class="ch-role">${asker(cur).toUpperCase()}</span><time title="${esc(full(m.at))}" datetime="${iso(m.at)}">${ago(m.at)}${m.edited ? " · edited" : ""}</time></header>`}${m.fromDoubts ? `<p class="ch-re">${ic("chat", "1em")} Answering questions from the group</p>` : ""}${m.fromDoubts ? answerParts(m.text).map((x) => `<div class="qa">${x.q ? `<p class="qa-q">${esc(x.q)}</p>` : ""}${x.a ? `<p class="ch-body">${esc(x.a)}</p>` : ""}</div>`).join("") : `<p class="ch-body">${esc(m.text)}</p>`}</div></article>`;
+        html += `<article class="ch-upd ${cont ? "cont" : ""}" aria-label="${asker(cur)} update from ${esc(nm)}, ${ago(m.at)}"><span class="ch-av">${cont ? "" : bread({ name: nm, photo: face(cur, m) })}</span><div class="ch-bub">${cont ? "" : `<header class="ch-h"><b>${esc(nm)}</b><span class="ch-role">${asker(cur).toUpperCase()}</span><time title="${esc(full(m.at))}" datetime="${iso(m.at)}">${ago(m.at)}${m.edited ? " · edited" : ""}</time></header>`}${m.fromDoubts ? `<p class="ch-re">${ic("chat", "1em")} Answering questions from the group</p>` : ""}${m.fromDoubts ? answerParts(m.text).map((x) => `<div class="qa">${x.q ? `<p class="qa-q">${esc(x.q)}</p>` : ""}${x.a ? `<p class="ch-body">${esc(x.a)}</p>` : ""}</div>`).join("") : `<p class="ch-body">${esc(m.text)}</p>`}</div></article>`;
         prev = m;
       });
       box.innerHTML = html;

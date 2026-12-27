@@ -146,7 +146,7 @@ export function initScreens(k) {
     const pe = person(po); if (!pe) return "";
     const ev = po.ev ? byRef(po.ev) : null, past = po.past ? byRef(po.past) : null;
     const go = ev || past;
-    return `<article class="fd-post th-post"${go ? ` data-go="#/e/${esc(evId(go))}"` : ""}><a class="fd-av th-av" href="#/u/${esc(pe.handle.slice(1))}" aria-label="${esc(pe.name)}'s profile">${bread({ name: pe.name })}</a><div class="fd-body">
+    return `<article class="fd-post th-post"${go ? ` data-go="#/e/${esc(evId(go))}"` : ""}><a class="fd-av th-av" href="#/u/${esc(pe.handle.slice(1))}" aria-label="${esc(pe.name)}'s profile">${bread({ name: pe.name, photo: pe.photo })}</a><div class="fd-body">
       <header class="th-head"><span class="th-who"><a class="th-name" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a><small>${esc(pe.handle)} · ${esc(po.ago)}</small></span>${fBtn(pe.handle)}</header>${bdg(pe.badge)}
       <p class="fd-text">${esc(po.text)}</p>${ev ? evCard(ev) : ""}${past ? pastRow(past) : ""}${po.plan ? planCard(po) : ""}
       <div class="fd-acts">${postBtn("post:" + po.id, pe.name + "'s post")}</div></div></article>`;
@@ -257,7 +257,7 @@ export function initScreens(k) {
     if (realPeople === null) loadSuggested();
     if (realPeople) return realPeople.filter((pe) => !isF(pe.handle)).slice(0, n); // the server answered: real people only, even if that is nobody yet
  const left = BADGE_ORDER.map((b) => PEOPLE.filter((pe) => pe.badge === b && !isF(pe.handle))), out = []; for (let i = 0; out.length < n && left.some((l) => l[i]); i++) left.forEach((l) => { if (l[i] && out.length < n) out.push(l[i]); }); return out; };
-  const peopleStrip = (list) => `<div class="th-strip">${list.map((pe) => { const n = hostedOf(pe).length; return `<div class="th-card"><a class="th-cav" href="#/u/${esc(pe.handle.slice(1))}">${bread({ name: pe.name })}</a><a class="th-cname" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a>${bdg(pe.badge)}<small>${pe.reason ? esc(pe.reason) : `${pe.followers.toLocaleString("en-IN")} followers${n ? ` · ${n} hosted` : ""}`}</small>${fBtn(pe.handle)}</div>`; }).join("")}</div>`;
+  const peopleStrip = (list) => `<div class="th-strip">${list.map((pe) => { const n = hostedOf(pe).length; return `<div class="th-card"><a class="th-cav" href="#/u/${esc(pe.handle.slice(1))}">${bread({ name: pe.name, photo: pe.photo })}</a><a class="th-cname" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a>${bdg(pe.badge)}<small>${pe.reason ? esc(pe.reason) : `${pe.followers.toLocaleString("en-IN")} followers${n ? ` · ${n} hosted` : ""}`}</small>${fBtn(pe.handle)}</div>`; }).join("")}</div>`;
 
   // The Love / Like / Curious tray
   let tray = null;
@@ -362,7 +362,7 @@ export function initScreens(k) {
     const tag = (t) => `<p class="pp-tag">${esc(t)}</p>`;
     const inviteBtn = `<p class="pp-invite"><button type="button" class="btn small" data-invite>Invite your friends</button></p>`;
     const show = (head, people) => { list.innerHTML = (head ? tag(head) : "") + people.map(row).join("") + inviteBtn; };
-    const known = () => PEOPLE.map((pe) => ({ name: pe.name, handle: pe.handle, badge: pe.badge }));
+    const known = () => PEOPLE.map((pe) => ({ name: pe.name, handle: pe.handle, badge: pe.badge, photo: pe.photo }));
     // Before a search: the people suggested to you. With the server: the answer is everyone it knows, not only the ones seen on this visit.
     const start = () => show("Find your friends, and their friends, and everyone else!", (base ? realPeople || [] : known()));
     let asked = 0, wait = 0; // only the newest search may draw
@@ -542,7 +542,7 @@ export function initScreens(k) {
   };
   const friendGroups = () => {
     const by = new Map();
-    (friendsFeed || []).forEach((it) => { if (!by.has(it.handle)) by.set(it.handle, { handle: it.handle, name: it.full_name || it.handle, items: [] }); by.get(it.handle).items.push(it); });
+    (friendsFeed || []).forEach((it) => { if (!by.has(it.handle)) by.set(it.handle, { handle: it.handle, name: it.full_name || it.handle, photo: it.avatar_url, items: [] }); by.get(it.handle).items.push(it); });
     return [...by.values()]; // already newest first, so friends come in order of their latest activity
   };
   const frWhen = (it) => [it.starts_on ? new Date(it.starts_on + "T00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short" }).replace(",", "") : "", it.venue || ""].filter(Boolean).join(" · ");
@@ -550,16 +550,16 @@ export function initScreens(k) {
     const groups = friendGroups(); if (!groups.length) return "";
     if (!frAuto) { frAuto = true; frOpen.add(groups[0].handle); }
     const fresh = (g) => Date.now() - Date.parse(g.items[0].at) < 864e5;
-    const bubbles = `<div class="fr-bubbles" role="toolbar" aria-label="Friends">${groups.map((g) => `<button type="button" class="fr-bub ${fresh(g) ? "new" : ""} ${frSel === g.handle ? "on" : ""}" data-frsel="${esc(g.handle)}" aria-pressed="${frSel === g.handle}" aria-label="${esc(g.name)}${fresh(g) ? ", new today" : ""}">${bread({ name: g.name })}${fresh(g) ? `<i class="fr-dot" aria-hidden="true"></i>` : ""}<span>${esc(g.name.split(" ")[0])}</span></button>`).join("")}
+    const bubbles = `<div class="fr-bubbles" role="toolbar" aria-label="Friends">${groups.map((g) => `<button type="button" class="fr-bub ${fresh(g) ? "new" : ""} ${frSel === g.handle ? "on" : ""}" data-frsel="${esc(g.handle)}" aria-pressed="${frSel === g.handle}" aria-label="${esc(g.name)}${fresh(g) ? ", new today" : ""}">${bread({ name: g.name, photo: g.photo })}${fresh(g) ? `<i class="fr-dot" aria-hidden="true"></i>` : ""}<span>${esc(g.name.split(" ")[0])}</span></button>`).join("")}
       <button type="button" class="fr-bub add" data-people aria-label="Find people"><span class="fr-plus">${ic("plus", "1.4em")}</span><span>Find</span></button><button type="button" class="fr-bub add fr-inv" data-invite aria-label="Invite friends"><span class="fr-plus">${ic("userplus", "1.4em")}</span><span>Invite</span></button></div>`;
     const shown = frSel ? groups.filter((g) => g.handle === frSel) : groups;
     const rows = shown.map((g) => { const open = frOpen.has(g.handle);
-      return `<section class="fr-group ${open ? "open" : ""}"><button type="button" class="fr-row" data-fropen="${esc(g.handle)}" aria-expanded="${open}"><span class="fr-av">${bread({ name: g.name })}</span>
+      return `<section class="fr-group ${open ? "open" : ""}"><button type="button" class="fr-row" data-fropen="${esc(g.handle)}" aria-expanded="${open}"><span class="fr-av">${bread({ name: g.name, photo: g.photo })}</span>
         <span class="fr-sum"><b>${esc(g.name)}</b><small>${esc(summary(g.items))}</small></span><span class="fr-chev" aria-hidden="true">${ic("chev", "1em")}</span></button>
         ${open ? `<ul class="fr-items">${g.items.map((it) => `<li><a class="fr-hit" href="#/e/db-${esc(it.event_id)}"><span class="fr-top"><span class="fr-verb">${VERB[it.kind](it.type)}</span><span class="fr-ago">${it.kind === "hosting" ? "posted " : ""}${frAgo(it.at)}</span></span><span class="fr-ev">${esc(it.title || "an event")}</span>${frWhen(it) ? `<span class="fr-where">${esc(frWhen(it))}</span>` : ""}${it.text ? `<span class="fr-quote">"${esc(it.text)}"</span>` : ""}</a></li>`).join("")}<li class="fr-prof"><a class="btn small fr-btn" href="#/u/${esc(g.handle)}">See ${esc(g.name.split(" ")[0])}'s profile →</a></li></ul>` : ""}</section>`; }).join("");
     return bubbles + `<div class="fr-list">${rows}</div>`;
   };
-  const friendItem = (it) => `<article class="fr-item"><a class="fr-av" href="#/u/${esc(it.handle)}">${bread({ name: it.full_name || it.handle })}</a>
+  const friendItem = (it) => `<article class="fr-item"><a class="fr-av" href="#/u/${esc(it.handle)}">${bread({ name: it.full_name || it.handle, photo: it.avatar_url })}</a>
       <div class="fr-body"><p><a class="th-name" href="#/u/${esc(it.handle)}">${esc(it.full_name || it.handle)}</a> ${VERB[it.kind](it.type)} <a href="#/e/db-${esc(it.event_id)}"><b>${esc(it.title || "an event")}</b></a> <small>${frAgo(it.at)}</small></p>
       ${it.text ? `<p class="fr-text">${esc(it.text)}</p>` : ""}</div></article>`;
   function renderFeed() {
@@ -858,7 +858,7 @@ export function initScreens(k) {
     document.title = `${plan.title} — PeanutButterJelly.fun`;
     const [day, time] = String(plan.when).split("·").map((x) => x.trim()), acc = sample && planState(sample.id) === "accepted", left = Math.max(0, plan.spots - (acc ? 1 : 0));
     const hostName = pe ? pe.name : me.name || "You", first = esc(hostName.split(" ")[0]);
-    const hostRow = pe ? `<a class="ep-hav" href="#/u/${esc(pe.handle.slice(1))}">${bread({ name: pe.name })}</a><span><span class="ep-nm"><a class="th-name" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a>${fBtn(pe.handle)}</span><span class="ep-idrow"><small>${esc(pe.handle)}</small>${bdg(pe.badge)}</span></span>`
+    const hostRow = pe ? `<a class="ep-hav" href="#/u/${esc(pe.handle.slice(1))}">${bread({ name: pe.name, photo: pe.photo })}</a><span><span class="ep-nm"><a class="th-name" href="#/u/${esc(pe.handle.slice(1))}">${esc(pe.name)}</a>${fBtn(pe.handle)}</span><span class="ep-idrow"><small>${esc(pe.handle)}</small>${bdg(pe.badge)}</span></span>`
       : `<a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(hostName)}</b><small>Planned by you</small></span>`;
     const note = sample ? `<span class="ep-left"><span data-left="${esc(sample.id)}">${left}</span> spot${left === 1 ? "" : "s"} left · ${first} says yes, then the group chat opens</span>` : `<span class="ep-left">${plan.spots ? plan.spots + " spot" + (plan.spots === 1 ? "" : "s") + " · " : ""}You'll get a request when someone taps I'm in</span>`;
     app.innerHTML = `<a class="back" href="#/" data-back>← Back to the thread</a>
@@ -894,7 +894,7 @@ export function initScreens(k) {
       fetch(`${API}/api/people/${encodeURIComponent(slug)}`).then((r) => (r.ok ? r.json() : null))
         .then((p) => { members.set(key, p); if (p && app.isConnected && location.hash.toLowerCase().startsWith("#/u/" + key)) renderPerson(slug); }).catch(() => {});
     }
-    const avatar = mem ? safeImg(mem.avatar_url) : "";
+    const avatar = safeImg(mem ? mem.avatar_url : pe.photo);
     // a host known only from their list of events has no bio or join date yet: their profile answer has both
     const bio = pe.bio || mem?.about || "", joined = pe.joined || joinedOn(mem?.created_at);
     const area = pe.area || (mem?.city && mem.city !== "Mumbai" ? mem.city : "");

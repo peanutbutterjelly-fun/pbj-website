@@ -49,12 +49,15 @@ export function addPerson(h) {
   const handle = "@" + h.handle;
   let pe = personBy(handle);
   if (!pe) { pe = { handle, name: h.full_name || h.name || h.handle, badge: badgeOf(h.badge), area: h.city && h.city !== "Mumbai" ? h.city : "", joined: joinedOn(h.joined), followers: 0, following: 0, bio: h.about || "", attended: [], real: true }; PEOPLE.push(pe); }
+  if (h.avatar_url !== undefined) pe.photo = h.avatar_url || ""; // their latest picture, or none
   return pe;
 }
 export function addHost(eventKey, h) {
   if (!h?.handle) return "";
   const handle = "@" + h.handle;
-  if (!personBy(handle)) PEOPLE.push({ handle, name: h.name || h.handle, badge: badgeOf(h.badge), area: h.city && h.city !== "Mumbai" ? h.city : "", joined: h.joined || "", followers: 0, following: 0, bio: h.about || "", attended: [], real: true });
+  let pe = personBy(handle);
+  if (!pe) PEOPLE.push(pe = { handle, name: h.name || h.handle, badge: badgeOf(h.badge), area: h.city && h.city !== "Mumbai" ? h.city : "", joined: h.joined || "", followers: 0, following: 0, bio: h.about || "", attended: [], real: true });
+  if (h.avatar_url !== undefined) pe.photo = h.avatar_url || "";
   HOST_OF[eventKey] = handle;
   return handle;
 }
