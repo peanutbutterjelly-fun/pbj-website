@@ -261,3 +261,20 @@ def test_a_plans_guest_gets_no_door_code(api):
     c.post(f"/api/events/{eid}/guests/{guests(c, host, eid)[0]['ticket_id']}/accept", headers=token(host))
     me = c.get(f"/api/events/{eid}/rsvp", headers=token(fan)).json()["me"]
     assert me["ticket"] == "going" and me["code"] is None
+
+
+def test_auto_approve_lets_many_in_at_once(api):
+    c, pg = api
+    host = person(pg, "planner_many")
+    people = [person(pg, f"pr9_{i}") for i in range(6)]
+    eid = event(pg, host, kind="guestlist", qty=4)
+    for p in people:
+        ask(c, eid, p)
+    c.put(f"/api/events/{eid}/auto-approve", json={"on": True}, headers=token(host))
+    g = by_handle(c, host, eid)
+    assert [g[f"pr9_{i}"]["status"] for i in range(6)] == ["going"] * 4 + ["waitlist"] * 2  # oldest first
+    assert all(g[f"pr9_{i}"]["decided_at"] for i in range(4))
+    assert [kinds(c, p) for p in people] == [["accepted"]] * 4 + [["waitlisted"]] * 2
+    chats = [c.get("/api/me/tickets", headers=token(p)).json()[0]["chat_id"] for p in people]
+    assert len(set(chats[:4])) == 1 and chats[0] and chats[4:] == [None, None]
+    assert c.get(f"/api/chats/{chats[0]}", headers=token(host)).json()["members"] == 5
