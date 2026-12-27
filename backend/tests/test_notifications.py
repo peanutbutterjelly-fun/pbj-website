@@ -167,3 +167,24 @@ def test_the_switches_save_to_the_account(api):
     r = c.patch("/api/me", json={"notify_reminders": False, "notify_friends": False}, headers=token(me)).json()
     assert (r["notify_reminders"], r["notify_friends"], r["notify_event_alerts"]) == (False, False, True)
     assert c.patch("/api/me", json={"notify_reminders": None}, headers=token(me)).json()["notify_reminders"] is False  # null is ignored
+
+
+def test_each_job_is_saved_as_it_finishes(monkeypatch):
+    saved = []
+
+    class Db:
+        def commit(self):
+            saved.append("commit")
+
+    def alerts(_db):
+        saved.append("alerts")
+
+    def fails(_db):
+        saved.append("reminders")
+        raise RuntimeError("boom")
+
+    monkeypatch.setattr(notifier, "announce_new_events", alerts)
+    monkeypatch.setattr(notifier, "send_reminders", fails)
+    with pytest.raises(RuntimeError):
+        notifier.run_jobs(Db())
+    assert saved == ["alerts", "commit", "reminders"]  # the alerts were saved before the next job began
