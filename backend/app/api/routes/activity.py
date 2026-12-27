@@ -423,10 +423,11 @@ def friends_feed(user: LoggedIn, db: Db) -> dict:
     "events I went to" setting allows followers, and their comments on events."""
     rows = db.execute(
         """
-        with fol as (select p.id, p.handle, p.full_name, p.avatar_url, p.badge, p.public_profile, p.attended_visibility
+        -- "not materialized": otherwise Postgres builds the list of every public event first, however few people you follow
+        with fol as not materialized (select p.id, p.handle, p.full_name, p.avatar_url, p.badge, p.public_profile, p.attended_visibility
                      from public.follows f join public.profiles p on p.id = f.followee_id
                      where f.follower_id = %(me)s and p.handle is not null),
-        live as (select id, host_id, data->>'title' as title, data->>'type' as type, data->>'venue' as venue, starts_on, created_at,
+        live as not materialized (select id, host_id, data->>'title' as title, data->>'type' as type, data->>'venue' as venue, starts_on, created_at,
                         coalesce(ends_on, starts_on) >= (now() at time zone 'Asia/Kolkata')::date as coming
                  from public.events where status <> 'draft' and hidden_at is null)
         select * from (
