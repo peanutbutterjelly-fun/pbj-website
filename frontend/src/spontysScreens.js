@@ -1,7 +1,7 @@
 // Spontys dashboard screens: For You feed, Search, Messages and the "+" menu (modelled on Corner's app, see INSPIRATION.md).
 // The events come from src/eventsData.js (the same sample lineup as the Events tab). Hosts, lists and "what you missed" are built from them.
 // Nothing is sent anywhere yet: saves, likes and follows are kept in this browser (localStorage).
-import { fetchMyChatEvents } from "./eventsStore.js";
+import { fetchMyChatEvents, lastDayOf } from "./eventsStore.js";
 import { openComments, commentsSection } from "./comments.js";
 import { needVerified } from "./verify.js";
 import { openPost, myPosts, TYPES, shortDate, postsLive, postsFor, morePosts, postNote, eventHref, openPhotos } from "./spontysPost.js";
@@ -106,7 +106,8 @@ export function initScreens(k) {
     goneWanted.clear();
     ids.forEach((id) => goneCovers.set(id, ""));
     fetchMyChatEvents(ids).then((rows) => {
-      rows.forEach((r) => { goneCovers.set(r.id, r.images?.[0] || ""); goneEnds.set(r.id, r.dateTo || r.dateFrom || ""); });
+      // lastDayOf counts repeat dates, and gives "" for a postponed event, which is not past
+      rows.forEach((r) => { goneCovers.set(r.id, r.images?.[0] || ""); goneEnds.set(r.id, lastDayOf(r)); });
       app.querySelectorAll("[data-gonepast]").forEach((el) => { el.hidden = !isOver(el.dataset.gonepast); });
       app.querySelectorAll("[data-gonecover]").forEach((el) => {
         const url = safeImg(goneCovers.get(el.dataset.gonecover) || "");
