@@ -91,6 +91,8 @@ def questions_for(db: Connection, chat_id: UUID, user_id: UUID, host: bool) -> l
     """The chat's questions, oldest first, as this person may see them."""
     rows = db.execute(
         "select id, body, options, allow_note, created_at, closed_at from public.chat_questions where chat_id = %s order by id", (chat_id,)).fetchall()
+    if not rows:  # most chats never have one
+        return []
     answers = db.execute(
         """select a.question_id, a.user_id, a.choice, a.note, p.handle, p.full_name
            from public.chat_answers a join public.chat_questions q on q.id = a.question_id join public.profiles p on p.id = a.user_id
