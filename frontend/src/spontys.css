@@ -2166,7 +2166,7 @@ button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
 
 /* Notifications: the heading is centred on the whole screen; the plain back arrow (like the settings pages) sits over the left edge */
 .fd-top.msg:has(.nt-back) h1 { grid-column: 1 / -1; grid-row: 1; }
-.fd-top.msg .nt-back { grid-column: 1; grid-row: 1; z-index: 1; border: 0; background: none; width: 2.6em; height: 2.6em; margin-left: -0.6em; }
+.fd-top.msg .nt-back { justify-self: start; grid-column: 1; grid-row: 1; z-index: 1; border: 0; background: none; width: 2.6em; height: 2.6em; margin-left: -0.6em; }
 /* "You" (Messages): the same, with the find-people button over the right edge */
 .fd-top.msg:has(> [data-people]) h1 { grid-column: 1 / -1; grid-row: 1; }
 .fd-top.msg > [data-people] { grid-column: 3; grid-row: 1; justify-self: end; z-index: 1; }
