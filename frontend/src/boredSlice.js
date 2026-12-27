@@ -59,4 +59,25 @@ const SVG = drawing();
 
 /** The whole empty state: drawing, headline and one line under it. */
 // "bs-wrap" lets a longer line wrap; "bs-sm" is the small one for a section inside a page.
-export const boredSlice = (title, text, size = "") => `<div class="bs${size ? ` ${size}` : ""}">${SVG}<h2 class="fd-h${size === "bs-sm" ? "" : " cut"}">${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}</div>`;
+export const boredSlice = (title, text, size = "") => `<div class="bs${size ? ` ${size}` : ""}">${SVG}<h2 class="fd-h${size.startsWith("bs-sm") ? "" : " cut"}">${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}</div>`;
+
+// ".bs-fill" sits in the middle of whatever empty space it is in: it grows down to the bottom bar (or the end of
+// its scrolling column) and centres itself there. Where there's no room to spare it simply keeps its own height.
+const fill = () => document.querySelectorAll(".bs-fill").forEach((el) => {
+  el.style.minHeight = "";
+  if (!el.offsetParent) return;
+  let box = el.parentElement;
+  while (box && box !== document.body && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  const inner = box && box !== document.body && box !== document.documentElement ? box : null;
+  const nav = [...document.querySelectorAll("nav")].map((n) => n.getBoundingClientRect()).find((r) => r.height && r.top > innerHeight * 0.6);
+  const top = el.getBoundingClientRect().top + (inner ? inner.scrollTop : scrollY);
+  const end = Math.min(inner ? inner.getBoundingClientRect().bottom : innerHeight, nav ? nav.top : innerHeight);
+  el.style.minHeight = `${Math.max(0, Math.floor(end - top - 16))}px`;
+});
+if (typeof document !== "undefined") {
+  let due = 0;
+  const soon = () => { due ||= requestAnimationFrame(() => { due = 0; fill(); }); };
+  new MutationObserver(soon).observe(document.documentElement, { childList: true, subtree: true });
+  addEventListener("resize", soon);
+  addEventListener("load", soon);
+}
