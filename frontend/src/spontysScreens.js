@@ -207,7 +207,7 @@ export function initScreens(k) {
     const local = chip ? "" : mineFeed();
     if (!c) return `<div class="fd-feed a">${local}<p class="sp-sub fd-empty">Loading posts…</p></div>`;
     const items = list.map(ownPost);
-    if (!items.length && !local) return `<div class="fd-feed a">${c.failed || chip ? `<p class="sp-sub fd-empty">${c.failed ? "Couldn't load posts. Check your connection and try again." : "Nothing matches that yet. Try another tag."}</p>` : boredSlice("All quiet in Mumbai", "Got a hidden gem? Tap + and share it.")}</div>`;
+    if (!items.length && !local) return `<div class="fd-feed a">${c.failed || chip ? (c.failed ? `<p class="sp-sub fd-empty">Couldn't load posts. Check your connection and try again.</p>` : boredSlice("Nothing matches yet", "Try another tag.")) : boredSlice("All quiet in Mumbai", "Got a hidden gem? Tap + and share it.")}</div>`;
     return `<div class="fd-feed a">${local}${items.slice(0, 3).join("")}</div><div class="fd-feed b">${items.slice(3).join("")}${moreBtn("foryou", c)}</div>`;
   };
   /** Report a real post to the PBJ team (the back office's Reports list). */
@@ -362,7 +362,7 @@ export function initScreens(k) {
     const row = (p) => { const on = isF(p.handle); return `<div class="pp-row"><a class="pp-av" href="#/u/${esc(p.handle.slice(1))}" data-close>${bread({ name: p.name, photo: p.photo })}</a><a class="pp-who" href="#/u/${esc(p.handle.slice(1))}" data-close><b>${esc(p.name)}</b><small>${esc(p.handle)}</small>${p.private ? `<small class="pp-role">Private account</small>` : badgeOf(p.badge) ? `<small class="pp-role">${esc(BADGES[badgeOf(p.badge)].label)}</small>` : ""}</a><button type="button" class="pp-follow ${on ? "on" : ""}" data-h="${esc(p.handle)}" aria-pressed="${on}">${on ? "Following" : "Follow"}</button></div>`; };
     const tag = (t) => `<p class="pp-tag">${esc(t)}</p>`;
     const inviteBtn = `<p class="pp-invite"><button type="button" class="btn small" data-invite>Invite your friends</button></p>`;
-    const show = (head, people) => { list.innerHTML = (head ? tag(head) : "") + people.map(row).join("") + inviteBtn; };
+    const show = (head, people) => { const none = head === "No one by that name yet."; list.innerHTML = (none ? boredSlice("No one by that name", "Check the spelling, or invite them.", "bs-sm") : head ? tag(head) : "") + people.map(row).join("") + inviteBtn; };
     const known = () => PEOPLE.map((pe) => ({ name: pe.name, handle: pe.handle, badge: pe.badge, photo: pe.photo }));
     // Before a search: the people suggested to you. With the server: the answer is everyone it knows, not only the ones seen on this visit.
     const start = () => show("Find your friends, and their friends, and everyone else!", (base ? realPeople || [] : known()));
@@ -409,7 +409,7 @@ export function initScreens(k) {
       <div class="pp-list" aria-live="polite"><p class="pp-tag">Loading…</p></div></div>`;
     document.body.append(back);
     const letters = k.cut ? k.cut(back) : [];
-    const list = back.querySelector(".pp-list"), say = (t) => { list.innerHTML = `<p class="pp-tag">${esc(t)}</p>`; };
+    const list = back.querySelector(".pp-list"), say = (t) => { list.innerHTML = /^(No |Not )/.test(t) ? boredSlice(t.replace(/\.$/, ""), "", "bs-sm") : `<p class="pp-tag">${esc(t)}</p>`; };
     const close = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => { letters.forEach((l) => l.dispose()); back.remove(); }, 200); };
     const onKey = (e) => { if (e.key === "Escape") close(); };
     document.addEventListener("keydown", onKey);
@@ -593,8 +593,8 @@ export function initScreens(k) {
       const mine = posts.filter((po) => fol.includes(po.by)), real = feedOf("friends");
       const body = live
         ? (!signed ? signInCard("Your friends' posts land here") : !real.c ? loadingLine
-          : real.list.map(ownPost).join("") + moreBtn("friends", real.c) || (friendsFeed?.length ? "" : `<p class="sp-sub fd-empty">${real.c.failed ? "Couldn't load posts. Check your connection and try again." : "Nothing new from the people you follow yet. Follow a few people and their posts will land here."}</p>`))
-        : thread(mine) || (friendsFeed?.length ? "" : `<p class="sp-sub fd-empty">${fol.length ? "Nothing new from the people you follow yet." : "Nothing here yet. Follow a few people and their posts will land here."}</p>`);
+          : real.list.map(ownPost).join("") + moreBtn("friends", real.c) || (friendsFeed?.length ? "" : (real.c.failed ? `<p class="sp-sub fd-empty">Couldn't load posts. Check your connection and try again.</p>` : boredSlice("Nothing new yet", "Follow a few people and their posts will land here.", "bs-wrap"))))
+        : thread(mine) || (friendsFeed?.length ? "" : boredSlice(fol.length ? "Nothing new yet" : "Nothing here yet", "Follow a few people and their posts will land here.", "bs-wrap"));
       app.innerHTML = head + `<div class="fd-cols"><div class="fd-main"><section class="fd-pbjnote ${fol.length ? "has-fol" : ""}"><div class="fd-av">${bread({ name: "PB" })}</div><p>${fol.length ? "Posts from the people you follow." : "PBJ is your first friend. Follow hosts and planners and their posts show up here."}</p><button type="button" class="btn small" data-invite>Invite friends</button>${findLink}</section>
         <div class="fr-wrap" aria-live="polite">${friendsFeed === null ? "" : friendsBlock()}</div>
         <div class="fd-feed b">${body}</div></div>
@@ -604,10 +604,10 @@ export function initScreens(k) {
       <div class="fd-cols"><div class="fd-main">
       ${chip ? "" : ev.askCard()}
       ${chip ? "" : ch.updatesCard()}
-      ${(!chip || chip === "listed") && ups.some((e) => e.real) ? `<div class="fd-row fd-listed-row"><h2 class="fd-h cut fd-listed">Just listed</h2>${chip === "listed" ? "" : `<button type="button" class="fd-link" data-listed>view all</button>`}</div><div class="fd-listed-list">${listedNow.length ? listedNow.map(listedRow).join("") : `<p class="sp-sub">Nothing new from hosts yet. Check back soon.</p>`}</div>` : ""}
+      ${(!chip || chip === "listed") && ups.some((e) => e.real) ? `<div class="fd-row fd-listed-row"><h2 class="fd-h cut fd-listed">Just listed</h2>${chip === "listed" ? "" : `<button type="button" class="fd-link" data-listed>view all</button>`}</div><div class="fd-listed-list">${listedNow.length ? listedNow.map(listedRow).join("") : boredSlice("Nothing new yet", "Check back soon for new events from hosts.", "bs-sm")}</div>` : ""}
       ${chip === "listed" ? "" : `<h2 class="fd-h cut fd-new">${chip ? esc(chip) + " for you" : "New for you"}</h2>
       ${chipEvents.length ? `<div class="fd-listed-list">${chipEvents.map(listedRow).join("")}</div>` : ""}
-      ${live ? (chipEvents.length && !feedOf("foryou").list.length ? "" : feedBlock(feedOf("foryou"), signed, chip)) : `<div class="fd-feed a">${chip === "trending" ? "" : mineFeed((po) => inChip(po, po.at))}${thread(posts.slice(0, 3)) || (chipEvents.length ? "" : `<p class="sp-sub">Nothing matches that yet. Try another tag.</p>`)}</div>`}
+      ${live ? (chipEvents.length && !feedOf("foryou").list.length ? "" : feedBlock(feedOf("foryou"), signed, chip)) : `<div class="fd-feed a">${chip === "trending" ? "" : mineFeed((po) => inChip(po, po.at))}${thread(posts.slice(0, 3)) || (chipEvents.length ? "" : boredSlice("Nothing matches yet", "Try another tag."))}</div>`}
       <div class="fd-feed b">${thread(posts.slice(3))}</div>`}
       </div><aside class="fd-side">
       <section class="sp-card fd-invite"><div class="fd-bread">${bread({ name: "PB" })}</div><h2>Have friends with good taste?</h2><button type="button" class="btn" data-invite>${ic("send", "1.2em")} Invite them</button>${findLink}</section>

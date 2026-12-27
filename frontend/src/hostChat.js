@@ -1,3 +1,4 @@
+import { boredSlice } from "./boredSlice.js";
 import { lastDayOf } from "./eventsStore.js";
 import { safeImg } from "./spontysStore.js";
 // Run an event's or a plan's group chat from inside the host dashboard.
@@ -110,7 +111,7 @@ export function renderHostChat(k, ev, startTab) {
   const guestRows = (c) => {
     const all = appPeople(c, plan), q = query.trim().toLowerCase();
     const list = all.filter((a) => (filter === "all" || (filter === "in" ? a.checkedIn : !a.checkedIn)) && (!q || [a.name, a.contact, a.code].join(" ").toLowerCase().includes(q)));
-    return list.length ? `<ul class="hc-reqs">${list.map((a) => personRow(esc, plan ? { ...a, code: "" } : a, doorShut(ev) ? "" : a.checkedIn ? "Undo" : "Check in")).join("")}</ul>` : `<p class="hc-none">${all.length ? "No one matches." : "Nobody yet."}</p>`;
+    return list.length ? `<ul class="hc-reqs">${list.map((a) => personRow(esc, plan ? { ...a, code: "" } : a, doorShut(ev) ? "" : a.checkedIn ? "Undo" : "Check in")).join("")}</ul>` : boredSlice(all.length ? "No one matches" : "Nobody yet", "", "bs-sm");
   };
   const progress = (c) => { const all = appPeople(c, plan), n = all.filter((a) => a.checkedIn).length; return meter(n, all.length, "checked in", doorShut(ev) ? "didn't check in" : "to go"); };
 
@@ -126,14 +127,14 @@ export function renderHostChat(k, ev, startTab) {
         <form id="hc-upd"><fieldset${lock}><h3 class="hc-lab">Your message</h3><textarea name="t" maxlength="600" placeholder="What does everyone need to know?" aria-label="Your update"></textarea>
         <h3 class="hc-lab">Who gets it</h3>${reachStrip(c)}
         <div class="hc-row"><small><span id="hc-un">0</span>/600</small><button type="submit" class="btn small">Send update</button></div></fieldset></form></section>`}
-        <section class="card hc-card"><h2>Your updates</h2><p class="hc-sub">What you've sent. ${apiReady() ? "" : "Pin, edit or withdraw any of it."}</p>${mine.length ? `<ul class="hc-log">${(logAll ? mine : mine.slice(0, 4)).map((m) => logRow(c, m)).join("")}</ul>${mine.length > 4 ? `<button type="button" class="hc-link hc-toggle" data-logmore>${logAll ? "Show fewer" : `Show ${mine.length - 4} earlier`}</button>` : ""}` : `<p class="hc-none">${done ? "No updates were sent." : "Nothing sent yet. Your first update starts the conversation."}</p>`}
+        <section class="card hc-card"><h2>Your updates</h2><p class="hc-sub">What you've sent. ${apiReady() ? "" : "Pin, edit or withdraw any of it."}</p>${mine.length ? `<ul class="hc-log">${(logAll ? mine : mine.slice(0, 4)).map((m) => logRow(c, m)).join("")}</ul>${mine.length > 4 ? `<button type="button" class="hc-link hc-toggle" data-logmore>${logAll ? "Show fewer" : `Show ${mine.length - 4} earlier`}</button>` : ""}` : boredSlice(done ? "No updates were sent" : "Nothing sent yet", done ? "" : "Your first update starts the conversation.", "bs-sm")}
         ${auto.length ? `<button type="button" class="hc-link hc-toggle" data-auto aria-expanded="${showAuto}">${showAuto ? "Hide" : "Show"} automatic activity (${auto.length})</button>${showAuto ? `<p class="hc-sub hc-sub-s">Posted by PBJ, not by you. These can't be edited.</p><ul class="hc-auto">${auto.map((m) => `<li><span>${esc(m.text)}</span><small>${ago(m.at)}</small></li>`).join("")}</ul>` : ""}` : ""}</section>
         </div>`;
     },
     question(c) {
       const oq = openQuestion(c), closedQs = (c.questions || []).filter((q) => q.status === "closed").reverse();
       if (closed) { const all = (c.questions || []).slice().reverse();
-        return `${banner()}<section class="card hc-card"><h2>Questions asked</h2>${all.length ? all.map((q) => `<div class="hc-pq"><b>${esc(q.text)}</b>${results(c, q)}</div>`).join("") : `<p class="hc-none">No questions were asked.</p>`}</section>`; }
+        return `${banner()}<section class="card hc-card"><h2>Questions asked</h2>${all.length ? all.map((q) => `<div class="hc-pq"><b>${esc(q.text)}</b>${results(c, q)}</div>`).join("") : boredSlice("No questions were asked", "", "bs-sm")}</section>`; }
       return `${banner()}<section class="card hc-card"><h2>Quick question</h2><p class="hc-sub">Ask the group one question with tap-to-answer options.</p>
         ${oq ? `<p class="hc-q"><b>${esc(oq.text)}</b></p>${results(c, oq, `<button type="button" class="btn small ghost" id="hc-close"${lock}>Close the question</button>`)}`
           : `<form id="hc-q"><fieldset${lock}><input name="q" maxlength="140" placeholder="Your question" aria-label="Your question" value="${esc(qText)}" />
@@ -148,12 +149,12 @@ export function renderHostChat(k, ev, startTab) {
       replyIds.clear(); // a fresh reply box starts empty
       const pend = pendingDoubts(c), who = (h) => c.members.find((m) => m.handle === h)?.name || h;
       if (closed) { const all = (c.doubts || []).slice().reverse();
-        return `${banner()}<section class="card hc-card"><h2>Doubts</h2>${all.length ? `<ul class="hc-dl">${all.map((d) => `<li><div class="hc-dq"><b>${esc(who(d.from))}</b> <i>${ago(d.at)}</i><em>${esc(d.text)}</em></div></li>`).join("")}</ul>` : `<p class="hc-none">No doubts were sent.</p>`}</section>`; }
+        return `${banner()}<section class="card hc-card"><h2>Doubts</h2>${all.length ? `<ul class="hc-dl">${all.map((d) => `<li><div class="hc-dq"><b>${esc(who(d.from))}</b> <i>${ago(d.at)}</i><em>${esc(d.text)}</em></div></li>`).join("")}</ul>` : boredSlice("No doubts were sent", "", "bs-sm")}</section>`; }
       return `${banner()}<section class="card hc-card"><h2>Last-minute doubts</h2><p class="hc-sub">Private questions from people ${done ? "who were going" : "going"}. Only you see them.</p>
         ${pend.length ? `<p class="hc-note">Press Answer to reply to a doubt. Everyone gets the same update.</p>
           <ul class="hc-dl">${pend.map((d) => `<li data-doubt="${esc(d.id)}"><div class="hc-dq"><b>${esc(who(d.from))}</b> <i>${ago(d.at)}</i><em>${esc(d.text)}</em></div><span class="hc-acts"><button type="button" class="hc-link" data-dismiss="${esc(d.id)}"${lock}>Set aside</button><button type="button" class="btn small" data-reply="${esc(d.id)}" aria-pressed="false"${lock}>Answer</button></span></li>`).join("")}</ul>
           <form id="hc-ans"><fieldset${lock}><textarea name="a" maxlength="600" placeholder="Your update for everyone" aria-label="Your update for everyone"></textarea><p class="hc-err" id="hc-aerr" role="alert" hidden></p><div class="hc-row"><small><span id="hc-an">0</span>/600</small><button type="submit" class="btn small">Post update to everyone</button></div></fieldset></form>`
-          : `<p class="hc-none">${done ? "No doubts waiting." : "No doubts yet."}</p>`}</section>`;
+          : boredSlice(done ? "No doubts waiting" : "No doubts yet", "", "bs-sm")}</section>`;
     },
     guests(c) {
       const all = appPeople(c, plan);
@@ -171,10 +172,10 @@ export function renderHostChat(k, ev, startTab) {
         ${cap ? `<div class="hc-meter"><div class="hc-meter-top"><b>${acc.length} of ${cap} spots filled</b><span>${isOver(ev) ? "" : `${left} left`}</span></div><div class="hc-prog" role="img" aria-label="${acc.length} of ${cap} spots filled"><span style="width:${Math.min(100, Math.round((acc.length / cap) * 100))}%"></span></div></div>` : isOver(ev) ? "" : `<p class="hc-banner"><b>Important:</b> Set the number of spots in the Tickets step first. Accept is off until then.</p>`}
         <div class="hc-cols">
           <div><h3 class="hc-lab">${isOver(ev) ? "Never answered" : "Waiting for your decision"} (${pend.length})</h3>
-            ${pend.length ? `<ul class="hc-reqs">${pend.map((q) => who(q, `${apiReady() ? "Asked" : "ID verified · asked"} ${ago(q.at)}${q.note ? " · “" + esc(q.note) + "”" : ""}`, `<span class="hc-acts"><button type="button" class="btn small ghost" data-dec="${esc(q.id)}"${lock}>Decline</button><button type="button" class="btn small" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Accept</button></span>`)).join("")}</ul>${left ? "" : `<p class="hc-note hc-full">The plan is full. Remove someone to make room.</p>`}` : `<p class="hc-none">${isOver(ev) ? "Nobody was left waiting." : "No one is waiting. New requests show up here."}</p>`}
+            ${pend.length ? `<ul class="hc-reqs">${pend.map((q) => who(q, `${apiReady() ? "Asked" : "ID verified · asked"} ${ago(q.at)}${q.note ? " · “" + esc(q.note) + "”" : ""}`, `<span class="hc-acts"><button type="button" class="btn small ghost" data-dec="${esc(q.id)}"${lock}>Decline</button><button type="button" class="btn small" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Accept</button></span>`)).join("")}</ul>${left ? "" : `<p class="hc-note hc-full">The plan is full. Remove someone to make room.</p>`}` : boredSlice(isOver(ev) ? "Nobody was left waiting" : "No one is waiting", isOver(ev) ? "" : "New requests show up here.", "bs-sm")}
             ${wait.length ? `<h3 class="hc-lab hc-wl">Waiting list (${wait.length})</h3>${isOver(ev) ? "" : `<p class="hc-note">The plan is full. When a spot opens, ${auto ? "the first person joins automatically" : "the first person moves up to your decision list"}.</p>`}<ol class="hc-reqs">${wait.map((q, i) => who(q, `#${i + 1} in line · asked ${ago(q.at)}`, `<span class="hc-acts"><button type="button" class="btn small ghost" data-dec="${esc(q.id)}"${lock}>Decline</button><button type="button" class="btn small" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Accept</button></span>`)).join("")}</ol>` : ""}</div>
           <div><h3 class="hc-lab">Accepted (${acc.length})</h3>
-            ${acc.length ? `<ul class="hc-reqs">${acc.map((q) => who(q, "", `<button type="button" class="hc-link" data-rem="${esc(q.id)}"${lock}>Remove</button>`)).join("")}</ul>` : `<p class="hc-none">${done ? "Nobody was accepted." : "No one yet."}</p>`}
+            ${acc.length ? `<ul class="hc-reqs">${acc.map((q) => who(q, "", `<button type="button" class="hc-link" data-rem="${esc(q.id)}"${lock}>Remove</button>`)).join("")}</ul>` : boredSlice(done ? "Nobody was accepted" : "No one yet", "", "bs-sm")}
             ${dec.length ? `<h3 class="hc-lab hc-wl">Declined (${dec.length})</h3><ul class="hc-reqs">${dec.map((q) => who(q, "", `<span class="hc-acts"><button type="button" class="btn small ghost" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Let them in</button></span>`)).join("")}</ul>` : ""}</div>
         </div></section>`;
     },
@@ -332,7 +333,7 @@ export function renderCheckIn(k, ev) {
     const c = chatById(id), all = appPeople(c, isPlan(ev)), n = all.filter((a) => a.checkedIn).length, q = search.value.trim().toLowerCase();
     app.querySelector("#ci-prog").innerHTML = `<div class="hc-meter"><div class="hc-meter-top"><b>${n} of ${all.length} checked in</b><span>${all.length - n} still to come</span></div><div class="hc-prog" role="img" aria-label="${n} of ${all.length} checked in"><span style="width:${all.length ? Math.round((n / all.length) * 100) : 0}%"></span></div></div>`;
     const rows = all.filter((a) => !q || [a.name, a.contact, a.code].join(" ").toLowerCase().includes(q)).sort((a, b) => (a.checkedIn ? 1 : 0) - (b.checkedIn ? 1 : 0) || a.name.localeCompare(b.name));
-    listEl.innerHTML = rows.length ? `<ul class="hc-reqs">${rows.map((a) => personRow(esc, isPlan(ev) ? { ...a, code: "" } : a, a.checkedIn ? "Undo" : "Check in")).join("")}</ul>` : `<p class="hc-none">${all.length ? "No one matches." : "No guests yet. Guests appear here once they have tickets."}</p>`;
+    listEl.innerHTML = rows.length ? `<ul class="hc-reqs">${rows.map((a) => personRow(esc, isPlan(ev) ? { ...a, code: "" } : a, a.checkedIn ? "Undo" : "Check in")).join("")}</ul>` : boredSlice(all.length ? "No one matches" : "No guests yet", all.length ? "" : "Guests appear here once they have tickets.", "bs-sm");
   };
   const say = (cls, text) => { res.className = "ci-result " + cls; res.textContent = text; };
   form.addEventListener("submit", (e) => { e.preventDefault(); const v = form.c.value.trim(); if (!v) { form.c.focus(); return; }

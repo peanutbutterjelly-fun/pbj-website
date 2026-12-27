@@ -3,6 +3,7 @@
 //   Hosted:   a host writes the event up: details, how it went, and photos. Everyone can open it on an event page and browse it.
 // The write-ups are kept in this browser (localStorage) for now. When signed in, their photos are uploaded to photo storage at a good
 // medium size; without sign-in they stay in the browser too, so they have to be made small.
+import { boredSlice } from "./boredSlice.js";
 import { EVENTS } from "./eventsData.js";
 import { openPhotos } from "./spontysPost.js";
 import { loadPastEvent } from "./pastEvent.js";
@@ -149,7 +150,7 @@ export function initEvents(k) {
       ${mine ? `<section class="sp-card ep-mine"><b>${MOODS.find((m) => m[0] === mine.mood)?.[1] || ""} ${MOODS.find((m) => m[0] === mine.mood)?.[2] || ""}</b>${mine.note ? `<p>${esc(mine.note)}</p>` : ""}<button type="button" class="fd-link" data-went="${esc(id)}">${mine.note ? "Edit" : "Add a note"}</button></section>` : ""}
       ${e.blurb || e.details ? `<h2 class="ep-h" data-ic="info">About</h2>${e.html && e.details ? `<div class="ep-text ep-about">${rich(e.html)}</div>` : `<p class="ep-text ep-full">${esc(e.details || e.blurb)}</p>`}` : ""}
       ${e.place ? `<h2 class="ep-h" data-ic="pin">Where</h2><div class="ep-place"><span><b>${esc(e.place.name)}</b>${e.place.address ? `<small>${esc(e.place.address)}</small>` : ""}</span><a class="btn small ghost" href="${esc(e.place.directions)}" target="_blank" rel="noopener noreferrer">Get directions</a></div>` : ""}
-      ${past ? `<h2 class="ep-h" data-ic="star">How it went</h2>${recap ? `<p class="ep-text${e.real && !e.mine ? " ep-full" : ""}">${esc(recap.summary)}</p>${recap.best ? `<p class="ep-best">⭐ Best moment: ${esc(recap.best)}</p>` : ""}${recap.link ? `<div class="ep-link"><a href="${esc(recap.link)}" target="_blank" rel="noopener noreferrer">See the original event ↗</a></div>` : ""}${recap.photos?.length ? `<div class="ep-gal${recap.photos.length > 3 ? " has-more" : ""}">${recap.photos.slice(0, 3).map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo"><img src="${esc(safeImg(p))}" alt="" loading="lazy" /></button>`).join("")}${recap.photos.length > 3 ? `<button type="button" class="ep-more" data-ph="3" aria-label="See all ${recap.photos.length} photos"><span>+${recap.photos.length - 3}</span></button>` : ""}</div>` : e.mine ? "" : `<p class="sp-sub">No photos from the host yet.</p>`}` : `<p class="sp-sub">The host hasn't written this one up yet.</p>`}` : ""}
+      ${past ? `<h2 class="ep-h" data-ic="star">How it went</h2>${recap ? `<p class="ep-text${e.real && !e.mine ? " ep-full" : ""}">${esc(recap.summary)}</p>${recap.best ? `<p class="ep-best">⭐ Best moment: ${esc(recap.best)}</p>` : ""}${recap.link ? `<div class="ep-link"><a href="${esc(recap.link)}" target="_blank" rel="noopener noreferrer">See the original event ↗</a></div>` : ""}${recap.photos?.length ? `<div class="ep-gal${recap.photos.length > 3 ? " has-more" : ""}">${recap.photos.slice(0, 3).map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo"><img src="${esc(safeImg(p))}" alt="" loading="lazy" /></button>`).join("")}${recap.photos.length > 3 ? `<button type="button" class="ep-more" data-ph="3" aria-label="See all ${recap.photos.length} photos"><span>+${recap.photos.length - 3}</span></button>` : ""}</div>` : e.mine ? "" : boredSlice("No photos yet", "The host hasn't added any.", "bs-sm")}` : boredSlice("No write-up yet", "The host hasn't written this one up.", "bs-sm")}` : ""}
       ${e.mine && !went ? "" : `<h2 class="ep-h" data-ic="people">${past ? "Turnout" : "Who's interested"}</h2>
       <p class="ep-text" id="ep-turnout">${e.real && !past ? "…" : went ? (past ? `${went} ${went === 1 ? "person" : "people"} came` : `${went} interested`) : (past ? "No one has said they went yet." : "Nobody yet. Be the first!")}</p>`}
       ${who.length ? `<div class="ep-who">${who.map((p) => `<a href="#/u/${esc(p.handle.slice(1))}" title="${esc(p.name)}">${bread({ name: p.name, photo: p.photo })}</a>`).join("")}</div>` : ""}
@@ -262,7 +263,7 @@ export function initEvents(k) {
     loadMyEvents(session).then((all) => {
       const done = new Set(recaps().map((r) => r.src).filter(Boolean)), t = today();
       const past = all.filter((e) => e.title && endOf(e) && endOf(e) < t && e.status !== "draft" && e.status !== "cancelled").sort((a, b) => endOf(b).localeCompare(endOf(a)));
-      if (!past.length) return say(`<p class="im-note">No past events yet.</p>`);
+      if (!past.length) return say(boredSlice("No past events yet", "", "bs-sm"));
       say(past.map((e) => `<div class="im-row"><span class="im-rt"><b>${esc(e.title)}</b><small>${esc(endOf(e))}${e.city ? " · " + esc(e.city) : ""}</small></span>${done.has(e.id) ? `<span class="im-done">Added ✓</span>` : `<button type="button" class="btn small" data-use="${esc(e.id)}">Use</button>`}</div>`).join(""));
       list.addEventListener("click", (ev) => {
         const b = ev.target.closest("[data-use]"); if (!b) return;
@@ -413,11 +414,11 @@ export function initEvents(k) {
       const rows = done.map((a) => ({ a, e: find(a.ref) })).filter((x) => x.e);
       return `<div class="pe-list">${how("attended", !rows.length)}
         ${ask.map((e) => `<div class="sp-card hw-ask"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(keyOf(e))}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div></div>`).join("")}
-        ${rows.length ? `<div class="fd-results">${rows.map(({ a, e }) => row(e, MOODS.find((m) => m[0] === a.mood)?.slice(1).join(" ") || "", "", a.note ? `<q class="pe-note">${esc(a.note.slice(0, 40))}${a.note.length > 40 ? "…" : ""}</q>` : "", "pe-mood")).join("")}</div>` : ask.length ? "" : `<p class="sp-sub hw-none">Nothing here yet. Open any past event and tap I went.</p>`}</div>`;
+        ${rows.length ? `<div class="fd-results">${rows.map(({ a, e }) => row(e, MOODS.find((m) => m[0] === a.mood)?.slice(1).join(" ") || "", "", a.note ? `<q class="pe-note">${esc(a.note.slice(0, 40))}${a.note.length > 40 ? "…" : ""}</q>` : "", "pe-mood")).join("")}</div>` : ask.length ? "" : `<div class="empty"><h2>Nothing attended yet</h2><p>Open any past event and tap I went.</p></div>`}</div>`;
     }
     const live = hosting(), rows = writeUps(live), any = live.length + rows.length;
     return `<div class="pe-list">${how("hosted", !any, any ? "" : ADD_BTN)}${any ? ADD_BTN : ""}
-      ${any ? `<div class="fd-results">${live.map((e) => row(e, "Yours", isPast(e) ? "" : " · coming up")).join("")}${rows.map((r) => row({ ...r, price: money(r.price), paper: "sun" }, "Yours", r.came ? ` · ${r.came} came` : "")).join("")}</div>` : `<p class="sp-sub hw-none">Nothing hosted yet. Your events, Spontys and write-ups will show up here.</p>`}</div>`;
+      ${any ? `<div class="fd-results">${live.map((e) => row(e, "Yours", isPast(e) ? "" : " · coming up")).join("")}${rows.map((r) => row({ ...r, price: money(r.price), paper: "sun" }, "Yours", r.came ? ` · ${r.came} came` : "")).join("")}</div>` : `<div class="empty"><h2>Nothing hosted yet</h2><p>Your events, Spontys and write-ups will show up here.</p></div>`}</div>`;
   }
   function bindOwn(root, again) {
     root.querySelectorAll("[data-import]").forEach((b) => b.addEventListener("click", openImport));

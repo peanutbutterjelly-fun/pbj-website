@@ -1,5 +1,6 @@
 // Messages in the Spontys app: the list of group chats, one chat, the "Updates for you" card on For you, and the ticket sheet.
 // The rules (who can post, who gets updates, how "I'm in" works) are written at the top of chats.js.
+import { boredSlice } from "./boredSlice.js";
 import { EVENTS } from "./eventsData.js";
 import { personBy } from "./people.js";
 import { syncServerChats, sendServerDoubt, answerServerQuestion, markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden } from "./chatSync.js";
@@ -92,7 +93,7 @@ export function initChats(k) {
       <div class="mg-main nt-page">
       ${groups.length > 1 ? `<div class="fd-chips nt-chips" role="tablist">${groups.map(([id, label]) => `<button type="button" class="fd-chip ${id === noteFilter ? "on" : ""}" data-nf="${id}" aria-pressed="${id === noteFilter}">${label}</button>`).join("")}</div>` : ""}
       ${rows ? `<div class="ch-list ch-notes nt-list">${rows}</div>${older > 0 || (notifications().more && noteFilter === "all") ? `<button type="button" class="btn small ghost" data-older>${older > 0 ? `Show ${older} older` : "Load older"}</button>` : ""}`
-        : `<section class="sp-card msg-empty">${ic("bell", "3.4em")}<h2>Nothing yet</h2><p class="sp-sub">New events in Mumbai, reminders for events you're going to, friends going to the same events, your requests and updates from hosts all land here.</p></section>`}
+        : `<section class="sp-card msg-empty">${boredSlice("Nothing yet", "New events, reminders, your requests and updates from hosts all land here.", "bs-wrap")}</section>`}
       </div>`;
     if (fresh.length) markNotificationsRead(fresh);
     if (freshUpdates.length) { markUpdatesSeen(freshUpdates); paintBell(); }
@@ -123,8 +124,8 @@ export function initChats(k) {
     const list = memberChats().filter((c) => !runs(c));
     const unreadIn2 = list.reduce((n, c) => n + unreadIn(c), 0), shown = msgTab === "mine" ? mine : list;
     const empty = msgTab === "mine"
-      ? `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No event chats yet</h2><p class="sp-sub">List an event on the host dashboard and its chat shows up here.</p><div class="as-btns"><a class="btn small" href="/dashboard.html">List an event</a></div></section>`
-      : `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket or join a sponty plan and its chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`;
+      ? `<section class="sp-card msg-empty">${boredSlice("No event chats yet", "List an event on the host dashboard and its chat shows up here.", "bs-wrap")}<div class="as-btns"><a class="btn small" href="/dashboard.html">List an event</a></div></section>`
+      : `<section class="sp-card msg-empty">${boredSlice("No group chats yet", "Get a ticket or join a sponty plan and its chat shows up here.", "bs-wrap")}<div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`;
     app.innerHTML = `<header class="fd-top msg"><span></span><h1 class="cut">${esc(name)}</h1><button type="button" class="sp-ico" data-people aria-label="Find people">${ic("userplus", "1.3em")}</button></header>
       <div class="fd-tabs mg-tabs" role="tablist"><button type="button" role="tab" class="${msgTab === "in" ? "on" : ""}" data-mtab="in" aria-selected="${msgTab === "in"}">events you're in${unreadIn2 ? ` <i class="bl-dot">${unreadIn2}</i>` : ""}</button><button type="button" role="tab" class="${msgTab === "mine" ? "on" : ""}" data-mtab="mine" aria-selected="${msgTab === "mine"}">your events</button></div>
       <div class="mg-cols"><div class="mg-side"><section class="ch-how"><b>${msgTab === "mine" ? "Your events" : "Updates from your hosts"}</b><p>${msgTab === "mine" ? "This is each event chat you host, as your members see it. Send updates from the host dashboard and check here that they look right." : "Buy a ticket and the event's chat opens here. Only the host posts updates. Joined a Sponty plan? You're added once the planner accepts you."}</p></section>
@@ -195,7 +196,7 @@ export function initChats(k) {
       const isDate = (m) => m.role === "system" && /^(The host (set the date|changed the date or time)|The date (or time changed|is now set)):/.test(m.text); // the server's wording, then the older one
       const lastDate = [...cur.messages].reverse().find(isDate);
       const shown = cur.messages.filter((m) => !(isDate(m) && m !== lastDate) && !(m.role === "system" && m.text.startsWith("This is the group chat for this event.")));
-      if (!shown.length) html = `<p class="ch-empty">No updates yet. ${esc(cur.host.name)} will post here, and you'll see it the moment they do.</p>`;
+      if (!shown.length) html = boredSlice("No updates yet", `${cur.host.name} will post here, and you'll see it the moment they do.`, "bs-sm");
       const pin = cur.pinned && cur.messages.find((x) => x.id === cur.pinned && !x.retracted);
       if (pin) html = `<aside class="ch-pin" aria-label="Pinned update"><span class="ch-pinic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg></span><div class="ch-pinbody"><span class="ch-pinlab">Pinned by ${esc(cur.host.name)}</span><p>${esc(pin.text)}</p></div></aside>` + html;
       shown.forEach((m) => {
