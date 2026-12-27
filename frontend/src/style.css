@@ -1503,6 +1503,7 @@ a.acct-btn { display: grid; place-items: center; text-align: center; text-decora
 @media (pointer: coarse) { .tb-acct .acct-form input { font-size: 16px; } } /* what is typed stays 16px so iPhones do not zoom in */
 .tb-acct .acct-form .acct-title { font-size: calc(var(--u) * 3); line-height: 1; letter-spacing: -1.44px; text-align: left; }
 @media (min-width: 992px) { .tb-layer .tb-pop.tb-acct { width: calc(var(--u) * 31); } .tb-acct .acct-cut { white-space: nowrap; } } /* room for the heading on one line */
+@media (min-width: 992px) { .tb-layer .tb-pop.tb-acct:has(.acct-in:not([hidden])) { width: calc(var(--u) * 21); } } /* signed in there is no big heading, so the box is narrower */
 @media (max-width: 991px) { .tb-acct .acct-form .acct-title { font-size: calc(var(--u) * 2); } }
 
 /* the form scrolls without showing a scroll bar */
