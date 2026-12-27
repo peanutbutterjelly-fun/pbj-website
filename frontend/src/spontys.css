@@ -2455,3 +2455,5 @@ body:has(.ob-bar, .ob-done) .sp-dock { display: none; } /* nothing floats over t
   .fd-ev .ev-sep { display: none; }
   .fd-ev .ev-when { display: block; }
 }
+button.gl-pic { padding: 0; font: inherit; }
+.gl-pic img, .gl-own img { cursor: zoom-in; }
