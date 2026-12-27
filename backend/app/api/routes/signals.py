@@ -25,7 +25,7 @@ def signals(db: Db, ids: Annotated[str, Query(max_length=2500)]) -> dict:
     if not wanted:
         return {}
     rows = db.execute(
-        """select e.id, p.badge, p.handle, p.full_name, p.city, p.about, p.public_profile, p.created_at as joined_at,
+        """select e.id, p.badge, p.handle, p.full_name, p.avatar_url, p.city, p.about, p.public_profile, p.created_at as joined_at,
              (select count(*) from public.tickets t where t.event_id = e.id and t.status in ('going', 'requested')
                 and t.created_at > now() - make_interval(days => %(days)s)) as joined,
              (select count(*) from public.saved_items s where s.event_id = e.id
@@ -42,7 +42,8 @@ def signals(db: Db, ids: Annotated[str, Query(max_length=2500)]) -> dict:
     for r in rows:
         host = None
         if r["handle"]:  # a host with no handle yet has no profile page to open
-            host = {"handle": r["handle"], "name": r["full_name"] or r["handle"], "joined": r["joined_at"].strftime("%b %Y")}
+            host = {"handle": r["handle"], "name": r["full_name"] or r["handle"], "joined": r["joined_at"].strftime("%b %Y"),
+                    "avatar_url": r["avatar_url"]}
             host["about"] = r["about"] or ""  # a bio shows even on a private profile, as on its own page
             if r["public_profile"]:
                 host["city"] = r["city"] or ""
