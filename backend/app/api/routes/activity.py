@@ -380,6 +380,10 @@ SUGGEST_SECONDS = 60.0
 _signed_out: dict[int, tuple[float, dict]] = {}
 
 
+def forget_suggestions() -> None:
+    _signed_out.clear()
+
+
 @router.get("/suggested-people")
 def suggested_people(user: OptionalUser, db: Db, limit: int = 6) -> dict:
     me = user.id if user else None

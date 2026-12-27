@@ -80,3 +80,25 @@ def test_signed_out_suggestions_are_kept_for_a_minute(api):
         assert top not in handles(c)[0]
         conn.execute("update public.profiles set public_profile = true where handle = %s", (top,))
     activity._signed_out.clear()
+
+
+def test_kept_suggestions_expire_and_follow_profile_changes(api, monkeypatch):
+    c, pg = api
+    host = person(pg, "host_sug10")
+    busy = event(pg, host)
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("insert into public.tickets (event_id, user_id, status) values (%s, %s, 'going')", (busy, person(pg, "fan_sug10")))
+        clock = [1000.0]
+        monkeypatch.setattr(activity, "monotonic", lambda: clock[0])
+        activity._signed_out.clear()
+        first = c.get("/api/suggested-people?limit=20").json()
+        top = first["people"][0]["handle"]
+        conn.execute("update public.profiles set public_profile = false where handle = %s", (top,))
+        clock[0] += 59
+        assert c.get("/api/suggested-people?limit=20").json() == first
+        clock[0] += 2
+        assert top not in handles(c)[0]  # a minute on, it is read again
+        conn.execute("update public.profiles set public_profile = true where handle = %s", (top,))
+    # changing your own profile drops what was kept straight away
+    assert c.patch("/api/me", json={"public_profile": False}, headers=token(host)).status_code == 200
+    assert activity._signed_out == {}
