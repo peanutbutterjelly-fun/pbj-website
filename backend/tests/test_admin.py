@@ -214,3 +214,19 @@ def test_staff_can_find_forms_that_ask_for_a_call(admin):
                        (name, json.dumps({"Want to book a call with us?": answer}) if answer else None))
     names = {row["name"] for row in client.get("/api/admin/leads?kind=call", headers=login()).json()}
     assert names == {"Calls", "Meets"}
+
+
+def test_reports_name_what_was_reported(admin):
+    c, pg = admin
+    reporter, host = person(pg, "admrep8"), person(pg, "admhost8")
+    eid = event(pg, host)
+    chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(reporter)).json()["chat_id"]
+    message = c.post(f"/api/chats/{chat_id}/updates", json={"body": "Bring your own clay"}, headers=token(host)).json()["id"]
+    with psycopg.connect(pg, autocommit=True) as conn:
+        for kind, target in (("person", str(host)), ("chat", chat_id), ("message", str(message)), ("message", "not-a-number")):
+            conn.execute("insert into public.reports (reporter_id, target_kind, target_id, reason) values (%s, %s, %s, 'Spam')",
+                         (reporter, kind, target))
+    rows = c.get("/api/admin/reports", headers=login()).json()
+    labels = {(r["target_kind"], r["target_id"]): r["target_label"] for r in rows}
+    assert labels["person", str(host)] and labels["chat", chat_id] == "Clay and Chai Night"
+    assert labels["message", str(message)] == "Bring your own clay" and labels["message", "not-a-number"] is None
