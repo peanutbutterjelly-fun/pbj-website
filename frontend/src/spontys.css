@@ -2456,6 +2456,6 @@ body:has(.ob-bar, .ob-done) .sp-dock { display: none; } /* nothing floats over t
   .fd-ev .ev-when { display: block; }
 }
 /* a person's picture on a notification wears the bread shape, like every profile picture */
-.nt-face { display: grid; place-items: center; width: 5em; height: 5em; }
-.nt-face .sp-avatar { width: 5em; height: 5em; margin: 0; }
-@media (max-width: 767px) { .nt-face, .nt-face .sp-avatar { width: 4.2em; height: 4.2em; } }
+.nt-face { display: grid; place-items: center; width: 5em; height: 5.3em; }
+.nt-face .sp-avatar { width: 5em; height: 5.3em; margin: 0; }
+@media (max-width: 767px) { .nt-face, .nt-face .sp-avatar { width: 4.2em; height: 4.5em; } }
