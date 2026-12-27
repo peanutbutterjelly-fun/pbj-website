@@ -22,8 +22,9 @@ _searches: dict[str, deque] = {}
 
 def _over_the_limit(request: Request) -> bool:
     """A sliding window per caller address, kept in this process's memory (reset on restart, which is fine here)."""
+    # Railway puts the real address last in X-Forwarded-For (earlier entries can be made up by the caller)
     forwarded = request.headers.get("x-forwarded-for", "")
-    ip = forwarded.split(",")[0].strip() or (request.client.host if request.client else "?")
+    ip = forwarded.split(",")[-1].strip() or (request.client.host if request.client else "?")
     now = monotonic()
     if len(_searches) > 10_000:  # a crowd of one-off addresses must not grow the dict forever
         for stale in [k for k, q in _searches.items() if not q or now - q[-1] > SEARCH_WINDOW]:
