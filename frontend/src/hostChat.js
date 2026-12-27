@@ -1,4 +1,5 @@
 import { lastDayOf } from "./eventsStore.js";
+import { safeImg } from "./spontysStore.js";
 // Run an event's or a plan's group chat from inside the host dashboard.
 //   Events:  Updates, Question, Doubts, Guests (with door check-in).
 //   Plans:   Requests, Updates, Question, Doubts, Going.
@@ -15,7 +16,7 @@ const isPlan = (ev) => ev.type === "guestlist";
 // Sponty plans live only in the app: everyone has a verified profile, and no email or phone is ever shared
 const appPeople = (c, plan) => attendees(c).filter((a) => !plan || a.via === "In the app");
 const initialsOf = (n) => { const w = String(n).split(/\s+/).filter((x) => /[a-z0-9]/i.test(x)); return (n.includes("@") || /^\+?\d/.test(n) ? "G" : w.slice(0, 2).map((x) => x[0]).join("")).toUpperCase(); };
-const face = (esc, p) => (/^https?:\/\/[^\s'"()<>]+$/.test(p.photo || "") ? `<img src="${esc(p.photo)}" alt="" loading="lazy" />` : esc(initialsOf(p.name)));
+const face = (esc, p) => (safeImg(p.photo) ? `<img src="${esc(safeImg(p.photo))}" alt="" loading="lazy" />` : esc(initialsOf(p.name)));
 // One person per card, the same everywhere: avatar, name, small details, and an action on the right
 const personRow = (esc, a, label, extra = "") => `<li class="hc-req one"><span class="hc-av" aria-hidden="true">${face(esc, a)}</span><div class="hc-who"><b>${esc(a.name)}</b><span>${esc(a.via)}</span>${a.via !== "Guest login" && a.contact && a.contact !== a.name ? `<span>${esc(a.contact)}</span>` : ""}<small class="hc-codes">${a.checkedIn ? `<em class="hc-in hc-in-who">✓ Checked in</em>` : ""}${a.code ? `<code>${esc(a.code)}</code>` : ""}</small></div><span class="hc-acts">${a.checkedIn ? `<em class="hc-in hc-in-act">✓ Checked in</em>` : ""}<button type="button" class="btn small ${a.checkedIn ? "ghost" : ""}" data-ci="${esc(a.key)}" data-on="${a.checkedIn ? 0 : 1}">${label}</button></span></li>`.replace(label ? "" : /<button type="button" class="btn small [^>]*data-ci=[^>]*><\/button>/, "");
 // Spots to fill: free tickets that are switched on and "Live", the same count the server uses (free_spots in events.py)
