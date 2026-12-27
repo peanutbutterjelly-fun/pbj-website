@@ -176,11 +176,15 @@ def test_each_job_is_saved_as_it_finishes(monkeypatch):
         def commit(self):
             saved.append("commit")
 
+    def alerts(_db):
+        saved.append("alerts")
+
     def fails(_db):
+        saved.append("reminders")
         raise RuntimeError("boom")
 
-    monkeypatch.setattr(notifier, "announce_new_events", lambda _db: 1)
+    monkeypatch.setattr(notifier, "announce_new_events", alerts)
     monkeypatch.setattr(notifier, "send_reminders", fails)
     with pytest.raises(RuntimeError):
         notifier.run_jobs(Db())
-    assert saved == ["commit"]  # the alerts were kept
+    assert saved == ["alerts", "commit", "reminders"]  # the alerts were saved before the next job began
