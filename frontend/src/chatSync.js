@@ -35,7 +35,7 @@ export function toLocalTalk(c) {
   const doubts = (c.doubts || []).map((d) => ({ id: "sd" + d.id, from: d.mine ? "me" : at(d.handle), text: d.text, at: ms(d.created_at), status: d.status }));
   const text = new Map((c.questions || []).map((q) => [q.id, q.text]));
   const messages = (c.messages || []).map((m) => ({
-    id: "s" + m.id, serverId: m.id, at: ms(m.created_at), from: m.sender_handle ? at(m.sender_handle) : host,
+    id: "s" + m.id, serverId: m.id, at: ms(m.created_at), from: m.sender_handle ? at(m.sender_handle) : host, photo: m.sender_avatar || "",
     ...(m.question_id ? { role: "question", qid: "sq" + m.question_id, text: text.get(m.question_id) || m.body }
       : { role: m.kind === "system" ? "system" : "update", text: m.body, ...(m.from_doubts ? { fromDoubts: true } : {}) }),
   }));
@@ -44,7 +44,7 @@ export function toLocalTalk(c) {
 
 /** One chat from the server (GET /api/chats/<id>), plus its event's dates and city (from /api/me/tickets), in the shape chats.js keeps. */
 export function toLocalChat(c, ticket = {}) {
-  const hostHandle = at(c.host_handle), host = { handle: hostHandle, name: c.host_name || "The host" };
+  const hostHandle = at(c.host_handle), host = { handle: hostHandle, name: c.host_name || "The host", photo: c.host_avatar || "" };
   const end = ticket.ends_on || ticket.starts_on || "";
   return {
     id: "s:" + c.id, server: true, serverId: c.id, eventId: c.event_id, kind: "event",
