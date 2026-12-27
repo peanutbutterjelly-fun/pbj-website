@@ -1522,6 +1522,7 @@ html:not(.kb) :is(.ev-win-wrap, .km) :focus-visible { outline: none !important; 
 
 /* "For you" sits at the bottom of the account card, signed in or not */
 .acct-fy { margin-top: 0.8em; }
+.acct-in .acct-fy { margin-top: 0.2em; } /* signed in it sits among the other buttons, evenly spaced */
 
 /* Scroll bars are hidden everywhere (owner, 11 Dec 2026). Pages and lists still scroll by wheel, trackpad, touch and keys. */
 * { scrollbar-width: none !important; }
