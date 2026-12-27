@@ -56,6 +56,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        max_age=7200,  # the browser asks "may I?" before signed-in calls; let it remember the answer for 2 hours, not 10 minutes
     )
     app.include_router(api_router)
 
