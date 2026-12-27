@@ -65,6 +65,9 @@ export function setupAccount() {
     signedIn.hidden = !inNow;
     labelOut.hidden = inNow;
     labelIn.hidden = !inNow;
+    // signed in, "For you" moves up so "Sign out" is the last button
+    const fy = $(".acct-fy");
+    if (inNow) signedIn.insertBefore(fy, out); else msg.after(fy);
     const head = $(".tb-head"); head.textContent = "Signed in"; head.hidden = !inNow; // signed out, the "Your email" lettering is the heading
     if (inNow) { say(""); showProfile(session); }
   }
