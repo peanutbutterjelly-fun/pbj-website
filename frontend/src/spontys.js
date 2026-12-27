@@ -213,7 +213,12 @@ const bindGallery = (root) => {
     catch { row.hidden = !hide; renderProfile(); toast("Couldn't update your Gallery. Try again."); }
   };
   const pics = [...root.querySelectorAll(".gl-own img")];
-  pics.forEach((img, i) => img.addEventListener("click", () => openPhotos(pics.map((x) => x.src), i, "Gallery photo")));
+  pics.forEach((img, i) => {
+    const open = () => openPhotos(pics.map((x) => x.src), i, "Gallery photo");
+    img.tabIndex = 0; img.setAttribute("role", "button"); // reachable and openable from the keyboard too
+    img.addEventListener("click", open);
+    img.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+  });
   root.querySelectorAll("[data-ghide]").forEach((b) => b.addEventListener("click", () => flip(b.dataset.ghide, true)));
   root.querySelectorAll("[data-gshow]").forEach((b) => b.addEventListener("click", () => flip(b.dataset.gshow, false)));
   root.querySelector("[data-gtoggle]")?.addEventListener("click", () => { galOpen = !galOpen; renderProfile(); });
