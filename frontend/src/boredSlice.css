@@ -6,7 +6,7 @@
 .bs-wrap > p, .bs-sm > p { white-space: normal; text-wrap: balance; max-width: 34em; }
 .bs-sm svg { max-width: 12em; }
 .bs.bs-sm { padding-top: 0.6em; }
-.bs.bs-sm > h2.fd-h { font-size: 1.1em; margin: 0.3em 0; }
+.bs.bs-sm > h2.fd-h { font-size: 1.1em !important; margin: 0.3em 0; }
 
 /* one 6 second loop: looks down, then up, blinks, and the thought bubble pops */
 .bs-look { animation: bs-look 6s ease-in-out infinite; }

@@ -59,4 +59,4 @@ const SVG = drawing();
 
 /** The whole empty state: drawing, headline and one line under it. */
 // "bs-wrap" lets a longer line wrap; "bs-sm" is the small one for a section inside a page.
-export const boredSlice = (title, text, size = "") => `<div class="bs${size ? ` ${size}` : ""}">${SVG}<h2 class="fd-h cut">${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}</div>`;
+export const boredSlice = (title, text, size = "") => `<div class="bs${size ? ` ${size}` : ""}">${SVG}<h2 class="fd-h${size === "bs-sm" ? "" : " cut"}">${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ""}</div>`;
