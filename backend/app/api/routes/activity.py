@@ -423,21 +423,21 @@ def friends_feed(user: LoggedIn, db: Db) -> dict:
     "events I went to" setting allows followers, and their comments on events."""
     rows = db.execute(
         """
-        with fol as (select p.id, p.handle, p.full_name, p.badge, p.public_profile, p.attended_visibility
+        with fol as (select p.id, p.handle, p.full_name, p.avatar_url, p.badge, p.public_profile, p.attended_visibility
                      from public.follows f join public.profiles p on p.id = f.followee_id
                      where f.follower_id = %(me)s and p.handle is not null),
         live as (select id, host_id, data->>'title' as title, data->>'type' as type, data->>'venue' as venue, starts_on, created_at,
                         coalesce(ends_on, starts_on) >= (now() at time zone 'Asia/Kolkata')::date as coming
                  from public.events where status <> 'draft' and hidden_at is null)
         select * from (
-          select 'hosting' as kind, e.created_at as at, f.handle, f.full_name, f.badge, e.id as event_id, e.title, e.type, e.starts_on, e.venue, null as text
+          select 'hosting' as kind, e.created_at as at, f.handle, f.full_name, f.avatar_url, f.badge, e.id as event_id, e.title, e.type, e.starts_on, e.venue, null as text
             from live e join fol f on f.id = e.host_id where e.coming
           union all
-          select 'went', a.created_at, f.handle, f.full_name, f.badge, e.id, e.title, e.type, e.starts_on, e.venue, a.note
+          select 'went', a.created_at, f.handle, f.full_name, f.avatar_url, f.badge, e.id, e.title, e.type, e.starts_on, e.venue, a.note
             from public.attendances a join fol f on f.id = a.user_id join live e on e.id = a.event_id
             where f.public_profile and f.attended_visibility in ('public', 'followers')
           union all
-          select 'comment', c.created_at, f.handle, f.full_name, f.badge, e.id, e.title, e.type, e.starts_on, e.venue, c.body
+          select 'comment', c.created_at, f.handle, f.full_name, f.avatar_url, f.badge, e.id, e.title, e.type, e.starts_on, e.venue, c.body
             from public.event_comments c join fol f on f.id = c.user_id join live e on e.id = c.event_id
         ) x where at > now() - interval '60 days'
         order by at desc limit 60""",

@@ -96,8 +96,9 @@ def hosted_events(handle: Handle, user: OptionalUser, db: Db) -> dict:
     if who is None:
         return {"private": True, "events": []}
     rows = db.execute(f"select e.id from public.events e where {HOSTED} order by coalesce(e.starts_on, e.ends_on) desc nulls last, e.id limit 50", (who["id"],)).fetchall()
-    me = db.execute("select handle, full_name, badge from public.profiles where id = %s", (who["id"],)).fetchone()
-    return {"private": False, "events": [r["id"] for r in rows], "host": {"handle": me["handle"], "name": me["full_name"] or me["handle"], "badge": me["badge"]}}
+    me = db.execute("select handle, full_name, avatar_url, badge from public.profiles where id = %s", (who["id"],)).fetchone()
+    return {"private": False, "events": [r["id"] for r in rows], "host": {"handle": me["handle"], "name": me["full_name"] or me["handle"], "badge": me["badge"],
+                                                              "avatar_url": me["avatar_url"]}}
 
 
 @router.get("/{handle}/gallery")
