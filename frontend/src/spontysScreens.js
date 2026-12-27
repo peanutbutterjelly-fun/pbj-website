@@ -90,6 +90,8 @@ export function initScreens(k) {
   const evCat = (e) => `${e.type === "guestlist" ? '<span class="bd bd-type">Sponty</span> ' : ""}${esc(e.category)}`;
   const goneCovers = new Map(); // event id -> the cover of an event that has left the lineup ("" when it has none or the read failed)
   const goneWanted = new Set();
+  const goneEnds = new Map(); // event id -> its last day, so a post's card is only marked past once the whole event is over
+  const isOver = (id) => { const end = goneEnds.get(id); return !!end && end < new Date().toLocaleDateString("en-CA"); };
   const goneThumb = (id, glyph) => {
     const url = safeImg(goneCovers.get(id) || "");
     if (url) return `<span class="fd-thumb ph" style="background-image:url('${esc(url)}')"></span>`;
@@ -104,7 +106,8 @@ export function initScreens(k) {
     goneWanted.clear();
     ids.forEach((id) => goneCovers.set(id, ""));
     fetchMyChatEvents(ids).then((rows) => {
-      rows.forEach((r) => goneCovers.set(r.id, r.images?.[0] || ""));
+      rows.forEach((r) => { goneCovers.set(r.id, r.images?.[0] || ""); goneEnds.set(r.id, r.dateTo || r.dateFrom || ""); });
+      app.querySelectorAll("[data-gonepast]").forEach((el) => { el.hidden = !isOver(el.dataset.gonepast); });
       app.querySelectorAll("[data-gonecover]").forEach((el) => {
         const url = safeImg(goneCovers.get(el.dataset.gonecover) || "");
         if (url) { el.className = "fd-thumb ph"; el.removeAttribute("style"); el.style.backgroundImage = `url('${url}')`; el.textContent = ""; }
@@ -122,10 +125,11 @@ export function initScreens(k) {
   const isF = (h) => follows().includes(h);
   const fBtn = (h, cls = "") => `<button type="button" class="th-follow ${cls} ${isF(h) ? "on" : ""}" data-f="${esc(h)}" aria-pressed="${isF(h)}">${isF(h) ? "Following" : "Follow"}</button>`;
   // A host's published event (src/realEvents.js): its photo if it has one, else the lineup's coloured tile
+  const PLAN_TAG = '<span class="bd bd-type">Sponty plan</span>';
   const listedRow = (e) => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${evThumb(e, KINDS[e.kind] || "✨")}
     <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${evCat(e)}</em><small>${esc(e.area)} · ${esc(e.price)} · ${when(e)}</small></span><span class="pe-tag">New</span></a>`;
   const pastRow = (e) => `<a class="fd-ev pe-ev" href="#/e/${esc(evId(e))}">${evThumb(e, KINDS[e.kind] || "✨")}
-    <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${evCat(e)} · past</em><small><span class="ev-wide">${esc(e.area)} · ${esc(e.price)} · ${when(e)}${e.going ? ` · ${e.going} went` : ""}</span><span class="ev-slim">${when(e)} · ${esc(e.area)} · past</span></small></span><span class="pe-tag">Past</span></a>`;
+    <span class="fd-ev-t"><b>${esc(e.title)}</b><em>${e.type === "guestlist" ? `${PLAN_TAG} ` : ""}${esc(e.category)}</em><small><span class="ev-wide">${esc(e.area)} · ${esc(e.price)} · ${when(e)}${e.going ? ` · ${e.going} went` : ""}</span><span class="ev-slim">${when(e)} · ${esc(e.area)}</span></small><span class="ev-lbls">${e.type === "guestlist" ? PLAN_TAG : ""}<span class="pe-lbl">Past event</span></span></span><span class="pe-tag">Past event</span></a>`;
   /** One row for any event: the live ones can be saved with the heart, the past ones show how many went. */
   const evRow = (e) => (isPast(e) ? pastRow(e) : `<div class="fd-ev pe-ev">${evThumb(e, KINDS[e.kind] || "✨")}
     <span class="fd-ev-t"><b>${evGo(e)}</b><em>${evCat(e)}<span class="ev-up"> · coming up</span></em><small>${esc(e.area)} · ${esc(e.price)}<span class="ev-sep"> · </span><span class="ev-when">${when(e)}${e.time ? " · " + esc(e.time) : ""}</span></small></span>${rxBtn(e)}</div>`);
@@ -180,7 +184,7 @@ export function initScreens(k) {
     const past = real ? (real_ev && isPast(real_ev) ? real_ev : null) : !ev && po.ref ? PAST.find((e) => e.title === po.ref) : null;
     const meta = [po.area, po.when ? shortDate(po.when) : po.event?.day ? shortDate(po.event.day) : "", po.spots ? po.spots + " spots" : ""].filter(Boolean).join(" · ");
     const card = ev ? evCard(ev) : past ? pastRow(past)
-      : real && po.event ? `<a class="fd-ev" href="${esc(eventHref(po.event))}">${goneThumb(po.event.id, t.em)}<span class="fd-ev-t"><b>${esc(po.event.title || po.title)}</b><em>${po.type === "plan" ? '<span class="bd bd-type">Sponty plan</span>' : "Event"}</em><small>${esc(meta)}</small></span><span></span></a>`
+      : real && po.event ? `<a class="fd-ev" href="${esc(eventHref(po.event))}">${goneThumb(po.event.id, t.em)}<span class="fd-ev-t"><b>${esc(po.event.title || po.title)}</b><em>${po.type === "plan" ? '<span class="bd bd-type">Sponty plan</span>' : "Event"}</em><small>${esc(meta)}</small></span><span class="pe-tag" data-gonepast="${esc(po.event.id)}"${isOver(po.event.id) ? "" : " hidden"}>Past event</span></a>`
       : `<${po.type === "plan" ? `a href="${po.eventId ? "#/e/db-" + esc(po.eventId) : "#/plan/" + esc(po.id)}"` : "div"} class="fd-ev"><span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${t.em}</span><span class="fd-ev-t"><b>${esc(po.title)}</b><em>${po.type === "plan" ? '<span class="bd bd-type">Sponty plan</span>' : esc(t.label)}</em><small>${esc(meta)}</small></span><span></span></${po.type === "plan" ? "a" : "div"}>`;
     const tags = [RATE[po.rate], ...(po.vibes || []), ...(po.tags?.length ? po.tags : po.buddy ? ["👯 Looking for a buddy"] : [])].filter(Boolean);
     const go = ev || past ? `#/e/${evId(ev || past)}` : real && po.event ? eventHref(po.event) : "";
