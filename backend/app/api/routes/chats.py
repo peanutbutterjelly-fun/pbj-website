@@ -50,10 +50,11 @@ def read_chat(chat_id: UUID, user: LoggedIn, db: Db, after: int | None = None) -
     me = membership(db, chat_id, user)
     chat = db.execute(
         """select c.id, c.title, c.event_id, e.status as event_status, hp.full_name as host_name, hp.handle as host_handle,
-                  hp.avatar_url as host_avatar, (select count(*) from public.chat_members x where x.chat_id = c.id) as members
+                  hp.avatar_url as host_avatar, (select count(*) from public.chat_members x where x.chat_id = c.id) as members,
+                  coalesce((select t.hidden_from_going from public.tickets t where t.event_id = c.event_id and t.user_id = %s), false) as hidden
            from public.chats c join public.events e on e.id = c.event_id join public.profiles hp on hp.id = c.host_id
            where c.id = %s""",
-        (chat_id,),
+        (user.id, chat_id),
     ).fetchone()
     base = """select m.id, m.kind, m.body, m.created_at, m.retracted_at, m.question_id, m.from_doubts, p.full_name as sender_name, p.handle as sender_handle, p.avatar_url as sender_avatar
               from public.messages m join public.profiles p on p.id = m.sender_id where m.chat_id = %s"""
@@ -71,9 +72,8 @@ def read_chat(chat_id: UUID, user: LoggedIn, db: Db, after: int | None = None) -
     ).fetchall()
     # first name only: split() cuts at any kind of space (tabs and non-breaking ones too), so a surname never slips through
     people = [{"name": next(iter((p["full_name"] or "").split()), "Someone")} for p in people]
-    mine = db.execute("select hidden_from_going from public.tickets where event_id = %s and user_id = %s", (chat["event_id"], user.id)).fetchone()
     return {**chat, "role": me["role"], "last_read_at": me["last_read_at"], "messages": rows,
-            "people": people, "hidden": bool(mine and mine["hidden_from_going"]),
+            "people": people,
             "questions": questions_for(db, chat_id, user.id, me["role"] == "host"),
             "doubts": doubts_for(db, chat_id, user.id, me["role"] == "host")}
 

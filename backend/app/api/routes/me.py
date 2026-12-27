@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, HTTPException, Response
 from psycopg import Connection, errors
 from pydantic import BaseModel, Field, field_validator
 
+from app.api.routes.activity import forget_suggestions
 from app.auth import LoggedIn
 from app.config import get_settings
 from app.db import get_db
@@ -31,6 +32,8 @@ KIND_SHOWS = {
     "Brand": {"account_type": "brand"},
     "Sponsor": {"account_type": "sponsor"},
 }
+# what the signed-out "People to follow" list shows of a person, or picks them by
+SHOWN_IN_SUGGESTIONS = {"handle", "full_name", "avatar_url", "badge", "city", "about", "public_profile"}
 UNTOUCHED = {"badge": "vibes", "account_type": "person"}  # what every profile starts with
 
 
@@ -148,6 +151,9 @@ def update_me(body: ProfileUpdate, user: LoggedIn, db: Db) -> dict:
             db.execute(f"update public.profiles set {sets} where id = %(id)s", {**changes, "id": user.id})
         except errors.UniqueViolation:
             raise HTTPException(409, "That handle is taken") from None
+        if changes.keys() & SHOWN_IN_SUGGESTIONS:
+            db.commit()  # saved first, so the suggestions can't be rebuilt from the old profile
+            forget_suggestions()  # a profile made private (or renamed) must not linger in the kept suggestions
     return read_me(user, db)
 
 
@@ -167,4 +173,6 @@ def delete_me(body: DeleteAccount, user: LoggedIn, db: Db) -> Response:
     """
     db.execute("delete from public.leads where user_id = %s", (user.id,))
     db.execute("delete from auth.users where id = %s", (user.id,))
+    db.commit()  # gone first, so the suggestions can't be rebuilt with them in it
+    forget_suggestions()
     return Response(status_code=204)

@@ -102,6 +102,8 @@ def list_comments(event_id: EventId, viewer: OptionalUser, db: Db,
         """select c.id, c.body, c.created_at, c.user_id, c.parent_id, p.handle, p.full_name, p.avatar_url
            from public.event_comments c join public.profiles p on p.id = c.user_id
            where c.event_id = %s order by c.id desc limit %s""", (event_id, SHOWN)).fetchall()
+    # a page that isn't full holds every comment, so counting them again is only needed past it
+    n = len(rows) if len(rows) < SHOWN else db.execute("select count(*) as n from public.event_comments where event_id = %s", (event_id,)).fetchone()["n"]
     if focus and all(r["id"] != focus for r in rows):  # older than the page: fetch it on its own (it keeps newest-first order)
         extra = db.execute(
             """select c.id, c.body, c.created_at, c.user_id, c.parent_id, p.handle, p.full_name, p.avatar_url
@@ -109,7 +111,6 @@ def list_comments(event_id: EventId, viewer: OptionalUser, db: Db,
                where c.event_id = %s and c.id = %s""", (event_id, focus)).fetchone()
         if extra:
             rows.append(extra)
-    n = db.execute("select count(*) as n from public.event_comments where event_id = %s", (event_id,)).fetchone()["n"]
     return {"count": n, "comments": [_shape(r, viewer.id if viewer else None, ev["host_id"]) for r in rows]}
 
 
@@ -149,7 +150,7 @@ def _list(db: Connection, where: str, arg, viewer, host_id) -> dict:
         f"""select c.id, c.body, c.created_at, c.user_id, c.parent_id, p.handle, p.full_name, p.avatar_url
             from public.event_comments c join public.profiles p on p.id = c.user_id
             where {where} order by c.id desc limit %s""", (arg, SHOWN)).fetchall()
-    n = db.execute(f"select count(*) as n from public.event_comments c where {where}", (arg,)).fetchone()["n"]
+    n = len(rows) if len(rows) < SHOWN else db.execute(f"select count(*) as n from public.event_comments c where {where}", (arg,)).fetchone()["n"]
     return {"count": n, "comments": [_shape(r, viewer.id if viewer else None, host_id) for r in rows]}
 
 

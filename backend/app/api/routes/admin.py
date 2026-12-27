@@ -300,16 +300,20 @@ def list_leads(db: Db, q: Search = None, kind: Literal["all", "signup", "form", 
 @router.get("/reports")
 def list_reports(db: Db, show: Literal["open", "resolved", "dismissed", "all"] = "open", limit: Limit = 100) -> list[dict]:
     where = "true" if show == "all" else "r.status = %(show)s"
+    # the reported id is stored as text: turn it into the row's own type (when it looks like one), so the row is looked up
+    # by its index instead of reading the whole table once per report
+    uuid = "case when r.target_id ~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then r.target_id::uuid end"
+    number = "case when r.target_id ~ '^[0-9]{1,18}$' then r.target_id::bigint end"
     return db.execute(
         f"""select r.id, r.target_kind, r.target_id, r.reason, r.note, r.status, r.created_at, r.resolved_at,
                    p.full_name as reporter_name, p.handle as reporter_handle,
                    case r.target_kind
                      when 'event' then (select e.data->>'title' from public.events e where e.id = r.target_id)
-                     when 'person' then (select coalesce(t.full_name, t.handle) from public.profiles t where t.id::text = r.target_id)
-                     when 'chat' then (select c.title from public.chats c where c.id::text = r.target_id)
+                     when 'person' then (select coalesce(t.full_name, t.handle) from public.profiles t where t.id = {uuid})
+                     when 'chat' then (select c.title from public.chats c where c.id = {uuid})
                      when 'message' then (select left(coalesce(w.body, m.body), 120) from public.messages m
-                                          left join public.withdrawn_messages w on w.message_id = m.id where m.id::text = r.target_id)
-                     when 'post' then (select left(p.title || coalesce(': ' || nullif(p.body, ''), ''), 120) from public.posts p where p.id::text = r.target_id)
+                                          left join public.withdrawn_messages w on w.message_id = m.id where m.id = {number})
+                     when 'post' then (select left(p.title || coalesce(': ' || nullif(p.body, ''), ''), 120) from public.posts p where p.id = {uuid})
                    end as target_label
             from public.reports r left join public.profiles p on p.id = r.reporter_id
             where {where} order by r.created_at desc limit %(limit)s""",
