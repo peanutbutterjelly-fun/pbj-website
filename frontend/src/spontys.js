@@ -199,7 +199,8 @@ const ownGalleryBody = () => {
   if (!account.isSignedIn()) return `<div class="empty"><h2>Nothing to show yet</h2><p>Photos from events you host show up here.</p></div>`;
   if (ownGal === null) return `<p class="sp-sub">Loading…</p>`;
   const shown = ownGal.filter((x) => !x.hidden), off = ownGal.filter((x) => x.hidden);
-  return `<p class="sp-sub gl-note">This is your public Gallery. Tap × to hide a photo from it. It stays on the event.</p>
+  // the note explains the ×, so an empty Gallery has no use for it
+  return `${ownGal.length ? `<p class="sp-sub gl-note">This is your public Gallery. Tap × to hide a photo from it. It stays on the event.</p>` : ""}
     ${shown.length ? `<div class="gl-grid">${shown.map((x) => galPic(x, false)).join("")}</div>` : `<div class="empty"><h2>${off.length ? "All hidden" : "No photos yet"}</h2><p>${off.length ? "Bring some back below." : "Photos from events you host show up here."}</p></div>`}
     ${off.length ? `<button type="button" class="fd-link gl-hid" data-gtoggle aria-expanded="${galOpen}">Hidden · ${off.length} ${galOpen ? "▴" : "▾"}</button>${galOpen ? `<div class="gl-grid">${off.map((x) => galPic(x, true)).join("")}</div>` : ""}` : ""}`;
 };
@@ -211,6 +212,13 @@ const bindGallery = (root) => {
     try { await apiCall(s, "/api/me/gallery/hidden", { method: hide ? "PUT" : "DELETE", body: { url } }); }
     catch { row.hidden = !hide; renderProfile(); toast("Couldn't update your Gallery. Try again."); }
   };
+  const pics = [...root.querySelectorAll(".gl-own img")];
+  pics.forEach((img, i) => {
+    const open = () => openPhotos(pics.map((x) => x.src), i, "Gallery photo");
+    img.tabIndex = 0; img.setAttribute("role", "button"); // reachable and openable from the keyboard too
+    img.addEventListener("click", open);
+    img.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } });
+  });
   root.querySelectorAll("[data-ghide]").forEach((b) => b.addEventListener("click", () => flip(b.dataset.ghide, true)));
   root.querySelectorAll("[data-gshow]").forEach((b) => b.addEventListener("click", () => flip(b.dataset.gshow, false)));
   root.querySelector("[data-gtoggle]")?.addEventListener("click", () => { galOpen = !galOpen; renderProfile(); });

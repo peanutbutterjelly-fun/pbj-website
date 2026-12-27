@@ -165,6 +165,7 @@ export function initScreens(k) {
   const RATE = { fav: "😍 Loved it!", rec: "👍 Worth it!", ok: "🤷 Not for me" };
   // Tap a profile photo to see it large, the same viewer as on your own profile
   const zoomable = (pic, photo, name) => (safeImg(photo) ? `<button type="button" class="sp-zoom" data-zoom="${esc(safeImg(photo))}" data-zname="${esc(name)}" aria-label="View photo larger">${pic}</button>` : pic);
+  document.addEventListener("click", (e) => { const b = e.target.closest?.(".gl-open"); if (!b) return; const all = [...b.parentElement.querySelectorAll(".gl-open img")]; openPhotos(all.map((x) => x.src), all.indexOf(b.querySelector("img")), "Gallery photo"); });
   const bindZoom = () => app.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => openPhotos([b.dataset.zoom], 0, `${b.dataset.zname}'s profile photo`)));
   const authorPic = (by) => bread({ name: by.full_name || by.handle || "?", photo: by.avatar_url });
   const ownPost = (po) => {
@@ -958,7 +959,7 @@ export function initScreens(k) {
   /** The rating for the badge row on your own profile: "4.2 ★", or "0 ★" with no ratings yet (or while it loads). */
   const ownRate = (handle, redo) => !account.isSignedIn() || !handle ? rateLine(null) : rateLine(hostPage(String(handle).toLowerCase(), handle, redo)?.card);
   const galleryView = (hp, name) => !hp?.gallery ? `<p class="sp-sub">Loading…</p>`
-    : hp.gallery.photos.length ? `<div class="gl-grid">${hp.gallery.photos.map((ph) => `<a class="gl-pic" href="#/e/db-${esc(ph.event_id)}" title="${esc(ph.title || "")}"><img src="${esc(safeImg(ph.url))}" alt="${esc(ph.title ? "From " + ph.title : "Event photo")}" loading="lazy" /></a>`).join("")}</div>`
+    : hp.gallery.photos.length ? `<div class="gl-grid">${hp.gallery.photos.map((ph) => `<button type="button" class="gl-pic gl-open" title="${esc(ph.title || "")}"><img src="${esc(safeImg(ph.url))}" alt="${esc(ph.title ? "From " + ph.title : "Event photo")}" loading="lazy" /></button>`).join("")}</div>`
     : `<div class="empty"><h2>No photos yet</h2><p>Photos from ${esc(name)}'s events show up here.</p></div>`;
   const reviewsView = (hp, name) => !hp?.reviews ? `<p class="sp-sub">Loading…</p>`
     : hp.reviews.reviews.length ? `<div class="rv-list">${hp.reviews.reviews.map((r) => `<article class="sp-card rv-card">${stars(r.stars)}${r.note ? `<p class="rv-note">“${esc(r.note)}”</p>` : ""}
