@@ -38,6 +38,9 @@ class FakeDb:
         self.updates = []
         self.fail_with = None  # an error the next update raises, like the database would
 
+    def commit(self):
+        pass
+
     def execute(self, sql, params=None):
         self.last = (sql, params)
         if sql.startswith("update"):
