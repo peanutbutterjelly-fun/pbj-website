@@ -226,7 +226,8 @@ def test_reports_name_what_was_reported(admin):
         for kind, target in (("person", str(host)), ("chat", chat_id), ("message", str(message)), ("message", "not-a-number")):
             conn.execute("insert into public.reports (reporter_id, target_kind, target_id, reason) values (%s, %s, %s, 'Spam')",
                          (reporter, kind, target))
+        name = conn.execute("select coalesce(full_name, handle) from public.profiles where id = %s", (host,)).fetchone()[0]
     rows = c.get("/api/admin/reports", headers=login()).json()
     labels = {(r["target_kind"], r["target_id"]): r["target_label"] for r in rows}
-    assert labels["person", str(host)] and labels["chat", chat_id] == "Clay and Chai Night"
+    assert labels["person", str(host)] == name and labels["chat", chat_id] == "Clay and Chai Night"
     assert labels["message", str(message)] == "Bring your own clay" and labels["message", "not-a-number"] is None
