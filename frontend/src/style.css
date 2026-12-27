@@ -1494,11 +1494,12 @@ a.acct-btn { display: grid; place-items: center; text-align: center; text-decora
 /* in the "Squeeze me in!" box it is dressed like the email box below it: same corners, soft border and small capitals */
 .tb-acct .g-btn { min-height: 44px; padding: 0.6em 1em; border: 1px solid color-mix(in srgb, var(--ink) 22%, transparent); border-radius: 14px; background: color-mix(in srgb, #fff 55%, var(--page)); font-family: var(--mono); text-transform: uppercase; transition: background-color 0.15s; }
 .tb-acct .g-btn:hover:not(:disabled) { transform: none; background: #fff; }
+@media (prefers-reduced-motion: reduce) { .tb-acct .g-btn { transition: none; } }
 .tb-acct .g-btn svg { width: 1.3em; height: 1.3em; }
 .tb-acct .g-or { margin: 0.9em 0 0.2em; text-transform: uppercase; }
 @media (min-width: 768px) { .tb-acct .g-btn { min-height: 52px; } }
 /* the box follows the site's type rules: all text 0.75 of the site unit, the heading 3 units (2 on tablets and phones) */
-.tb-acct :is(.g-btn, .g-or, .acct-btn, .acct-note, .acct-name, .acct-mail, .acct-msg), .tb-acct .acct-form input, .tb-acct .acct-form input::placeholder { font-size: calc(var(--u) * 0.75); line-height: 1.2; }
+.tb-acct :is(.tb-head, .g-btn, .g-or, .acct-btn, .acct-note, .acct-name, .acct-mail, .acct-msg), .tb-acct .acct-form input, .tb-acct .acct-form input::placeholder { font-size: calc(var(--u) * 0.75); line-height: 1.2; }
 @media (pointer: coarse) { .tb-acct .acct-form input { font-size: 16px; } } /* what is typed stays 16px so iPhones do not zoom in */
 .tb-acct .acct-form .acct-title { font-size: calc(var(--u) * 3); line-height: 1; letter-spacing: -1.44px; text-align: left; }
 @media (min-width: 992px) { .tb-layer .tb-pop.tb-acct { width: calc(var(--u) * 31); } .tb-acct .acct-cut { white-space: nowrap; } } /* room for the heading on one line */
