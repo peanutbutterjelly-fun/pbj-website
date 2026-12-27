@@ -66,7 +66,7 @@ def create_app() -> FastAPI:
         return JSONResponse({"detail": "One of the values isn't allowed"}, status_code=422)
 
     # feeds, chats and lists are repetitive text that shrinks several times over (matters on mobile data); tiny replies aren't worth it
-    app.add_middleware(GZipMiddleware, minimum_size=1000)
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)  # 9 costs much more processor for barely smaller
     return app
 
 
