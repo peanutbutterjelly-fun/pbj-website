@@ -190,9 +190,10 @@ export function initEvents(k) {
         const note = (text) => `<span class="ep-left">${text}</span>`;
         if (t === "going") slot.innerHTML = `<a class="ep-status" href="#/chat/s:${esc(st.me.chat_id || "")}">${tick}You're going</a>${link}${drop("Give back your spot")}${note("Tap the yellow button for the group chat")}`;
         else if (t === "requested") slot.innerHTML = `<span class="ep-status">${clock}Request sent</span>${link}${drop("Withdraw request")}${note("Waiting for the host to say yes")}`;
+        else if (t === "approved") slot.innerHTML = `<a class="btn" href="${esc(e.link)}">Pay to confirm</a>${drop("Give up your spot")}${note("You're accepted. Pay before your deadline")}`;
         else if (t === "waitlist") slot.innerHTML = `<span class="ep-status">${clock}On the list · #${st.me.waitlist_position || "?"}</span>${link}${drop("Leave the list")}${note("We'll tell you if a spot opens")}`;
         else if (st.open && !st.waitlist && st.spots_left === 0) slot.innerHTML = `<button type="button" class="btn" disabled>Spots sold out</button>${link}`; // a full Sponty plan still has its waiting list
-        else if (st.open) slot.innerHTML = `<button type="button" class="btn" data-take>${st.waitlist ? (st.spots_left === 0 ? "Join the waiting list" : "I'm in") : "Reserve a spot"}</button>${st.spots_left != null && !(st.waitlist && st.spots_left === 0) ? `<span class="ep-left">${st.spots_left} spot${st.spots_left === 1 ? "" : "s"} left</span>` : ""}${link}`;
+        else if (st.open) slot.innerHTML = `<button type="button" class="btn" data-take>${st.waitlist && st.spots_left === 0 ? "Join the waiting list" : st.approval ? "Request to join" : st.waitlist ? "I'm in" : "Reserve a spot"}</button>${st.spots_left != null && !(st.waitlist && st.spots_left === 0) ? `<span class="ep-left">${st.spots_left} spot${st.spots_left === 1 ? "" : "s"} left</span>` : ""}${link}`;
         else return;
         slot.querySelector("[data-take]")?.addEventListener("click", async (b) => {
           // joining needs an account with a name: remember this plan, walk them through sign-in and the

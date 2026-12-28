@@ -206,14 +206,14 @@ const PAYMENTS_ON = false;
 
 // What each screen says: its heading, the rows under the tear line, the line of text and the button
 const VIEWS = {
-  order: ({ lines, gst, saved, total, preview, free, note }) => {
+  order: ({ lines, gst, saved, total, preview, free, note, ask }) => {
     const closed = !free && !PAYMENTS_ON && !preview; // nothing to pay with yet: show the order, no details to type
     return {
     closed,
     note: closed ? "Paid tickets aren't open yet. Nothing was charged." : free ? note || "" : "",
-    heading: free ? "Your RSVP" : "Checkout",
+    heading: ask ? "Your request" : free ? "Your RSVP" : "Checkout",
     sums: `${closed || free ? "" : WHO}<div class="co-sec co-price">${head("co-lines", tickets(lines))}<div id="co-lines" hidden>${lines.map((l) => row(l.label, free ? "Free" : rupees(l.amount))).join("")}${gst > 0 ? row("GST", rupees(gst)) : ""}${saved > 0 ? row("Bulk discount", `− ${rupees(saved)}`) : ""}</div></div>${row("Total", free ? "Free" : rupees(total), "tot")}`,
-    button: free ? "Confirm RSVP" : closed ? "Opens soon" : `Pay ${rupees(total)}`,
+    button: ask ? "Request to join" : free ? "Confirm RSVP" : closed ? "Opens soon" : `Pay ${rupees(total)}`,
     };
   },
   done: (order) => ({ heading: "Thank you!", custom: slip(order) }),

@@ -13,6 +13,7 @@ import { answerParts, chatById, ensureHostChat, postUpdate, askQuestion, closeQu
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago"; };
 const fmt = (d) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const isPlan = (ev) => ev.type === "guestlist";
+const approves = (ev) => !isPlan(ev) && Boolean(ev.approveGuests || ev.hadApproval); // "Approve guests" on an ordinary event
 // Sponty plans live only in the app: everyone has a verified profile, and no email or phone is ever shared
 const appPeople = (c, plan) => attendees(c).filter((a) => !plan || a.via === "In the app");
 const initialsOf = (n) => { const w = String(n).split(/\s+/).filter((x) => /[a-z0-9]/i.test(x)); return (n.includes("@") || /^\+?\d/.test(n) ? "G" : w.slice(0, 2).map((x) => x[0]).join("")).toUpperCase(); };
@@ -25,7 +26,7 @@ const lastDay = (ev) => lastDayOf(ev);
 const dayOf = (msAgo) => { const d = new Date(Date.now() - msAgo); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const isOver = (ev) => Boolean(lastDay(ev)) && lastDay(ev) < dayOf(0);
 const doorShut = (ev) => Boolean(lastDay(ev)) && lastDay(ev) < dayOf(6 * 3600000);
-const capacityOf = (ev) => (ev.tickets || []).filter((t) => t && !t.paid && t.enabled !== false && (t.status || "Live") === "Live").reduce((n, t) => n + (/^\d+$/.test(String(t.qty ?? "").trim()) ? +String(t.qty).trim() : 0), 0);
+const capacityOf = (ev) => (ev.tickets || []).filter((t) => t && (!t.paid || approves(ev)) && t.enabled !== false && (t.status || "Live") === "Live").reduce((n, t) => n + (/^\d+$/.test(String(t.qty ?? "").trim()) ? +String(t.qty).trim() : 0), 0);
 const templates = (ev) => [
   ["Doors open early", `Doors open 15 minutes early. Come in as soon as you arrive.`],
   ["Running late", `We're starting a little later than planned. We'll post the new time here as soon as we know.`],
@@ -66,8 +67,9 @@ export function renderHostChat(k, ev, startTab) {
   const { app, esc, toast, ic, dayLine, badge, ask } = k;
   const plan = isPlan(ev), cap = capacityOf(ev), done = isOver(ev) && ev.status !== "cancelled"; // one rule for all finished-event wording
   const tabs = plan ? [["requests", "Requests"], ["updates", "Updates"], ["question", "Question"], ["doubts", "Doubts"], ["guests", "Going"]] : [["updates", "Updates"], ["question", "Question"], ["doubts", "Doubts"], ["guests", "Guests"]];
+  if (approves(ev)) tabs.unshift(["requests", "Requests"]);
   if (isOver(ev) && ev.status !== "cancelled") tabs.unshift(["after", "Summary"]); // finished events only: how it went, and what to do next
-  if (lastEvent !== ev.id) { tab = isOver(ev) && ev.status !== "cancelled" ? "after" : plan ? "requests" : "updates"; query = ""; filter = "all"; editing = ""; qText = ""; qNote = false; opts = ["", ""]; lastEvent = ev.id; }
+  if (lastEvent !== ev.id) { tab = isOver(ev) && ev.status !== "cancelled" ? "after" : plan || approves(ev) ? "requests" : "updates"; query = ""; filter = "all"; editing = ""; qText = ""; qNote = false; opts = ["", ""]; lastEvent = ev.id; }
   if (startTab && tabs.some((t) => t[0] === startTab)) tab = startTab;
   if (!tabs.some((t) => t[0] === tab)) tab = tabs[0][0];
   const id = ensureHostChat(ev.id, { title: ev.title || "Untitled event", area: ev.city || "", when: dayLine(ev), endsOn: ev.dateTo || ev.dateFrom || "", hostName: (ev.organizers || [])[0]?.holder || "" });
@@ -164,17 +166,17 @@ export function renderHostChat(k, ev, startTab) {
           <div id="hc-glist">${guestRows(c)}</div>` : noOne}</section>`;
     },
     requests(c) {
-      const list = planRequests(ev.id), pend = list.filter((q) => q.status === "pending"), acc = list.filter((q) => q.status === "accepted"), wait = list.filter((q) => q.status === "waiting"), dec = list.filter((q) => q.status === "declined"), left = spotsLeft(ev.id, cap), auto = planAuto(ev.id);
+      const list = planRequests(ev.id), pend = list.filter((q) => q.status === "pending"), acc = list.filter((q) => q.status === "accepted"), wait = list.filter((q) => q.status === "waiting"), topay = list.filter((q) => q.status === "topay"), dec = list.filter((q) => q.status === "declined"), left = spotsLeft(ev.id, cap), auto = planAuto(ev.id);
       const who = (q, sub, acts) => `<li class="hc-req"><span class="hc-av" aria-hidden="true">${face(esc, q)}</span><div class="hc-who"><b>${esc(q.name)}</b><span>${esc(q.handle)}</span>${q.about ? `<p class="hc-about">${esc(q.about)}</p>` : ""}${sub ? `<small>${sub}</small>` : ""}</div>${isOver(ev) ? "" : acts}</li>`;
       return `<section class="card hc-card"><div class="hc-head"><div><h2>Requests to join</h2><p class="hc-sub">${isOver(ev) ? "The event has ended, so this list is read only." : `You decide who joins.${apiReady() ? "" : " Everyone here has passed the identity check (marked by hand for now)."}`}</p></div>
-        ${isOver(ev) ? "" : `<label class="hc-sw"><input type="checkbox" id="hc-auto" ${auto ? "checked" : ""}${lock} /><span class="hc-sw-ui" aria-hidden="true"></span><span><b>Auto-approve</b><small>${auto ? "On: people join as they ask, while spots last." : "Off: you approve each person."}</small></span></label>`}</div>
-        ${cap ? `<div class="hc-meter"><div class="hc-meter-top"><b>${acc.length} of ${cap} spots filled</b><span>${isOver(ev) ? "" : `${left} left`}</span></div><div class="hc-prog" role="img" aria-label="${acc.length} of ${cap} spots filled"><span style="width:${Math.min(100, Math.round((acc.length / cap) * 100))}%"></span></div></div>` : isOver(ev) ? "" : `<p class="hc-banner"><b>Important:</b> Set the number of spots in the Tickets step first. Accept is off until then.</p>`}
+        ${isOver(ev) || !isPlan(ev) ? "" : `<label class="hc-sw"><input type="checkbox" id="hc-auto" ${auto ? "checked" : ""}${lock} /><span class="hc-sw-ui" aria-hidden="true"></span><span><b>Auto-approve</b><small>${auto ? "On: people join as they ask, while spots last." : "Off: you approve each person."}</small></span></label>`}</div>
+        ${cap ? `<div class="hc-meter"><div class="hc-meter-top"><b>${acc.length + topay.length} of ${cap} spots filled</b><span>${isOver(ev) ? "" : `${left} left`}</span></div><div class="hc-prog" role="img" aria-label="${acc.length + topay.length} of ${cap} spots filled"><span style="width:${Math.min(100, Math.round(((acc.length + topay.length) / cap) * 100))}%"></span></div></div>` : isOver(ev) ? "" : `<p class="hc-banner"><b>Important:</b> Set the number of spots in the Tickets step first. Accept is off until then.</p>`}
         <div class="hc-cols">
           <div><h3 class="hc-lab">${isOver(ev) ? "Never answered" : "Waiting for your decision"} (${pend.length})</h3>
-            ${pend.length ? `<ul class="hc-reqs">${pend.map((q) => who(q, `${apiReady() ? "Asked" : "ID verified · asked"} ${ago(q.at)}${q.note ? " · “" + esc(q.note) + "”" : ""}`, `<span class="hc-acts"><button type="button" class="btn small ghost" data-dec="${esc(q.id)}"${lock}>Decline</button><button type="button" class="btn small" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Accept</button></span>`)).join("")}</ul>${left ? "" : `<p class="hc-note hc-full">The plan is full. Remove someone to make room.</p>`}` : `<p class="hc-none">${isOver(ev) ? "Nobody was left waiting." : "No one is waiting. New requests show up here."}</p>`}
+            ${pend.length ? `<ul class="hc-reqs">${pend.map((q) => who(q, `${apiReady() ? "Asked" : "ID verified · asked"} ${ago(q.at)}${q.note ? " · “" + esc(q.note) + "”" : ""}${q.ticket ? ` · ${esc(q.ticket)}${q.toPay ? " (paid)" : ""}` : ""}`, `<span class="hc-acts"><button type="button" class="btn small ghost" data-dec="${esc(q.id)}"${lock}>Decline</button><button type="button" class="btn small" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Accept</button></span>`)).join("")}</ul>${left ? "" : `<p class="hc-note hc-full">${isPlan(ev) ? "The plan is full" : "All spots are taken"}. Remove someone to make room.</p>`}` : `<p class="hc-none">${isOver(ev) ? "Nobody was left waiting." : "No one is waiting. New requests show up here."}</p>`}
             ${wait.length ? `<h3 class="hc-lab hc-wl">Waiting list (${wait.length})</h3>${isOver(ev) ? "" : `<p class="hc-note">The plan is full. When a spot opens, ${auto ? "the first person joins automatically" : "the first person moves up to your decision list"}.</p>`}<ol class="hc-reqs">${wait.map((q, i) => who(q, `#${i + 1} in line · asked ${ago(q.at)}`, `<span class="hc-acts"><button type="button" class="btn small ghost" data-dec="${esc(q.id)}"${lock}>Decline</button><button type="button" class="btn small" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Accept</button></span>`)).join("")}</ol>` : ""}</div>
-          <div><h3 class="hc-lab">Accepted (${acc.length})</h3>
-            ${acc.length ? `<ul class="hc-reqs">${acc.map((q) => who(q, "", `<button type="button" class="hc-link" data-rem="${esc(q.id)}"${lock}>Remove</button>`)).join("")}</ul>` : `<p class="hc-none">${done ? "Nobody was accepted." : "No one yet."}</p>`}
+          <div>${topay.length ? `<h3 class="hc-lab">Waiting to pay (${topay.length})</h3><p class="hc-note">Their spot is held until their payment deadline.</p><ul class="hc-reqs">${topay.map((q) => who(q, esc(q.ticket), `<button type="button" class="hc-link" data-dec="${esc(q.id)}"${lock}>Withdraw</button>`)).join("")}</ul>` : ""}<h3 class="hc-lab${topay.length ? " hc-wl" : ""}">Accepted (${acc.length})</h3>
+            ${acc.length ? `<ul class="hc-reqs">${acc.map((q) => who(q, q.paid ? "Paid" : "", `<button type="button" class="hc-link" data-rem="${esc(q.id)}"${lock}>Remove</button>`)).join("")}</ul>` : `<p class="hc-none">${done ? "Nobody was accepted." : "No one yet."}</p>`}
             ${dec.length ? `<h3 class="hc-lab hc-wl">Declined (${dec.length})</h3><ul class="hc-reqs">${dec.map((q) => who(q, "", `<span class="hc-acts"><button type="button" class="btn small ghost" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Let them in</button></span>`)).join("")}</ul>` : ""}</div>
         </div></section>`;
     },
@@ -284,9 +286,9 @@ export function renderHostChat(k, ev, startTab) {
     // With the server connected, every answer goes to the server (which checks the spots) and the list is read back
     const viaServer = apiReady();
     const answer = async (b, action, done) => { b.disabled = true; const r = await decideGuest(ev.id, b.dataset.acc || b.dataset.dec || b.dataset.rem, action); toast(r.ok ? done : r.message); };
-    body.querySelectorAll("[data-acc]").forEach((b) => b.addEventListener("click", () => { if (viaServer) return answer(b, "accept", "Accepted. They're in the chat"); if (!decideRequest(ev.id, b.dataset.acc, true, cap)) toast("The plan is full"); else toast("Accepted. They're in the chat"); }));
+    body.querySelectorAll("[data-acc]").forEach((b) => b.addEventListener("click", () => { if (viaServer) return answer(b, "accept", planRequests(ev.id).find((q) => q.id === b.dataset.acc)?.toPay ? "Accepted. We've asked them to pay" : "Accepted. They're in the chat"); if (!decideRequest(ev.id, b.dataset.acc, true, cap)) toast("The plan is full"); else toast("Accepted. They're in the chat"); }));
     body.querySelectorAll("[data-dec]").forEach((b) => b.addEventListener("click", () => { if (viaServer) return answer(b, "decline", "Declined"); decideRequest(ev.id, b.dataset.dec, false, cap); toast("Declined"); }));
-    body.querySelectorAll("[data-rem]").forEach((b) => b.addEventListener("click", async () => { if (await ask({ title: "Remove this person?", message: "They leave the plan's chat and the spot opens up.", ok: "Remove" })) { if (viaServer) return answer(b, "remove", "Removed"); removeFromPlan(ev.id, b.dataset.rem, cap); toast("Removed"); } }));
+    body.querySelectorAll("[data-rem]").forEach((b) => b.addEventListener("click", async () => { if (await ask({ title: "Remove this person?", message: `They leave the ${isPlan(ev) ? "plan's" : "event's"} chat and the spot opens up.${planRequests(ev.id).find((q) => q.id === b.dataset.rem)?.paid ? " They paid, so they get a full refund." : ""}`, ok: "Remove" })) { if (viaServer) return answer(b, "remove", "Removed"); removeFromPlan(ev.id, b.dataset.rem, cap); toast("Removed"); } }));
     }
   };
   const paint = (force = false) => {

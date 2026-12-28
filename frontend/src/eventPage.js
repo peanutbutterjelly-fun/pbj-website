@@ -1,5 +1,6 @@
 // One event's own page (/e/<name>-<id>; the older /event.html?id=<id> still works). Reads the event from the database (src/eventsStore.js): anyone can open a listed event,
 // and the host can also preview their own drafts. Everything the host typed is escaped or cleaned before it goes on the page.
+import { payForSpot } from "./pay.js";
 import { fetchEvent, fetchVenue, fetchListedEvents, safeImg as remoteImg, LISTED, eventPath, eventIdFromUrl, locationHidden, isoToday, lastDayOf } from "./eventsStore.js";
 import { currentSession, authReady, apiReady, apiCall } from "./auth.js";
 import { openSigninCard } from "./signinCard.js";
@@ -362,6 +363,12 @@ function show(e, others = []) {
     const picks = tickets.map(() => 0);
     const total = app.querySelector("#ep-total b"), buy = app.querySelector("#ep-buy"), msg = app.querySelector("#ep-msg");
     const count = () => picks.reduce((a, n) => a + n, 0);
+    const asksFirst = Boolean(e.approveGuests) && e.type !== "guestlist"; // the host says yes before anyone gets in (one spot per request)
+    if (asksFirst) { // what "request" means, on the same row as the button
+      const row = document.createElement("div");
+      row.className = "ep-askrow"; row.innerHTML = `<p class="notice info ep-hint">The host approves each guest. You only pay if they say yes.</p>`;
+      buy.before(row); row.append(buy);
+    }
     const pctFor = (i) => { // the bulk discount (in %) on one line of the order
       if (!picks[i]) return 0;
       let best = 0;
@@ -384,14 +391,16 @@ function show(e, others = []) {
       list.querySelectorAll("li").forEach((li) => { const i = +li.dataset.i, p = pctFor(i), b = li.querySelector(".ep-bulk"); b.hidden = !p; b.textContent = p ? `${p}% bulk discount applied` : ""; });
       const sv = app.querySelector("#ep-savings"); sv.hidden = saved() <= 0; sv.textContent = saved() > 0 ? `You save ${rupees(saved())} with bulk discounts` : "";
       total.textContent = rupees(sum());
-      buy.textContent = !count() ? "Pick a ticket" : sum() === 0 ? "RSVP · Free" : `Get tickets · ${rupees(sum())}`;
+      buy.textContent = !count() ? "Pick a ticket" : asksFirst ? `Request to join · ${sum() === 0 ? "Free" : rupees(sum())}` : sum() === 0 ? "RSVP · Free" : `Get tickets · ${rupees(sum())}`;
       msg.hidden = true;
     };
     list.addEventListener("click", (ev) => {
       const b = ev.target.closest("[data-d]");
       if (!b) return;
       const i = +b.closest("li").dataset.i;
-      picks[i] = Math.max(0, Math.min(maxOf(tickets[i]), picks[i] + Number(b.dataset.d)));
+      const next = Math.max(0, Math.min(maxOf(tickets[i]), picks[i] + Number(b.dataset.d)));
+      if (asksFirst && next) picks.fill(0);
+      picks[i] = asksFirst ? Math.min(1, next) : next;
       paint();
     });
     // required guest questions must be answered before booking
@@ -412,14 +421,61 @@ function show(e, others = []) {
     const rsvpBox = document.createElement("div"); rsvpBox.id = "ep-mine"; msg.after(rsvpBox);
     const myCode = async (s) => { try { return ((await apiCall(s, "/api/me/tickets")).find((t) => t.event_id === e.id) || {}).code || ""; } catch { return ""; } };
     /** Paints "you're in" (with the door QR), "request sent" or "on the list" in place of the RSVP button. */
-    const paintMine = (t, code = "", pos = 0) => {
+    const paintMine = (t, code = "", pos = 0, mine = {}) => {
       const leave = (label) => `<button type="button" class="ep-link ep-leave" data-leave>${label}</button>`;
       buy.hidden = Boolean(t); msg.hidden = true;
+      const hint = app.querySelector(".ep-hint");
+      if (hint) { hint.hidden = Boolean(t); hint.textContent = "The host approves each guest. You only pay if they say yes."; }
+      const due = t === "approved" ? tickets.find((x) => x.name === mine.ticket_name) : null;
+      const by = mine.pay_by ? new Date(mine.pay_by).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "";
+      // once you've asked or booked, the picker is only a record of the tickets
+      app.querySelector("#ep-total").hidden = Boolean(t);
+      app.querySelector("#ep-total").closest("section, div")?.classList.toggle("ep-locked", Boolean(t));
+      // "asked", "accepted, now pay" and "waiting list": one line, with its buttons beside it
+      const row = (line, out, pay = "") => `<div class="ep-statusline"><p>${line}</p>${pay}<button type="button" class="btn ghost" data-leave>${out}</button></div>`;
       rsvpBox.innerHTML = !t ? "" : t === "going"
         ? `<div class="ep-minecard"><p class="ep-in">🎉 You're in! ${code ? "Show this at the door." : "See you there."}</p>${code ? `<div class="ep-doorqr">${qrSvg(code, "Your ticket as a QR code")}<b>${code.slice(0, 4)} ${code.slice(4)}</b></div>` : ""}${leave("Can't make it any more")}</div>`
+        : t === "approved"
+        ? row(`You're accepted! Pay ${by ? `by ${by}` : "within 24 hours"}.`, "Give up spot", due ? `<button type="button" class="btn" data-pay>Pay ${rupees(guestPays(due))}</button>` : "")
         : t === "requested"
-        ? `<div class="ep-minecard"><p class="ep-in">Request sent — the host will let you know.</p>${leave("Withdraw the request")}</div>`
-        : `<div class="ep-minecard"><p class="ep-in">You're on the waiting list${pos ? ` · #${pos}` : ""}. We'll tell you if a spot opens.</p>${leave("Leave the list")}</div>`;
+        ? row(mine.to_pay ? "Request sent. You pay only if the host says yes." : "Request sent. The host will let you know.", "Withdraw")
+        : row(`You're on the waiting list${pos ? ` · #${pos}` : ""}.`, "Leave list");
+      // when the time is up, the button goes
+      clearTimeout(rsvpBox.timer);
+      if (t === "approved" && mine.pay_by) {
+        const lapse = () => { if (rsvpBox.isConnected) showTimeUp(); };
+        const left = new Date(mine.pay_by) - Date.now();
+        if (left <= 0) { lapse(); return; }
+        rsvpBox.timer = setTimeout(lapse, Math.min(left, 2 ** 31 - 1));
+      }
+      rsvpBox.querySelector("[data-pay]")?.addEventListener("click", async (ev2) => {
+        const b = ev2.currentTarget, price = Number(due.price) || 0;
+        const summary = () => openOrderSummary({ ...basics(), lines: [{ label: `1 × ${due.name}`, amount: price }], gst: guestPays(due) - price, saved: 0, total: guestPays(due) });
+        b.disabled = true;
+        try {
+          const s = await currentSession();
+          await payForSpot(s, e.id, async () => {
+            // paid: the "time is up" timer must not redraw the page while the spot is being confirmed
+            clearTimeout(rsvpBox.timer);
+            buy.hidden = true; if (hint) hint.hidden = true;
+            // the payment company tells our server; wait for it to confirm the spot
+            rsvpBox.innerHTML = `<div class="ep-statusline"><p>Payment received. Confirming your spot…</p></div>`;
+            for (let i = 0; i < 15; i++) {
+              await new Promise((r) => setTimeout(r, 2000));
+              const st = await apiCall(s, `/api/events/${encodeURIComponent(e.id)}/rsvp`).catch(() => null);
+              if (st?.me?.ticket === "going") return paintMine("going", await myCode(s));
+            }
+            rsvpBox.innerHTML = `<div class="ep-statusline"><p>Payment received. We'll notify you as soon as your spot is confirmed.</p></div>`;
+          });
+        } catch (err) {
+          if (err.status === 503) summary(); // payments aren't switched on yet: show the order
+          else if (err.status === 409) { // the spot has gone since this page was drawn: take the button away
+            paintMine(null); msg.hidden = false; msg.textContent = typeof err.detail === "string" ? err.detail : "That spot is no longer held for you.";
+          }
+          else toast(typeof err.detail === "string" ? err.detail : "We couldn't open the payment. Try again in a bit.");
+        }
+        b.disabled = false;
+      });
       rsvpBox.querySelector("[data-leave]")?.addEventListener("click", async (ev2) => {
         const b = ev2.currentTarget;
         if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Tap again to confirm"; return; }
@@ -429,13 +485,26 @@ function show(e, others = []) {
         catch { b.disabled = false; toast("That didn't go through. Try again in a bit."); }
       });
     };
+    const TIME_UP = "Your time to pay is up, so the spot was released. You can ask again.";
+    const showTimeUp = () => { // one yellow note, not two: it takes the place of the "host approves" line
+      paintMine(null);
+      const hint = app.querySelector(".ep-hint");
+      if (hint) hint.textContent = TIME_UP;
+      else rsvpBox.innerHTML = `<p class="notice info ep-lapsed" role="status">${TIME_UP}</p>`;
+    };
     if (live && authReady()) currentSession().catch(() => null).then(async (s) => {
       if (!s) return;
       try { const st = await apiCall(s, `/api/events/${encodeURIComponent(e.id)}/rsvp`);
         const t = st.me?.ticket;
-        if (["going", "requested", "waitlist"].includes(t)) paintMine(t, t === "going" ? await myCode(s) : "", st.me.waitlist_position);
+        if (["going", "approved", "requested", "waitlist"].includes(t)) paintMine(t, t === "going" ? await myCode(s) : "", st.me.waitlist_position, st.me);
+        else if (st.me?.lapsed) showTimeUp();
       } catch { /* the picker stays as it is */ }
     });
+    const basics = () => {
+      const slot = selSlot ? extraSlots[selSlot - 1] : null;
+      const when = slot ? [dateText({ dateFrom: slot.from, dateTo: slot.to }), [clock(slot.st), clock(slot.en)].filter(Boolean).join(" – ")] : [e.dateFrom ? dateText(e) : "Date to be announced", time];
+      return { title: e.title || "Untitled event", cover: imgs[0], when: when.filter(Boolean).join(" · "), place: !locHidden(e) && e.venueStatus === "Decided" && e.venue ? e.venue : e.city || "Mumbai" };
+    };
     // The one shared sign-in card (the same card as the home page's top nav), landing back on this event
     const openSignIn = () => openSigninCard({ message: "Your ticket saves to your account. Tap the emailed link and you're back here, signed in.", next: location.pathname + location.search });
     buy.addEventListener("click", () => {
@@ -443,20 +512,15 @@ function show(e, others = []) {
       const miss = count() ? unanswered() : null;
       if (miss) { msg.textContent = "Please answer the questions marked with a star"; miss.scrollIntoView({ behavior: "smooth", block: "center" }); return; }
       if (!count()) { msg.textContent = "Pick at least one ticket first"; return; }
-      const slot = selSlot ? extraSlots[selSlot - 1] : null;
-      const when = slot ? [dateText({ dateFrom: slot.from, dateTo: slot.to }), [clock(slot.st), clock(slot.en)].filter(Boolean).join(" – ")] : [e.dateFrom ? dateText(e) : "Date to be announced", time];
       const chosen = picks.map((n, i) => ({ n, t: tickets[i] })).filter((x) => x.n);
       const base = ({ n, t }) => (t.paid ? n * (Number(t.price) || 0) : 0);
       const order = {
-        title: e.title || "Untitled event",
-        cover: imgs[0],
-        when: when.filter(Boolean).join(" · "),
-        place: !locHidden(e) && e.venueStatus === "Decided" && e.venue ? e.venue : e.city || "Mumbai",
+        ...basics(),
         lines: chosen.map((x) => ({ label: `${x.n} × ${x.t.name}`, amount: base(x) })),
         gst: chosen.reduce((a, x) => a + x.n * guestPays(x.t) - base(x), 0),
         saved: saved(), total: sum(),
       };
-      if (sum() > 0) { msg.hidden = true; openOrderSummary(order); return; } // something to pay: show the order first
+      if (sum() > 0 && !asksFirst) { msg.hidden = true; openOrderSummary(order); return; } // something to pay: show the order first
       if (!live) { msg.textContent = "Booking isn't switched on yet, so nothing has been booked."; return; } // no database on this copy
       msg.hidden = true;
       currentSession().catch(() => null).then(async (s) => {
@@ -464,15 +528,23 @@ function show(e, others = []) {
         const me = await apiCall(s, "/api/me").catch(() => null); // unreadable: carry on, the server still checks
         const sponty = e.type === "guestlist";
         if (me && !profileReady(me, sponty)) { finishProfile(me, sponty); return; }
+        const send = (s2) => apiCall(s2, `/api/events/${encodeURIComponent(e.id)}/ticket`, { method: "PUT", body: asksFirst ? { ticket: chosen[0].t.name } : {} });
+        if (asksFirst && sum() > 0) { // a paid ticket: ask now, pay once the host says yes
+          buy.disabled = true;
+          try { const r = await send(s); paintMine(r.status, "", 0, { to_pay: true }); toast("Request sent"); }
+          catch (err) { msg.textContent = typeof err.detail === "string" ? err.detail : "We couldn't send that just now. Try again in a bit."; msg.hidden = false; }
+          buy.disabled = false;
+          return;
+        }
         openOrderSummary({
-          ...order, free: true,
+          ...order, free: true, ask: asksFirst,
           lines: [{ label: `1 × ${chosen[0].t.name}`, amount: 0 }], gst: 0, saved: 0, total: 0,
           note: count() > 1 ? "A free RSVP saves one spot per account for now, so this books one." : "",
           book: async () => {
             const s2 = await currentSession().catch(() => null);
             if (!s2) return { ok: false, message: "You've been signed out. Sign in and try again." };
             try {
-              const r = await apiCall(s2, `/api/events/${encodeURIComponent(e.id)}/ticket`, { method: "PUT", body: {} });
+              const r = await send(s2);
               return { ok: true, status: r.status, code: r.status === "going" ? await myCode(s2) : "" };
             } catch (err) { return { ok: false, message: typeof err.detail === "string" ? err.detail : "We couldn't book that just now. Try again in a bit." }; }
           },

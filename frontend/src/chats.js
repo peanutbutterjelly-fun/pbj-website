@@ -334,7 +334,7 @@ const reqStore = () => read(REQS, {});
 export const planRequests = (eventId) => reqStore()[eventId]?.list || [];
 export const planAuto = (eventId) => Boolean(reqStore()[eventId]?.auto);
 export function setPlanAuto(eventId, on) { const r = reqStore(); (r[eventId] ||= { list: [] }).auto = Boolean(on); write(REQS, r); ping(); }
-export const spotsLeft = (eventId, capacity) => Math.max(0, capacity - planRequests(eventId).filter((q) => q.status === "accepted").length);
+export const spotsLeft = (eventId, capacity) => Math.max(0, capacity - planRequests(eventId).filter((q) => q.status === "accepted" || q.status === "topay").length); // a held spot (waiting to pay) is taken too
 /** The host's view of a real chat: the updates and notices the server holds replace this browser's copies, so they show on every device. */
 export function mergeServerHistory(chatId, talk) {
   const s = store(), c = s[chatId]; if (!c) return;
@@ -357,8 +357,8 @@ export function mergeServerGuests(chatId, guests) {
 export function mergeServerRequests(eventId, guests, auto = false) {
   const r = reqStore(), b = (r[eventId] ||= { list: [] });
   const list = (guests || []).map((g) => ({
-    id: String(g.ticket_id), handle: g.handle ? "@" + g.handle : "", name: g.full_name || g.handle || "Someone", note: g.note || "", at: ms(g.created_at), photo: g.avatar_url || "", about: g.about || "",
-    status: g.status === "going" ? "accepted" : g.status === "requested" ? "pending" : g.status === "waitlist" ? "waiting" : "declined", verified: true, server: true,
+    id: String(g.ticket_id), ticket: g.ticket_name || "", toPay: Boolean(g.to_pay), paid: Boolean(g.paid), handle: g.handle ? "@" + g.handle : "", name: g.full_name || g.handle || "Someone", note: g.note || "", at: ms(g.created_at), photo: g.avatar_url || "", about: g.about || "",
+    status: g.status === "going" ? "accepted" : g.status === "approved" ? "topay" : g.status === "requested" ? "pending" : g.status === "waitlist" ? "waiting" : "declined", verified: true, server: true,
   }));
   if (JSON.stringify(b.list) === JSON.stringify(list) && b.server && b.auto === Boolean(auto)) return;
   b.list = list; b.server = true; b.auto = Boolean(auto); write(REQS, r); ping();
