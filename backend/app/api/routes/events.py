@@ -144,7 +144,8 @@ def confirm_payment(db: Connection, event_id: str, ticket_id: UUID) -> str:
     if t["paid_at"] is not None:
         return "refund" if t["refund_due_at"] else "going"
     if t["status"] != "approved" or ev["status"] not in LISTED or not ev["upcoming"] or ev["postponed"]:
-        db.execute("update public.tickets set paid_at = now(), refund_due_at = now() where id = %s", (ticket_id,))
+        db.execute("""update public.tickets set paid_at = now(), refund_due_at = now(),
+                      status = case when status = 'approved' then 'cancelled' else status end where id = %s""", (ticket_id,))
         notify(db, t["user_id"], "removed", event_id, f"Your payment for {ev['title']} arrived after your spot had gone. You'll be refunded in full.")
         return "refund"
     db.execute("update public.tickets set status = 'going', paid_at = now() where id = %s", (ticket_id,))
@@ -501,9 +502,11 @@ def accept_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> 
     if cap is None or held_count(db, event_id, t["to_pay"]) >= cap:
         raise HTTPException(409, "All the spots are taken")
     paid = t["paid_at"]
-    if paid and db.execute("select 1 from public.payments where ticket_id = %s and status in ('refund_sent', 'refunded', 'refund_failed')",
-                           (ticket_id,)).fetchone():
-        paid = None  # their money is already on its way back, so they pay again
+    # money still held for this spot: paid, or owed back only because the host had removed them (and not yet sent)
+    held = db.execute("""select bool_or(status = 'paid' or (status = 'refund_due' and refund_reason = 'host')) as held
+                         from public.payments where ticket_id = %s and status <> 'created'""", (ticket_id,)).fetchone()["held"]
+    if paid and held is False:
+        paid = None  # their money is going back, so they pay again
         db.execute("update public.tickets set paid_at = null where id = %s", (ticket_id,))
     if t["to_pay"] and paid is None:  # held for them; they join the chat once they've paid
         by = pay_deadline(ev["starts_on"])

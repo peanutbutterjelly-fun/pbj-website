@@ -144,6 +144,7 @@ def test_cancelling_refunds_someone_who_had_given_the_spot_up(api, razorpay):
     c, pg = api
     _, a, eid = paid_up(c, pg, 16)
     c.delete(f"/api/events/{eid}/ticket", headers=token(a))
+    assert one(pg, "select status from public.tickets where event_id = %s", eid)["status"] == "cancelled"
     sql(pg, "update public.events set status = 'cancelled' where id = %s", eid)
     assert one(pg, "select status from public.payments where event_id = %s", eid)["status"] == "refund_due"
     sql(pg, "delete from public.events where id = %s", eid)
@@ -152,7 +153,7 @@ def test_cancelling_refunds_someone_who_had_given_the_spot_up(api, razorpay):
 def test_a_postponed_event_with_payments_cannot_be_deleted(api, razorpay):
     c, pg = api
     _, _, eid = paid_up(c, pg, 17)
-    sql(pg, """update public.events set data = data || '{"postponed": true, "dateFrom": "2020-01-01", "dateTo": "2020-01-01"}'::jsonb where id = %s""", eid)
+    sql(pg, """update public.events set starts_on = '2020-01-01', ends_on = '2020-01-01', data = data || '{"postponed": true, "dateFrom": "2020-01-01", "dateTo": "2020-01-01"}'::jsonb where id = %s""", eid)
     with pytest.raises(psycopg.errors.RaiseException):
         sql(pg, "delete from public.events where id = %s", eid)
     sql(pg, "update public.events set status = 'cancelled' where id = %s", eid)
@@ -177,3 +178,16 @@ def test_a_second_payment_for_one_spot_goes_back(api, razorpay):
 @pytest.mark.parametrize("price", ["", "free", "NaN", "Infinity", "1e999999", "99999999999", "-5"])
 def test_a_price_that_makes_no_sense_is_worth_nothing(price):
     assert payments.amount_paise({"price": price, "gst": "18%"}) == 0
+
+
+def test_money_going_back_does_not_buy_a_later_spot(api, razorpay):
+    c, pg = api
+    host, a, eid = accepted(c, pg, 19)
+    order = c.post(f"/api/events/{eid}/pay", headers=token(a)).json()
+    sql(pg, """update public.events set data = data || '{"postponed": true}'::jsonb where id = %s""", eid)
+    hook(c, "payment.captured", {"id": "pay_19", "order_id": order["order_id"], "amount": order["amount"], "currency": "INR"})
+    assert one(pg, "select status from public.tickets where event_id = %s", eid)["status"] == "cancelled"
+    sql(pg, "update public.events set data = data - 'postponed' where id = %s", eid)
+    ask(c, eid, a, "General")
+    assert decide(c, host, eid, "pay19a", "accept").json()["status"] == "approved"  # they pay again
+    assert one(pg, "select status from public.payments where payment_id = %s", "pay_19")["status"] == "refund_due"
