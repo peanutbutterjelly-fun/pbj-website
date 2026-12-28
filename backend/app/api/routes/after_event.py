@@ -18,7 +18,7 @@ router = APIRouter(prefix="/events", tags=["after the event"])
 THANKS_DAYS = 30
 
 COUNTS = """
-select count(*) filter (where status in ('going', 'requested', 'waitlist', 'declined')) as asked,
+select count(*) filter (where status in ('going', 'approved', 'requested', 'waitlist', 'declined')) as asked,
        count(*) filter (where status = 'going') as going,
        count(*) filter (where status = 'going' and checked_in_at is not null) as came,
        count(*) filter (where status in ('requested', 'waitlist')) as unanswered

@@ -23,6 +23,11 @@ class Settings(BaseSettings):
     # Supabase secret key: admin access (e.g. managing users). Not used yet; never send it to the website.
     supabase_secret_key: str = ""
 
+    # Razorpay (payments). All three empty = payments are off. Set them on Railway only; never in a file in the repo.
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
+    razorpay_webhook_secret: str = ""
+
     # The back office (staff-only admin screen) login. Only a scrambled fingerprint of the password lives here, never the
     # password itself. To change it, set ADMIN_PASSWORD_HASH on Railway (make one with: python -m app.admin_auth).
     admin_username: str = "drish@peanutbutterjelly.fun"

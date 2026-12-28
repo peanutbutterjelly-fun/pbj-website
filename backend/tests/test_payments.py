@@ -1,0 +1,132 @@
+"""Money through Razorpay: orders, their signed calls, refunds and what can't be deleted. The payment company is faked;
+the database is real (throwaway) Postgres."""
+
+import hashlib
+import hmac
+import json
+
+import pytest
+
+psycopg = pytest.importorskip("psycopg")
+
+from psycopg.rows import dict_row  # noqa: E402
+
+from app import payments  # noqa: E402
+from app.config import get_settings  # noqa: E402
+from app.notifier import run_jobs  # noqa: E402
+from tests.test_events_chats import api, person, token  # noqa: E402,F401  (api is a fixture)
+from tests.test_guest_approval import approving, ask, decide, sql, tidy  # noqa: E402,F401
+
+PAID = {"name": "General", "paid": True, "price": "799", "gst": "18%", "qty": "1"}
+
+
+@pytest.fixture
+def razorpay(monkeypatch):
+    s = get_settings()
+    for k in ("razorpay_key_id", "razorpay_key_secret", "razorpay_webhook_secret"):
+        monkeypatch.setattr(s, k, "test_" + k)
+    calls = []
+
+    def call(path, body, headers=None):
+        calls.append((path, body, headers or {}))
+        return {"id": f"{'order' if path == '/orders' else 'rfnd'}_{len(calls)}_{body.get('receipt', path)}"}
+
+    monkeypatch.setattr(payments, "call", call)
+    return calls
+
+
+def hook(c, event, entity, secret="test_razorpay_webhook_secret"):
+    kind = event.split(".")[0]
+    body = json.dumps({"event": event, "payload": {kind: {"entity": entity}}}).encode()
+    signature = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    return c.post("/api/payments/razorpay/webhook", content=body, headers={"x-razorpay-signature": signature})
+
+
+def one(pg, query, *args):
+    with psycopg.connect(pg, row_factory=dict_row) as conn:
+        return conn.execute(query, args).fetchone()
+
+
+def accepted(c, pg, n):
+    host, a = person(pg, f"apphost{n}"), person(pg, f"pay{n}a")
+    eid = approving(pg, host, PAID)
+    ask(c, eid, a, "General")
+    decide(c, host, eid, f"pay{n}a", "accept")
+    return host, a, eid
+
+
+def test_off_until_the_keys_are_set(api):
+    c, pg = api
+    _, a, eid = accepted(c, pg, 10)
+    assert c.post(f"/api/events/{eid}/pay", headers=token(a)).status_code == 503
+    assert hook(c, "payment.captured", {}).status_code == 400
+
+
+def test_pay_confirm_remove_refund(api, razorpay):
+    c, pg = api
+    host, a, eid = accepted(c, pg, 11)
+    order = c.post(f"/api/events/{eid}/pay", headers=token(a)).json()
+    assert order["amount"] == 94282  # 799 + 18% GST, worked out by the server
+    assert c.post(f"/api/events/{eid}/pay", headers=token(a)).json()["order_id"] == order["order_id"]
+    money = {"id": "pay_11", "order_id": order["order_id"], "amount": 94282, "currency": "INR", "fee": 2225}
+    assert hook(c, "payment.captured", money, secret="wrong").status_code == 400
+    assert hook(c, "payment.captured", money).status_code == 200 and hook(c, "payment.captured", money).status_code == 200
+    assert one(pg, "select status from public.tickets where event_id = %s", eid)["status"] == "going"
+    with pytest.raises(psycopg.errors.RaiseException):
+        sql(pg, "delete from public.events where id = %s", eid)
+    decide(c, host, eid, "pay11a", "remove")
+    p = one(pg, "select status, fee_paid_by from public.payments where event_id = %s", eid)
+    assert (p["status"], p["fee_paid_by"]) == ("refund_due", "host")
+    with psycopg.connect(pg, row_factory=dict_row) as conn:
+        assert payments.send_refunds(conn) >= 1
+    assert razorpay[-1][2]["X-Refund-Idempotency"].startswith("pbj-refund-")
+    hook(c, "refund.processed", {"id": "rfnd", "payment_id": "pay_11"})
+    sql(pg, "delete from public.events where id = %s", eid)  # nothing owed now: it can go, and the record stays
+    assert one(pg, "select status from public.payments where event_id = %s", eid)["status"] == "refunded"
+
+
+def authorised(c, pg, razorpay, n, late):
+    host, a, eid = accepted(c, pg, n)
+    order = c.post(f"/api/events/{eid}/pay", headers=token(a)).json()
+    assert razorpay[-1][1]["payment"] == {"capture": "manual"} and order["seconds_left"] > 0
+    if late:
+        sql(pg, "update public.tickets set pay_by = now() - interval '1 minute' where event_id = %s", eid)
+    money = {"id": f"pay_{n}", "order_id": order["order_id"], "amount": order["amount"], "currency": "INR"}
+    assert hook(c, "payment.authorized", money).status_code == 200
+    return a, eid, money
+
+
+def test_money_is_taken_only_while_the_spot_is_held(api, razorpay):
+    c, pg = api
+    _, eid, money = authorised(c, pg, razorpay, 12, late=False)
+    assert razorpay[-1][0] == "/payments/pay_12/capture"
+    assert hook(c, "payment.captured", money).status_code == 200  # Razorpay's own follow-up changes nothing
+    assert one(pg, "select status from public.tickets where event_id = %s", eid)["status"] == "going"
+
+
+def test_a_late_payment_is_not_taken(api, razorpay):
+    c, pg = api
+    a, eid, _ = authorised(c, pg, razorpay, 13, late=True)
+    assert not any("capture" in path for path, *_ in razorpay)
+    assert one(pg, "select status from public.tickets where event_id = %s", eid)["status"] == "cancelled"
+    assert one(pg, "select status, payment_id from public.payments where event_id = %s", eid) == {"status": "created", "payment_id": None}
+    assert c.post(f"/api/events/{eid}/pay", headers=token(a)).status_code == 409
+
+
+def test_running_out_of_time_tells_the_guest_once(api):
+    c, pg = api
+    _, a, eid = accepted(c, pg, 14)
+    sql(pg, "update public.tickets set pay_by = now() - interval '1 minute' where event_id = %s", eid)
+    for _ in range(2):
+        with psycopg.connect(pg, row_factory=dict_row) as conn:
+            run_jobs(conn)
+    told = one(pg, "select count(*) as n from public.notifications where event_id = %s and dedupe_key like 'lapsed:%%'", eid)
+    assert told["n"] == 1
+    assert c.get(f"/api/events/{eid}/rsvp", headers=token(a)).json()["me"]["lapsed"] is True
+
+
+def test_giving_the_spot_up_is_not_running_out_of_time(api):
+    c, pg = api
+    _, a, eid = accepted(c, pg, 15)
+    c.delete(f"/api/events/{eid}/ticket", headers=token(a))
+    assert c.get(f"/api/events/{eid}/rsvp", headers=token(a)).json()["me"]["lapsed"] is False
