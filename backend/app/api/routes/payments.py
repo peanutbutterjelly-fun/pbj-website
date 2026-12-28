@@ -63,8 +63,10 @@ def capture_if_held(db, entity: dict) -> None:
     # the host may have cut the number of spots since saying yes
     room = on_offer and held_count(db, ev["id"], True) <= (spots(ev["tickets"], True) or 0)
     if not (held and held["status"] == "approved" and room and entity.get("amount") == p["amount_paise"] and entity.get("currency") == "INR"):
-        notify(db, seen["user_id"], "removed", seen["event_id"],
-               "Your payment wasn't accepted because the spot was no longer held. Any money that left your account comes back automatically.")
+        # a deleted event or account has nobody to tell, and failing here would make Razorpay call again and again
+        if ev is not None and db.execute("select 1 from public.profiles where id = %s", (seen["user_id"],)).fetchone():
+            notify(db, seen["user_id"], "removed", seen["event_id"],
+                   "Your payment wasn't accepted because the spot was no longer held. Any money that left your account comes back automatically.")
         return
     payments.call(f"/payments/{entity['id']}/capture", {"amount": p["amount_paise"], "currency": "INR"})
     record(db, "payment.captured", entity)
@@ -75,7 +77,7 @@ def record(db, event: str, entity: dict) -> None:
         status = {"refund.processed": "refunded", "refund.failed": "refund_failed"}.get(event)
         if status:
             db.execute("update public.payments set status = %s, refunded_at = case when %s = 'refunded' then now() end "
-                       "where payment_id = %s and status in ('refund_sent', 'refund_due')", (status, status, entity.get("payment_id")))
+                       "where payment_id = %s and status in ('refund_sent', 'refund_due', 'refund_failed')", (status, status, entity.get("payment_id")))
         return
     if event != "payment.captured":
         return
@@ -87,8 +89,10 @@ def record(db, event: str, entity: dict) -> None:
     if p["status"] != "created":
         return  # Razorpay sends some calls more than once
     result = "refund"
+    # a second order for the same spot (the price changed in between) must not be kept as well
+    again = db.execute("select 1 from public.payments where ticket_id = %s and status = 'paid'", (p["ticket_id"],)).fetchone()
     exists = db.execute("select 1 from public.tickets where id = %s and event_id = %s and to_pay", (p["ticket_id"], p["event_id"])).fetchone()
-    if exists and entity.get("amount") == p["amount_paise"] and entity.get("currency") == "INR":
+    if exists and not again and entity.get("amount") == p["amount_paise"] and entity.get("currency") == "INR":
         result = confirm_payment(db, p["event_id"], p["ticket_id"])
     owed = result != "going"
     db.execute("""update public.payments set payment_id = %s, fee_paise = %s, paid_at = now(), status = %s,

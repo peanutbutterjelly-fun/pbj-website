@@ -172,7 +172,8 @@ def delete_me(body: DeleteAccount, user: LoggedIn, db: Db) -> Response:
     delete their own folder).
     """
     if db.execute("""select 1 from public.events e join public.tickets t on t.event_id = e.id
-                     where e.host_id = %s and e.status <> 'cancelled' and coalesce(e.ends_on, e.starts_on) >= (now() at time zone 'Asia/Kolkata')::date
+                     where e.host_id = %s and e.status <> 'cancelled' and (coalesce(e.ends_on, e.starts_on, current_date) >= (now() at time zone 'Asia/Kolkata')::date
+                          or coalesce(e.data->>'postponed', '') = 'true')
                        and t.paid_at is not null and t.refund_due_at is null limit 1""", (user.id,)).fetchone():
         raise HTTPException(409, "People have paid for one of your events. Cancel it first so they are refunded.")
     db.execute("delete from public.leads where user_id = %s", (user.id,))

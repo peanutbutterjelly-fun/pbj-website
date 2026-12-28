@@ -238,6 +238,9 @@ def remind_to_pay(db: Connection) -> int:
                   'pay:' || t.id || ':' || extract(epoch from t.pay_by)::bigint
            from public.tickets t join public.events e on e.id = t.event_id
            where t.status = 'approved' and t.pay_by between now() and now() + interval '6 hours'
+             and e.status in ('published', 'coming', 'soldout') and e.hidden_at is null
+             and coalesce(e.ends_on, e.starts_on) >= (now() at time zone 'Asia/Kolkata')::date
+             and coalesce(e.data->>'postponed', '') <> 'true'
            on conflict do nothing""").rowcount
 
 

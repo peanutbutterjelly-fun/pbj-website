@@ -11,7 +11,7 @@ security definer
 set search_path = ''
 as $$
 begin
-  update public.tickets set refund_due_at = now() where event_id = new.id and paid_at is not null and status = 'going' and refund_due_at is null;
+  update public.tickets set refund_due_at = now() where event_id = new.id and paid_at is not null and refund_due_at is null;  -- also those who gave their spot up
   return new;
 end;
 $$;

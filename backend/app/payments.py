@@ -46,10 +46,11 @@ def amount_paise(ticket: dict) -> int:
     """The ticket's price plus its GST, the same sum the website shows."""
     try:
         price = Decimal(str(ticket.get("price")).strip())
-    except InvalidOperation:
+        gst = sum(Decimal(n) for n in re.findall(r"\d+(?:\.\d+)?(?=%)", str(ticket.get("gst") or "")))
+        paise = (price * (100 + gst)).quantize(Decimal(1), rounding=ROUND_HALF_UP)
+        return int(paise) if 0 <= paise <= 2_147_483_647 else 0  # the ledger's column holds no more
+    except ArithmeticError:  # not a number, endless, or far too big
         return 0
-    gst = sum(Decimal(n) for n in re.findall(r"\d+(?:\.\d+)?(?=%)", str(ticket.get("gst") or "")))
-    return max(int((price * (100 + gst)).quantize(Decimal(1), rounding=ROUND_HALF_UP)), 0)
 
 
 def send_refunds(db: Connection) -> int:

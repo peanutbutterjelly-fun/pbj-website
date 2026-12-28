@@ -37,7 +37,7 @@ begin
   if new.refund_due_at is not null then
     update public.payments set status = 'refund_due', refund_reason = 'host', fee_paid_by = 'host' where ticket_id = new.id and status = 'paid';
   else
-    update public.payments set status = 'paid', refund_reason = null, fee_paid_by = null where ticket_id = new.id and status = 'refund_due';
+    update public.payments set status = 'paid', refund_reason = null, fee_paid_by = null where ticket_id = new.id and status = 'refund_due' and refund_reason = 'host';
   end if;
   return new;
 end;
@@ -57,7 +57,8 @@ set search_path = ''
 as $$
 begin
   if old.status is distinct from 'cancelled'
-     and coalesce(old.ends_on, old.starts_on, current_date) >= (now() at time zone 'Asia/Kolkata')::date
+     and (coalesce(old.ends_on, old.starts_on, current_date) >= (now() at time zone 'Asia/Kolkata')::date
+          or coalesce(old.data->>'postponed', '') = 'true')
      and exists (select 1 from public.tickets t where t.event_id = old.id and t.paid_at is not null and t.refund_due_at is null) then
     raise exception 'People have paid for this event. Cancel it first so they are refunded.';
   end if;

@@ -122,7 +122,8 @@ def expire_holds(db: Connection, event_id: str | None = None) -> int:
 
 
 def pay_deadline(starts_on: date | None) -> datetime:
-    """24 hours from now, but not running into the event day; someone accepted on the day itself gets 2 hours."""
+    """24 hours from now, but not running into the event day. Never less than 2 hours, so someone accepted late the night
+    before (or on the day) still has time to pay."""
     now = datetime.now(MUMBAI)
     by = now + timedelta(hours=PAY_HOURS)
     if starts_on:
@@ -142,12 +143,13 @@ def confirm_payment(db: Connection, event_id: str, ticket_id: UUID) -> str:
         raise HTTPException(404, "No paid request to confirm")
     if t["paid_at"] is not None:
         return "refund" if t["refund_due_at"] else "going"
-    if t["status"] != "approved" or ev["status"] not in LISTED:
+    if t["status"] != "approved" or ev["status"] not in LISTED or not ev["upcoming"] or ev["postponed"]:
         db.execute("update public.tickets set paid_at = now(), refund_due_at = now() where id = %s", (ticket_id,))
         notify(db, t["user_id"], "removed", event_id, f"Your payment for {ev['title']} arrived after your spot had gone. You'll be refunded in full.")
         return "refund"
     db.execute("update public.tickets set status = 'going', paid_at = now() where id = %s", (ticket_id,))
     join_chat(db, ev, t["user_id"])
+    friend_planning(db, t["user_id"], event_id)
     notify(db, t["user_id"], "accepted", event_id, f"Payment received. You're in for {ev['title']}.")
     return "going"
 
@@ -510,6 +512,7 @@ def accept_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> 
         return {"status": "approved", "chat_id": None}
     db.execute("update public.tickets set status = 'going', decided_at = now(), refund_due_at = null where id = %s", (ticket_id,))
     notify(db, t["user_id"], "accepted", event_id, f"You're in for {ev['title']}.")
+    friend_planning(db, t["user_id"], event_id)
     return {"status": "going", "chat_id": join_chat(db, ev, t["user_id"])}
 
 

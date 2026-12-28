@@ -130,3 +130,50 @@ def test_giving_the_spot_up_is_not_running_out_of_time(api):
     _, a, eid = accepted(c, pg, 15)
     c.delete(f"/api/events/{eid}/ticket", headers=token(a))
     assert c.get(f"/api/events/{eid}/rsvp", headers=token(a)).json()["me"]["lapsed"] is False
+
+
+def paid_up(c, pg, n):
+    host, a, eid = accepted(c, pg, n)
+    order = c.post(f"/api/events/{eid}/pay", headers=token(a)).json()
+    money = {"id": f"pay_{n}", "order_id": order["order_id"], "amount": order["amount"], "currency": "INR"}
+    assert hook(c, "payment.captured", money).status_code == 200
+    return host, a, eid
+
+
+def test_cancelling_refunds_someone_who_had_given_the_spot_up(api, razorpay):
+    c, pg = api
+    _, a, eid = paid_up(c, pg, 16)
+    c.delete(f"/api/events/{eid}/ticket", headers=token(a))
+    sql(pg, "update public.events set status = 'cancelled' where id = %s", eid)
+    assert one(pg, "select status from public.payments where event_id = %s", eid)["status"] == "refund_due"
+    sql(pg, "delete from public.events where id = %s", eid)
+
+
+def test_a_postponed_event_with_payments_cannot_be_deleted(api, razorpay):
+    c, pg = api
+    _, _, eid = paid_up(c, pg, 17)
+    sql(pg, """update public.events set data = data || '{"postponed": true, "dateFrom": "2020-01-01", "dateTo": "2020-01-01"}'::jsonb where id = %s""", eid)
+    with pytest.raises(psycopg.errors.RaiseException):
+        sql(pg, "delete from public.events where id = %s", eid)
+    sql(pg, "update public.events set status = 'cancelled' where id = %s", eid)
+    sql(pg, "delete from public.events where id = %s", eid)
+
+
+def test_a_second_payment_for_one_spot_goes_back(api, razorpay):
+    c, pg = api
+    _, _, eid = paid_up(c, pg, 18)
+    sql(pg, """insert into public.payments (order_id, ticket_id, event_id, user_id, host_id, amount_paise)
+               select 'order_18b', ticket_id, event_id, user_id, host_id, 100 from public.payments where event_id = %s""", eid)
+    hook(c, "payment.captured", {"id": "pay_18b", "order_id": "order_18b", "amount": 100, "currency": "INR"})
+    assert one(pg, "select status from public.payments where payment_id = %s", "pay_18b")["status"] == "refund_due"
+    assert one(pg, "select status from public.payments where payment_id = %s", "pay_18")["status"] == "paid"
+    sql(pg, "update public.events set status = 'cancelled' where id = %s", eid)
+    sql(pg, "update public.payments set status = 'refund_failed' where event_id = %s", eid)
+    hook(c, "refund.processed", {"id": "rfnd", "payment_id": "pay_18"})
+    assert one(pg, "select status from public.payments where payment_id = %s", "pay_18")["status"] == "refunded"
+    sql(pg, "delete from public.events where id = %s", eid)
+
+
+@pytest.mark.parametrize("price", ["", "free", "NaN", "Infinity", "1e999999", "99999999999", "-5"])
+def test_a_price_that_makes_no_sense_is_worth_nothing(price):
+    assert payments.amount_paise({"price": price, "gst": "18%"}) == 0

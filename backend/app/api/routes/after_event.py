@@ -79,7 +79,7 @@ def guest_list(event_id: EventId, user: LoggedIn, db: Db) -> dict:
         f"""select coalesce(nullif(btrim(p.full_name), ''), p.handle, 'Someone') as name, p.handle, t.status, 1 as spots,
                    t.checked_in_at, {CODE} as code, t.created_at
             from public.tickets t join public.profiles p on p.id = t.user_id
-            where t.event_id = %s and t.status in ('going', 'requested', 'waitlist', 'declined')
+            where t.event_id = %s and t.status in ('going', 'approved', 'requested', 'waitlist', 'declined')
             order by t.created_at, t.id""", (event_id,)).fetchall()
     return {"people": rows}
 
