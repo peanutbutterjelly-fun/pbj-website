@@ -10,7 +10,7 @@ Build the skeleton of the full PeanutButterJelly.fun site (not a single page) so
 
 **Hosts and partners:**
 - Paid hosts: solo teachers and artists, studios and small venues, clubs and groups, brands
-- Free listings: everyday users with a spare ticket or a group plan (outside venues only, no home addresses)
+- Free listings: everyday users with a spare ticket or a group plan (home addresses allowed: the host’s choice and 100% their responsibility)
 - Partner program: venues (free repeating listings, "PBJ Partner" badge, we fill their quiet weekday slots) and brands (sponsor "PBJ Originals" nights, priced per event)
 
 ## The Site, Tab by Tab
@@ -31,7 +31,7 @@ Six folder tabs: **Home, Events, About, List Your Event, Meet Our Hosts, Know Mo
 
 **About:** the story behind PBJ and the founders' details.
 
-**List Your Event:** who can list, a peek at "how to list" (design to be decided), a few rules (including outside venues only) and a host interest signup.
+**List Your Event:** who can list, a peek at "how to list" (design to be decided), a few rules (including that home venues are the host’s own responsibility) and a host interest signup.
 
 **Host sign-up and event form (new):** the host dashboard is only reachable after someone signs up and fills out the event form. On List Your Event, the button first asks them to sign up. Once signed up, they see a form to enter details about the event they want to list, plus the option to book a call with us if they're seriously considering becoming one of our pilot hosts. Only after that do they get into the dashboard.
 
