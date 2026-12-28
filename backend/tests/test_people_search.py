@@ -43,6 +43,23 @@ def test_search_is_rate_limited(api):
         people._searches.clear()  # and this test's burst must not starve the tests after it
 
 
+def test_made_up_addresses_do_not_dodge_the_limit(api):
+    from app.api.routes import people
+
+    c, _ = api
+    people._searches.clear()
+    try:
+        answers = [
+            c.get("/api/people", params={"q": "zray"}, headers={"x-forwarded-for": f"10.0.0.{n}, 203.0.113.7"}).status_code
+            for n in range(people.SEARCH_LIMIT + 1)
+        ]
+        assert answers[: people.SEARCH_LIMIT] == [200] * people.SEARCH_LIMIT and answers[-1] == 429
+        # someone at a different real address is not held back by that burst
+        assert c.get("/api/people", params={"q": "zray"}, headers={"x-forwarded-for": "203.0.113.8"}).status_code == 200
+    finally:
+        people._searches.clear()
+
+
 def test_needs_two_letters_and_takes_wildcards_literally(api):
     c, pg = api
     person(pg, "wqx_zvj")
