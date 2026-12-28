@@ -254,7 +254,8 @@ async function guestCount(id) {
     if (!apiReady()) return null;
     const s = await currentSession(); if (!s) return null;
     const g = await apiCall(s, `/api/events/${encodeURIComponent(id)}/guests`);
-    return { going: g.going || 0, waiting: g.waiting || 0, asked: (g.guests || []).filter((x) => x.status === "requested").length };
+    return { going: g.going || 0, waiting: g.waiting || 0, asked: (g.guests || []).filter((x) => x.status === "requested" || x.status === "approved").length,
+      paid: (g.guests || []).filter((x) => x.paid && x.status === "going").length };
   } catch { return null; }
 }
 const iconSvg = {
@@ -333,7 +334,7 @@ function renderList() {
           <button type="button" class="act" data-act="view">${ic("eye")}View event</button>
           ${e.type === "guestlist" ? "" : `<button type="button" class="act outline" data-act="sales">${ic("chart")}View sales</button>`}
           ${done || st !== "draft" ? `<button type="button" class="act" data-act="chat">${ic("chat")}${past && st !== "cancelled" ? "Summary" : "Run chat"}</button>` : ""}
-          ${!past && (done || st !== "draft") && e.type === "guestlist" ? `<button type="button" class="act" data-act="requests">${ic("check")}Requests</button>` : ""}
+          ${!past && (done || st !== "draft") && (e.type === "guestlist" || e.approveGuests || e.hadApproval) ? `<button type="button" class="act" data-act="requests">${ic("check")}Requests</button>` : ""}
           ${past && done ? `<button type="button" class="act" data-act="again">${ic("copy")}Run it again</button>` : ""}
           ${done && !past && st !== "cancelled" ? `<button type="button" class="act" data-act="checkin">${ic("ticket")}Check-in</button>` : ""}
           ${done && !past && ["published", "coming", "soldout"].includes(st) && e.dateFrom ? `<button type="button" class="act" data-act="postpone">${ic("cal")}${e.postponed ? "Add new date" : "Postpone"}</button>` : ""}
@@ -416,6 +417,8 @@ function renderList() {
       openMenu = null;
       const g = e.submitted ? await guestCount(e.id) : null, n = g ? g.going + g.waiting + g.asked : 0;
       const upcoming = !ended(e) && statusOf(e) !== "cancelled";
+      // money has changed hands: cancelling refunds it, deleting would only lose track (the server refuses too)
+      if (upcoming && g?.paid) { await ask({ title: "Cancel it instead", message: `${g.paid} ${g.paid === 1 ? "person has" : "people have"} paid. Set the status to Cancelled so they're refunded. Then you can delete it.`, ok: "OK" }); paint(); return; }
       const message = !n ? "This can't be undone."
         : upcoming ? `${n} ${n === 1 ? "person has" : "people have"} a spot, are waiting or asked to join. They will be told it is gone, and lose their tickets and the group chat. To call it off but keep the record, set the status to Cancelled instead. This can't be undone.`
         : `Its guest list (${n} ${n === 1 ? "person" : "people"}), summary and chat go with it. Download the guest list first if you want to keep it. This can't be undone.`;
@@ -1111,10 +1114,12 @@ function stepDetails(host) {
         <div class="tg-row" id="tg-row">
           <button type="button" class="tg-pill" id="tg-women" aria-pressed="false"><span>Women only</span><b aria-hidden="true">+</b></button>
           <button type="button" class="tg-pill" id="tg-hide" aria-pressed="false"><span>Hide location until booking</span><b aria-hidden="true">+</b></button>
+          ${draft.type === "guestlist" ? "" : `<button type="button" class="tg-pill" id="tg-approve" aria-pressed="false"><span>Approve guests</span><b aria-hidden="true">+</b></button>`}
         </div>
       </div>
     </div>
     <p class="notice info tg-note" id="tg-note" hidden>For women-only events, guests can see the exact location only after booking.</p>
+    <p class="notice info tg-note" id="tg-approve-note" hidden>Guests ask to join and you say yes or no under Requests. Paid tickets are paid for only after you accept, within 24 hours (less if the event is close). Anyone who already has a ticket keeps it.</p>
     <div class="field">
       <span class="lab">Event cover image</span>
       <p class="notice bad-note"><b>Important:</b> Cover images must not contain logos or branding of other ticketing platforms or competitors.</p>
@@ -1382,13 +1387,17 @@ function stepDetails(host) {
   // Women only / hide location pills
   const paintTg = () => {
     const w = !!draft.womenOnly, h = w || !!draft.hideLocation;
-    [["#tg-women", w], ["#tg-hide", h]].forEach(([q, on]) => { const b = $(q); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.querySelector("b").textContent = on ? "−" : "+"; });
+    const a = !!draft.approveGuests;
+    [["#tg-women", w], ["#tg-hide", h], ["#tg-approve", a]].filter(([q]) => $(q)).forEach(([q, on]) => { const b = $(q); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.querySelector("b").textContent = on ? "−" : "+"; });
     $("#tg-hide").disabled = w; // women-only events always hide the location until booking
     $("#tg-note").hidden = !w;
+    $("#tg-approve-note").hidden = !a || !$("#tg-approve");
   };
   paintTg();
   $("#tg-women").addEventListener("click", () => { draft.womenOnly = !draft.womenOnly; paintTg(); });
   $("#tg-hide").addEventListener("click", () => { draft.hideLocation = !draft.hideLocation; paintTg(); });
+  // hadApproval stays once set, so requests already waiting can still be answered after the switch is turned off
+  $("#tg-approve")?.addEventListener("click", () => { draft.approveGuests = !draft.approveGuests; if (draft.approveGuests) draft.hadApproval = true; paintTg(); });
   // Custom event link
   const slug = $("#slug");
   slug.value = draft.slug || "";
@@ -2361,7 +2370,7 @@ function stepReview(host) {
       <div class="rv-f"><span>FAQs</span>${(d.faqs || []).length ? `<ol class="rv-q">${d.faqs.map((f) => `<li>${esc(f.q)}</li>`).join("")}</ol>` : "<b>—</b>"}</div>
       <div class="rv-f"><span>Guest questions</span>${(d.questions || []).length ? `<ol class="rv-q">${d.questions.map((q) => `<li>${esc(q.text)}${q.required ? " *" : ""} <em>${esc((Q_TYPES.find((t) => t[0] === q.type) || [, ""])[1])}</em></li>`).join("")}</ol>` : "<b>—</b>"}</div>`)}
     ${section("Location & category", 2, `<div class="rv-grid">${field("City", esc(d.city || "—"))}${field("Venue", esc(d.venueStatus === "Decided" && d.venue ? d.venue : d.venueStatus || "—") + (d.venueAddress ? `<span class="rv-addr">${esc(d.venueAddress)}</span>` : "") + (d.venueLat ? ` <a class="rv-map" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=${asNum(d.venueLat)}&mlon=${asNum(d.venueLon)}#map=17/${asNum(d.venueLat)}/${asNum(d.venueLon)}">Open map</a>` : ""), d.venueStatus === "To be announced" ? "warn" : "")}</div>
-      <div class="rv-f"><span>Options</span><div class="rv-tags">${d.womenOnly ? '<i class="on">Women only</i>' : ""}${d.womenOnly || d.hideLocation ? "<i>Location hidden until booking</i>" : ""}${d.womenOnly || d.hideLocation ? "" : "<b>—</b>"}</div></div>
+      <div class="rv-f"><span>Options</span><div class="rv-tags">${d.womenOnly ? '<i class="on">Women only</i>' : ""}${d.womenOnly || d.hideLocation ? "<i>Location hidden until booking</i>" : ""}${d.approveGuests && d.type !== "guestlist" ? "<i>You approve guests</i>" : ""}${d.womenOnly || d.hideLocation || (d.approveGuests && d.type !== "guestlist") ? "" : "<b>—</b>"}</div></div>
       <div class="rv-f"><span>Custom link</span><b>${d.slug ? `${LINK_HOST}/e/${esc(d.slug)}` : "—"}</b></div>
       <div class="rv-f"><span>Category</span><div class="rv-tags">${d.category ? `<i class="on">${esc(d.category)}</i>` : "<b>—</b>"}${(d.subs || []).map((x) => `<i>${esc(x)}</i>`).join("")}</div></div>`)}
     ${section("Schedule", 3, eventSlots(d).map((sl, i, all) => `<div class="rv-slot">${all.length > 1 ? `<p class="rv-slot-h">Slot ${i + 1}</p>` : ""}<div class="rv-grid four">${field("Start date", dmy(sl.from))}${field("End date", dmy(sl.to))}${field("Start time", hm(sl.st))}${field("End time", hm(sl.en))}</div></div>`).join(""), eventSlots(d).length > 1 ? `(${eventSlots(d).length} slots)` : "")}
