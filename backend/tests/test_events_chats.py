@@ -61,7 +61,8 @@ def person(pg, name) -> uuid.UUID:
     with psycopg.connect(pg, autocommit=True) as conn:
         conn.execute("insert into auth.users (id, email, raw_user_meta_data) values (%s, %s, %s::jsonb)",
                      (uid, f"{name}@x.com", json.dumps({"full_name": name})))
-        conn.execute("update public.profiles set handle = %s where id = %s", (name.lower(), uid))
+        conn.execute("update public.profiles set handle = %s, about = 'Hi', avatar_url = %s, onboarded_at = now() where id = %s",
+                     (name.lower(), f"https://test.supabase.co/storage/v1/object/public/images/{uid}/profile/me.webp", uid))
     return uid
 
 
@@ -338,6 +339,8 @@ def test_accepting_needs_a_listed_upcoming_event(api):
 def test_only_the_host_posts_and_only_members_read(api):
     c, pg = api
     host, fan, stranger = person(pg, "host13"), person(pg, "fan13"), person(pg, "stranger13")
+    with psycopg.connect(pg, autocommit=True) as conn:  # no photos here: their addresses carry the account id
+        conn.execute("update public.profiles set avatar_url = null where id = any(%s)", (list((host, fan, stranger)),))
     eid = event(pg, host)
     chat_id = c.put(f"/api/events/{eid}/ticket", headers=token(fan)).json()["chat_id"]
     post = lambda who, text: c.post(f"/api/chats/{chat_id}/updates", json={"body": text}, headers=token(who))  # noqa: E731
@@ -579,3 +582,34 @@ def test_a_staff_hidden_event_tells_its_chat_nothing(api):
     with psycopg.connect(pg, autocommit=True) as staff:  # shown again: the date change is told then
         staff.execute("update public.events set hidden_at = null, hidden_reason = null where id = %s", (eid,))
     assert any(line.startswith("The host changed the date or time: ") for line in said()[n:])
+
+
+def test_a_ticket_needs_a_finished_profile(api):
+    c, pg = api
+    host, fan = person(pg, "Host"), person(pg, "Fan")
+    eid = event(pg, host)
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.profiles set onboarded_at = null where id = %s", (fan,))
+    refused = c.put(f"/api/events/{eid}/ticket", headers=token(fan))
+    assert refused.status_code == 403 and refused.json()["detail"] == "Finish your profile first"
+    with psycopg.connect(pg, autocommit=True) as conn:  # skipping the welcome steps counts, as long as there's a name
+        conn.execute("update public.profiles set welcome_done_at = now() where id = %s", (fan,))
+    assert c.put(f"/api/events/{eid}/ticket", headers=token(fan)).status_code == 200
+    with psycopg.connect(pg, autocommit=True) as conn:  # leave the shared test database as found (trending counts events)
+        conn.execute("delete from public.events where host_id = %s", (host,))
+
+
+def test_a_sponty_ask_needs_a_full_profile(api):
+    c, pg = api
+    host, fan = person(pg, "Planner"), person(pg, "Asker")
+    plan, open_event = event(pg, host, kind="guestlist"), event(pg, host)
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.profiles set about = null where id = %s", (fan,))
+    refused = c.put(f"/api/events/{plan}/ticket", headers=token(fan))
+    assert refused.status_code == 403 and refused.json()["detail"] == "Complete your profile first"
+    assert c.put(f"/api/events/{open_event}/ticket", headers=token(fan)).status_code == 200  # other events don't need it
+    with psycopg.connect(pg, autocommit=True) as conn:
+        conn.execute("update public.profiles set about = 'Board games' where id = %s", (fan,))
+    assert c.put(f"/api/events/{plan}/ticket", headers=token(fan)).json()["status"] == "requested"
+    with psycopg.connect(pg, autocommit=True) as conn:  # leave the shared test database as found (trending counts events)
+        conn.execute("delete from public.events where host_id = %s", (host,))
