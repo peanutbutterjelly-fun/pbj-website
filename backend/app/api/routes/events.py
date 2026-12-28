@@ -504,7 +504,8 @@ def accept_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> 
     paid = t["paid_at"]
     # money still held for this spot: paid, or owed back only because the host had removed them (and not yet sent)
     held = db.execute("""select bool_or(status = 'paid' or (status = 'refund_due' and refund_reason = 'host')) as held
-                         from public.payments where ticket_id = %s and status <> 'created'""", (ticket_id,)).fetchone()["held"]
+                         from (select status, refund_reason from public.payments  -- locked, so a refund can't be sent meanwhile
+                               where ticket_id = %s and status <> 'created' for update) p""", (ticket_id,)).fetchone()["held"]
     if paid and held is False:
         paid = None  # their money is going back, so they pay again
         db.execute("update public.tickets set paid_at = null where id = %s", (ticket_id,))
