@@ -144,23 +144,36 @@ def fill_spots(db: Connection, ev: dict) -> None:
     if ev["auto_approve"]:
         waiting = db.execute("""select id, user_id, status from public.tickets where event_id = %s and status in ('requested', 'waitlist')
                                 order by created_at, id""", (ev["id"],)).fetchall()
-        for t in waiting:
-            if left > 0:
-                db.execute("update public.tickets set status = 'going', decided_at = now() where id = %s", (t["id"],))
-                join_chat(db, ev, t["user_id"])
-                notify(db, t["user_id"], "accepted", ev["id"], f"You're in for {title}.")
-                left -= 1
-            elif t["status"] == "requested":
-                db.execute("update public.tickets set status = 'waitlist' where id = %s", (t["id"],))
-                notify(db, t["user_id"], "waitlisted", ev["id"], f"{title} is full, so you're on the waiting list. We'll tell you if a spot opens.")
+        fits = max(left, 0)
+        let_in, rest = waiting[:fits], [t for t in waiting[fits:] if t["status"] == "requested"]
+        if let_in:
+            move_tickets(db, let_in, "going", decided=True)
+            db.execute("insert into public.chat_members (chat_id, user_id, role) select %s, u, 'member' from unnest(%s::uuid[]) as u on conflict do nothing",
+                       (open_chat(db, ev), [t["user_id"] for t in let_in]))
+            tell_all(db, let_in, "accepted", ev["id"], f"You're in for {title}.")
+        if rest:
+            move_tickets(db, rest, "waitlist")
+            tell_all(db, rest, "waitlisted", ev["id"], f"{title} is full, so you're on the waiting list. We'll tell you if a spot opens.")
         return
     if left <= 0:
         return
     front = db.execute("select id, user_id from public.tickets where event_id = %s and status = 'waitlist' order by created_at, id limit %s",
                        (ev["id"], left)).fetchall()
-    for t in front:
-        db.execute("update public.tickets set status = 'requested' where id = %s", (t["id"],))
-        notify(db, t["user_id"], "spot_open", ev["id"], f"A spot opened in {title}. The planner will look at your request.")
+    if front:
+        move_tickets(db, front, "requested")
+        tell_all(db, front, "spot_open", ev["id"], f"A spot opened in {title}. The planner will look at your request.")
+
+
+def move_tickets(db: Connection, tickets: list[dict], status: str, decided: bool = False) -> None:
+    """Changes many tickets with one query (the event is locked meanwhile, so it must be quick)."""
+    db.execute(f"update public.tickets set status = %s{', decided_at = now()' if decided else ''} where id = any(%s)",
+               (status, [t["id"] for t in tickets]))
+
+
+def tell_all(db: Connection, tickets: list[dict], kind: str, event_id: str, body: str) -> None:
+    """The same bell note to each of these ticket holders, in their order."""
+    db.execute("insert into public.notifications (user_id, event_id, kind, body) select u, %s, %s, %s from unnest(%s::uuid[]) as u",
+               (event_id, kind, body[:300], [t["user_id"] for t in tickets]))
 
 
 def my_chat(db: Connection, event_id: str, user_id: UUID) -> UUID | None:

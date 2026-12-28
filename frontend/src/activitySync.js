@@ -7,7 +7,7 @@
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
 import { PEOPLE } from "./people.js";
 import { EVENTS } from "./eventsData.js";
-import { PREFIX, read, write } from "./spontysStore.js";
+import { PREFIX, read, write, keySavedPicks, findByKey } from "./spontysStore.js";
 import { fetchEventsByIds } from "./eventsStore.js";
 import { asLineupEvent } from "./realEvents.js";
 
@@ -18,7 +18,8 @@ const REACTION_OF = { fav: "love", rec: "like", want: "curious" }, LIST_OF = { l
 const MOOD_UP = { love: "loved", like: "good", meh: "okay" }, MOOD_DOWN = { loved: "love", good: "like", okay: "meh", meh: "meh" };
 const GOING = "Going"; // the name of the account list that holds the events in your "Going" tile
 
-const realBy = () => { const m = new Map(); for (const e of EVENTS) if (e.real && e.eventId) { m.set(e.title, e); m.set(e.id, e); } return m; };
+// real events by id, and by a name only while one event has it (what older copies of this browser saved)
+const realBy = () => { const m = new Map(); for (const e of EVENTS) if (e.real && e.eventId) { m.set(e.id, e); if (findByKey(e.title) === e) m.set(e.title, e); } return m; };
 const ms = (t) => { const n = Date.parse(t); return Number.isFinite(n) ? n : Date.now(); };
 const rid = () => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
@@ -101,9 +102,10 @@ async function addPastEvents(srv) {
   if (!missing.length) return 0;
   missing.forEach((id) => asked.add(id));
   const list = await fetchEventsByIds(missing).catch(() => []);
-  const have = new Set(EVENTS.map((e) => e.title));
-  const add = list.filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.title));
+  const have = new Set(EVENTS.map((e) => e.id));
+  const add = list.filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.id));
   EVENTS.push(...add);
+    keySavedPicks();
   return add.length;
 }
 
@@ -113,15 +115,15 @@ function pull(srv) {
   applying = true;
   try {
     const places = read(PLACES, []);
-    const have = (e, list) => places.some((p) => p.src === e.title && p.list === list);
+    const have = (e, list) => places.some((p) => p.src === e.id && p.list === list);
     let changed = false;
     for (const [id, kind] of srv.reactions) {
       const e = byId.get(id); if (!e) continue;
-      const mineKind = places.find((p) => p.src === e.title && REACTION_OF[p.list]);
+      const mineKind = places.find((p) => p.src === e.id && REACTION_OF[p.list]);
       if (mineKind) continue; // this browser already has a pick for it; the next push settles any difference
-      places.unshift({ id: rid(), title: e.title, area: e.area, list: LIST_OF[kind], src: e.title }); changed = true;
+      places.unshift({ id: rid(), title: e.title, area: e.area, list: LIST_OF[kind], src: e.id }); changed = true;
     }
-    for (const id of srv.going) { const e = byId.get(id); if (e && !have(e, "going")) { places.unshift({ id: rid(), title: e.title, area: e.area, list: "going", src: e.title }); changed = true; } }
+    for (const id of srv.going) { const e = byId.get(id); if (e && !have(e, "going")) { places.unshift({ id: rid(), title: e.title, area: e.area, list: "going", src: e.id }); changed = true; } }
     if (changed) write(PLACES, places);
     const att = read(ATT, []);
     let attChanged = false;

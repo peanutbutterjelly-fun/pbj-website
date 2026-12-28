@@ -146,7 +146,7 @@ Today almost everything is kept in the browser. At launch these live in the data
 - **Chat lifetime**: close each chat some days after the event (suggest 7) and keep it read-only.
 
 ### 6. Trust and safety (needed before strangers meet)
-- **Verify hosts** for the badges (PBJ Exclusive, Professional): today people pick their own badge. Needs a PBJ approval step.
+- **Verify hosts** for the badges (PBJ Select, Professional): today people pick their own badge. Needs a PBJ approval step.
 - **Sponty plans meet strangers**: public venues only, a safety page, a "report" button on every post, chat and person, **block** and **mute**, and a way for PBJ to remove content.
 - **Age rule** (for example 18+), spam and rate limits, house rules.
 - **Legal pages**: terms, privacy policy, refund policy, community guidelines, contact. (Settings has "Legal" but it only shows "coming soon".)

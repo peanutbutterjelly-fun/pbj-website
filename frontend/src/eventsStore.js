@@ -64,6 +64,16 @@ function joinEvent(row, priv) {
   return e;
 }
 
+// The same, read as the signed-in person: a ticket holder or host also sees their own event when it is no longer public
+export async function fetchMyChatEvents(ids) {
+  const good = [...new Set((ids || []).filter((id) => typeof id === "string" && EVENT_ID.test(id)))].slice(0, 200);
+  if (!eventsOnline() || !good.length) return [];
+  const sb = await client();
+  const { data, error } = await sb.from("events").select("id, status, data").in("id", good);
+  if (error) throw error;
+  return data.map((r) => joinEvent(r));
+}
+
 // ---- for the host (signed in) ----
 
 export async function loadMyEvents(session) {

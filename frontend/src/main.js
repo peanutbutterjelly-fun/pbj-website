@@ -64,7 +64,7 @@ const folders = setupTabs({
 
 // Choosing a role in the top bar takes people to that role's section on List Your Event
 {
-  const SLIDE = { Host: 1, "PBJ Exclusive Host": 2, "Spontaneous Planner": 3, Venue: 4, Brand: 5, Sponsor: 6 }; // order of the sections in events.js (LIST_LOOP)
+  const SLIDE = { Host: 1, "PBJ Select Host": 2, "Spontaneous Planner": 3, Venue: 4, Brand: 5, Sponsor: 6 }; // order of the sections in events.js (LIST_LOOP)
   const listRoot = document.querySelector('[data-panel="list"]');
   document.addEventListener("pbj-role", (e) => {
     const i = SLIDE[e.detail];

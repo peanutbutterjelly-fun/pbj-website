@@ -10,6 +10,7 @@ change goes through these routes. The backend connects as the database owner, so
 """
 
 import re
+from time import monotonic
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -120,7 +121,7 @@ def _follow_list(handle: str, user, db: Connection, who: str) -> dict:
             order by f.created_at desc limit {SHOWN_PEOPLE}""",
         {"them": them["id"], "viewer": viewer},
     ).fetchall()
-    for p in rows:  # someone with a private profile shows only their name, handle and photo, as on their profile page
+    for p in rows:  # someone with a private profile shows only their name, handle and photo here (their page also shows the bio)
         if not p.pop("public_profile"):
             p.pop("badge", None)
     return {"private": False, "people": rows}
@@ -373,11 +374,29 @@ def delete_recap(event_id: EventId, user: LoggedIn, db: Db) -> Response:
 # someone you already follow, never staff-hidden or draft events.
 SUGGEST_REASON = {"taste": "Hosts events you like", "friends": "Followed by people you follow", "same": "Likes the same events",
                   "trending": "Trending in Mumbai", "active": "Active this week"}
+# Ranking reads follows, tickets, reactions and comments, and every signed-out visitor gets the same answer, so it is kept
+# for a minute (per server process, at most one entry per page size). Signed-in answers are personal and always fresh.
+SUGGEST_SECONDS = 60.0
+_signed_out: dict[int, tuple[float, dict]] = {}
+
+
+_forgotten = 0  # goes up each time, so a list that was being built meanwhile isn't kept
+
+
+def forget_suggestions() -> None:
+    global _forgotten
+    _forgotten += 1
+    _signed_out.clear()
 
 
 @router.get("/suggested-people")
 def suggested_people(user: OptionalUser, db: Db, limit: int = 6) -> dict:
     me = user.id if user else None
+    size = max(1, min(limit, 20))
+    kept = _signed_out.get(size) if me is None else None
+    if kept and monotonic() - kept[0] < SUGGEST_SECONDS:
+        return kept[1]
+    before = _forgotten
     rows = db.execute(
         f"""
         with live as (select id, host_id from public.events where status <> 'draft' and hidden_at is null),
@@ -405,7 +424,7 @@ def suggested_people(user: OptionalUser, db: Db, limit: int = 6) -> dict:
           and not exists (select 1 from public.follows x where x.follower_id = %(me)s and x.followee_id = p.id)
         order by (s.taste + s.friends + s.same) desc, (s.trend + s.act) desc, p.created_at desc  -- your own taste first, then trending
         limit %(n)s""",
-        {"me": me, "n": max(1, min(limit, 20))},
+        {"me": me, "n": size},
     ).fetchall()
     out = []
     for r in rows:
@@ -413,6 +432,8 @@ def suggested_people(user: OptionalUser, db: Db, limit: int = 6) -> dict:
         mine = {k: parts[k] for k in ("taste", "friends", "same")}
         r["reason"] = SUGGEST_REASON[max(mine, key=mine.get) if any(mine.values()) else max(parts, key=parts.get)]
         out.append(r)
+    if me is None and before == _forgotten:
+        _signed_out[size] = (monotonic(), {"people": out})
     return {"people": out}
 
 
@@ -423,21 +444,22 @@ def friends_feed(user: LoggedIn, db: Db) -> dict:
     "events I went to" setting allows followers, and their comments on events."""
     rows = db.execute(
         """
-        with fol as (select p.id, p.handle, p.full_name, p.badge, p.public_profile, p.attended_visibility
+        -- "not materialized": otherwise Postgres builds the list of every public event first, however few people you follow
+        with fol as not materialized (select p.id, p.handle, p.full_name, p.avatar_url, p.badge, p.public_profile, p.attended_visibility
                      from public.follows f join public.profiles p on p.id = f.followee_id
                      where f.follower_id = %(me)s and p.handle is not null),
-        live as (select id, host_id, data->>'title' as title, data->>'type' as type, data->>'venue' as venue, starts_on, created_at,
+        live as not materialized (select id, host_id, data->>'title' as title, data->>'type' as type, data->>'venue' as venue, starts_on, created_at,
                         coalesce(ends_on, starts_on) >= (now() at time zone 'Asia/Kolkata')::date as coming
                  from public.events where status <> 'draft' and hidden_at is null)
         select * from (
-          select 'hosting' as kind, e.created_at as at, f.handle, f.full_name, f.badge, e.id as event_id, e.title, e.type, e.starts_on, e.venue, null as text
+          select 'hosting' as kind, e.created_at as at, f.handle, f.full_name, f.avatar_url, f.badge, e.id as event_id, e.title, e.type, e.starts_on, e.venue, null as text
             from live e join fol f on f.id = e.host_id where e.coming
           union all
-          select 'went', a.created_at, f.handle, f.full_name, f.badge, e.id, e.title, e.type, e.starts_on, e.venue, a.note
+          select 'went', a.created_at, f.handle, f.full_name, f.avatar_url, f.badge, e.id, e.title, e.type, e.starts_on, e.venue, a.note
             from public.attendances a join fol f on f.id = a.user_id join live e on e.id = a.event_id
             where f.public_profile and f.attended_visibility in ('public', 'followers')
           union all
-          select 'comment', c.created_at, f.handle, f.full_name, f.badge, e.id, e.title, e.type, e.starts_on, e.venue, c.body
+          select 'comment', c.created_at, f.handle, f.full_name, f.avatar_url, f.badge, e.id, e.title, e.type, e.starts_on, e.venue, c.body
             from public.event_comments c join fol f on f.id = c.user_id join live e on e.id = c.event_id
         ) x where at > now() - interval '60 days'
         order by at desc limit 60""",

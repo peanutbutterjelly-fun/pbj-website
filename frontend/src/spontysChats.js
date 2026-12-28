@@ -1,12 +1,14 @@
 // Messages in the Spontys app: the list of group chats, one chat, the "Updates for you" card on For you, and the ticket sheet.
 // The rules (who can post, who gets updates, how "I'm in" works) are written at the top of chats.js.
+import { boredSlice } from "./boredSlice.js";
 import { EVENTS } from "./eventsData.js";
 import { personBy } from "./people.js";
 import { syncServerChats, sendServerDoubt, answerServerQuestion, markNotificationsRead, loadOlderNotifications, ticketCard, saveHidden } from "./chatSync.js";
 import { savedUserId } from "./auth.js";
-import { PREFIX, read, write } from "./spontysStore.js";
+import { PREFIX, read, write, safeImg } from "./spontysStore.js";
+import { fetchMyChatEvents } from "./eventsStore.js";
 import { myPosts, postsFor } from "./spontysPost.js";
-import { answerParts, notifications, seenAt, canRun, chatList, memberChats, isMine, isHostChat, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, DEMO_UPDATES, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DEMO_QUESTIONS, DEMO_EVENT_QUESTIONS, DEMO_DOUBT_UPDATE, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
+import { answerParts, notifications, seenAt, canRun, chatList, memberChats, isMine, isHostChat, leaveChat, chatById, markRead, unreadCount, unreadUpdates, unreadIn, postUpdate, buyTicket, hasTicket, chatIdForEvent, onChats, askQuestion, closeQuestion, answerQuestion, openQuestion, questionById, tally, DOUBT_MAX, DOUBT_LIMIT, myDoubts, doubtsLeft, pendingDoubts, sendDoubt, isClosed, closesAt, isMuted, toggleMute, reportChat, REPORT_REASONS, CHAT_LIFE_DAYS } from "./chats.js";
 
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m" : s < 86400 ? Math.floor(s / 3600) + "h" : Math.floor(s / 86400) + "d"; };
 
@@ -17,9 +19,26 @@ const DOUBT_CLASS = { sent: "sent", answered: "answered", dismissed: "dismissed"
 
 export function initChats(k) {
   const { app, esc, toast, bread, ic, KINDS, PAPER } = k;
-  const ev = (c) => EVENTS.find((e) => e.title === c.ref);
-  const tile = (c) => { const e = c.kind === "event" ? ev(c) : null;
-    return e ? `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${KINDS[e.kind] || "✨"}</span>` : `<span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${ic("people", "1.2em")}</span>`; };
+  // a dashboard chat ("h:<event id>") carries its event id in its own id
+  const eventId = (c) => c.eventId || (isHostChat(c) ? c.id.slice(2) : "");
+  // by id only, never by name: two events can share a name, and one must not wear the other's cover
+  const ev = (c) => { const id = eventId(c); return id ? EVENTS.find((e) => e.eventId === id) : undefined; };
+  const covers = new Map(); // event id -> the cover of an event that has left the lineup, read once ("" when it has none or the read found nothing: those chats keep the people icon)
+  const cover = (c) => safeImg(ev(c)?.photos?.[0] || covers.get(eventId(c)) || "");
+  const paintCovers = () => app.querySelectorAll("[data-cover]").forEach((el) => {
+    const url = safeImg(covers.get(el.dataset.cover) || "");
+    if (url) { el.className = "fd-thumb ph"; el.removeAttribute("style"); el.style.backgroundImage = `url('${url}')`; el.textContent = ""; }
+  });
+  function readCovers(list) {
+    const ids = list.filter((c) => c.kind === "event" && eventId(c) && !ev(c) && !covers.has(eventId(c))).map(eventId);
+    if (!ids.length) return;
+    ids.forEach((id) => covers.set(id, ""));
+    // a failed read keeps the "" placeholders: the icon fallback shows, and the same ids are not asked for again on every render
+    fetchMyChatEvents(ids).then((rows) => { rows.forEach((r) => covers.set(r.id, r.images[0] || "")); paintCovers(); }).catch(() => {});
+  }
+  const tile = (c) => { const e = c.kind === "event" ? ev(c) : null, url = c.kind === "event" ? cover(c) : "";
+    if (url) return `<span class="fd-thumb ph" style="background-image:url('${esc(url)}')"></span>`;
+    return e ? `<span class="fd-thumb" style="background:${PAPER[e.paper] || "var(--bread)"};color:${e.paper === "jam" || e.paper === "brown" ? "var(--cream)" : "var(--brown)"}">${KINDS[e.kind] || "✨"}</span>` : `<span class="fd-thumb"${eventId(c) ? ` data-cover="${esc(eventId(c))}"` : ""} style="background:var(--bread);color:var(--brown)">${ic("people", "1.2em")}</span>`; };
   const who = (c, h) => (h === "me" ? "You" : h === c.host.handle ? c.host.name : c.members.find((m) => m.handle === h)?.name || personBy(h)?.name || h);
   const tag = (c) => (c.kind === "plan" ? "Planner update" : "Host update");
   const asker = (c) => (c.kind === "plan" ? "planner" : "host");
@@ -54,7 +73,7 @@ export function initChats(k) {
   const noteChat = (x) => (x.kind === "accepted" && x.event_id ? memberChats().find((c) => c.server && c.eventId === x.event_id) : null);
   /** Server notes and unread host updates in one list, newest first. */
   const allNotes = () => { const seen = seenUpdates(); return [
-    ...notifications().items.map((x) => { const c = noteChat(x); return { id: "n" + x.id, nid: x.id, kind: x.kind, title: x.title, body: x.body, face: x.face || x.photo || "", at: Date.parse(x.created_at) || 0, unread: !x.read_at, link: c ? `#/chat/${c.id}` : x.link || "#/notifications" }; }),
+    ...notifications().items.map((x) => { const c = noteChat(x); return { id: "n" + x.id, nid: x.id, kind: x.kind, title: x.title, body: x.body, face: x.face, photo: x.photo, at: Date.parse(x.created_at) || 0, unread: !x.read_at, link: c ? `#/chat/${c.id}` : x.link || "#/notifications" }; }),
     ...unreadUpdates(999).map(({ chat: c, msg: m }) => ({ id: "u" + m.id, uid: String(m.id), kind: "update", title: m.text, body: c.title, at: m.at, unread: !seen.has(String(m.id)), link: `#/chat/${c.id}` })),
   ].sort((a, b) => b.at - a.at); };
   function renderNotifications() {
@@ -69,12 +88,12 @@ export function initChats(k) {
     list.forEach((x) => { x.unread = held.has(x.id); });
     let day = "";
     const rows = shown.map((x) => { const d = dayLabel(x.at), head = d !== day ? `<h2 class="fd-h cut nt-day">${d}</h2>` : ""; day = d;
-      return `${head}<a class="ch-row ${x.unread ? "unread" : ""}" href="${esc(x.link)}">${x.face ? `<span class="fd-thumb ph" style="background-image:url('${esc(x.face)}')"></span>` : `<span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${NOTE_TILE[x.kind] || "🔔"}</span>`}<span class="ch-mid"><b>${esc(x.title)}</b>${x.body ? `<small class="ch-last">${esc(x.body)}</small>` : ""}</span><span class="ch-end"><small title="${esc(full(x.at))}">${ago(x.at)}</small>${x.unread ? `<i class="bl-dot">!</i>` : ""}</span></a>`; }).join("");
+      return `${head}<a class="ch-row ${x.unread ? "unread" : ""}" href="${esc(x.link)}">${x.face ? `<span class="nt-face">${bread({ name: x.title, photo: x.face })}</span>` : x.photo ? `<span class="fd-thumb ph" style="background-image:url('${esc(x.photo)}')"></span>` : `<span class="fd-thumb" style="background:var(--bread);color:var(--brown)">${NOTE_TILE[x.kind] || "🔔"}</span>`}<span class="ch-mid"><b>${esc(x.title)}</b>${x.body ? `<small class="ch-last">${esc(x.body)}</small>` : ""}</span><span class="ch-end"><small title="${esc(full(x.at))}">${ago(x.at)}</small>${x.unread ? `<i class="bl-dot">!</i>` : ""}</span></a>`; }).join("");
     app.innerHTML = `<header class="fd-top msg"><a class="sp-ico nt-back" href="#/" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></a><h1 class="cut">Notifications</h1><span></span></header>
       <div class="mg-main nt-page">
       ${groups.length > 1 ? `<div class="fd-chips nt-chips" role="tablist">${groups.map(([id, label]) => `<button type="button" class="fd-chip ${id === noteFilter ? "on" : ""}" data-nf="${id}" aria-pressed="${id === noteFilter}">${label}</button>`).join("")}</div>` : ""}
       ${rows ? `<div class="ch-list ch-notes nt-list">${rows}</div>${older > 0 || (notifications().more && noteFilter === "all") ? `<button type="button" class="btn small ghost" data-older>${older > 0 ? `Show ${older} older` : "Load older"}</button>` : ""}`
-        : `<section class="sp-card msg-empty">${ic("bell", "3.4em")}<h2>Nothing yet</h2><p class="sp-sub">New events in Mumbai, reminders for events you're going to, friends going to the same events, your requests and updates from hosts all land here.</p></section>`}
+        : `<section class="bs-fill">${boredSlice("Nothing yet", "New events, reminders, your requests and updates from hosts all land here.", "bs-wrap")}</section>`}
       </div>`;
     if (fresh.length) markNotificationsRead(fresh);
     if (freshUpdates.length) { markUpdatesSeen(freshUpdates); paintBell(); }
@@ -100,19 +119,20 @@ export function initChats(k) {
     // and the chats of events they're going to or plans they got accepted into.
     const runs = (c) => c.runByMe || isHostChat(c) || canRun(c, handle); // my own event: tagged by the server, made by this device's dashboard, or under my handle
     const all = chatList().filter(runs);
-    const real = new Set(all.filter((c) => c.server).flatMap((c) => [String(c.eventId), c.title]));
-    const mine = all.filter((c) => !isHostChat(c) || !(real.has(c.id.slice(2)) || real.has(c.title))); // one chat per event: the real one wins over this device's dashboard copy
+    const real = new Set(all.filter((c) => c.server).map((c) => String(c.eventId)));
+    const mine = all.filter((c) => !isHostChat(c) || !real.has(c.id.slice(2))); // one chat per event: the real one wins over this device's dashboard copy
     const list = memberChats().filter((c) => !runs(c));
     const unreadIn2 = list.reduce((n, c) => n + unreadIn(c), 0), shown = msgTab === "mine" ? mine : list;
     const empty = msgTab === "mine"
-      ? `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No event chats yet</h2><p class="sp-sub">List an event on the host dashboard and its chat shows up here.</p><div class="as-btns"><a class="btn small" href="/dashboard.html">List an event</a></div></section>`
-      : `<section class="sp-card msg-empty">${ic("chat", "3.4em")}<h2>No group chats yet</h2><p class="sp-sub">Get a ticket or join a sponty plan and its chat shows up here.</p><div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`;
+      ? `<section class="sp-card msg-empty bs-fill">${boredSlice("No event chats yet", "List an event on the host dashboard and its chat shows up here.", "bs-wrap")}<div class="as-btns"><a class="btn small" href="/dashboard.html">List an event</a></div></section>`
+      : `<section class="sp-card msg-empty bs-fill">${boredSlice("No group chats yet", "Get a ticket or join a sponty plan and its chat shows up here.", "bs-wrap")}<div class="as-btns"><a class="btn small" href="#/">See what's on</a><button type="button" class="btn small ghost" data-people>Find people</button></div></section>`;
     app.innerHTML = `<header class="fd-top msg"><span></span><h1 class="cut">${esc(name)}</h1><button type="button" class="sp-ico" data-people aria-label="Find people">${ic("userplus", "1.3em")}</button></header>
       <div class="fd-tabs mg-tabs" role="tablist"><button type="button" role="tab" class="${msgTab === "in" ? "on" : ""}" data-mtab="in" aria-selected="${msgTab === "in"}">events you're in${unreadIn2 ? ` <i class="bl-dot">${unreadIn2}</i>` : ""}</button><button type="button" role="tab" class="${msgTab === "mine" ? "on" : ""}" data-mtab="mine" aria-selected="${msgTab === "mine"}">your events</button></div>
       <div class="mg-cols"><div class="mg-side"><section class="ch-how"><b>${msgTab === "mine" ? "Your events" : "Updates from your hosts"}</b><p>${msgTab === "mine" ? "This is each event chat you host, as your members see it. Send updates from the host dashboard and check here that they look right." : "Buy a ticket and the event's chat opens here. Only the host posts updates. Joined a Sponty plan? You're added once the planner accepts you."}</p></section>
-      <a class="mg-entry" href="#/edit/hosting"><b>Want to host?</b><span>Set up your host profile to run events and group chats</span></a></div>
+      <a class="mg-entry" href="/dashboard.html"><b>Want to host?</b><span>Set up your host profile to run events and group chats</span></a></div>
       <div class="mg-main">
       ${shown.length ? chatSection(msgTab === "mine" ? "Your events" : "Events you're in", shown) : `<h2 class="fd-h cut">${msgTab === "mine" ? "Your events" : "Events you're in"}</h2>${empty}`}</div></div>`;
+    readCovers(shown); paintCovers();
     app.querySelectorAll("[data-mtab]").forEach((b) => b.addEventListener("click", () => { msgTab = b.dataset.mtab; renderMessages(); }));
     // Find people buttons here are handled by the shared tap handler in spontysScreens.js (one tap, one window)
     // People who really host or plan (a host role on the account, a hosting or sponty plan post, or a chat they run) get the way into
@@ -127,19 +147,15 @@ export function initChats(k) {
     const HOST_KEY = "pbj-sponty-ishost", remembered = () => { try { return localStorage.getItem(HOST_KEY) === "1"; } catch { return false; } }, remember = (v) => { try { localStorage.setItem(HOST_KEY, v ? "1" : "0"); } catch {} };
     if (posted.some((p) => p.type === "host" || p.type === "plan") || chatList().some((c) => canRun(c, k.profile().handle)) || (k.account.isSignedIn() && remembered())) asHost();
     else if (k.account.configured()) k.account.hosting().then((d) => { remember(Boolean(d?.host_kind)); if (d?.host_kind && entry.isConnected) asHost(); }).catch(() => {});
-    // Hosting details live on the account: signed-out people are asked to sign in first instead of landing on a page without them
-    entry.addEventListener("click", (e) => {
-      if (entry.getAttribute("href") !== "#/edit/hosting" || k.account.isSignedIn()) return;
-      e.preventDefault();
-      k.account.ready().then(() => { if (k.account.isSignedIn()) location.hash = "#/edit/hosting"; else k.account.openSheet("Sign in to set up hosting."); });
-    });
   }
 
+  // Updates and questions are the host's: their picture comes with the message, or with the chat
+  const face = (c, m) => m.photo || (m.from === c.host?.handle ? c.host.photo : "");
   /** One question card in the chat: tap an option to answer; counts show once you have answered or it has closed. */
   const qCard = (c, m) => {
     const q = questionById(c, m.qid); if (!q) return "";
     const mine = q.answers.me, closed = q.status === "closed" || isClosed(c), show = Boolean(mine) || closed, t = tally(q), total = t.reduce((n, o) => n + o.n, 0) || 1, name = esc(who(c, m.from));
-    return `<article class="ch-q ${closed ? "closed" : ""}" data-q="${esc(q.id)}" role="group" aria-labelledby="qt-${esc(q.id)}"><span class="ch-av">${bread({ name: who(c, m.from) })}</span><div class="ch-bub">
+    return `<article class="ch-q ${closed ? "closed" : ""}" data-q="${esc(q.id)}" role="group" aria-labelledby="qt-${esc(q.id)}"><span class="ch-av">${bread({ name: who(c, m.from), photo: face(c, m) })}</span><div class="ch-bub">
       <header class="ch-h"><b>${name}</b><span class="ch-role">${asker(c).toUpperCase()}</span><time title="${esc(full(m.at))}" datetime="${iso(m.at)}">${ago(m.at)}</time></header>
       <p class="ch-qk">${closed ? "Question · closed" : "Question · optional"}</p><p class="ch-qt" id="qt-${esc(q.id)}">${esc(q.text)}</p>
       <div class="ch-opts">${t.map((o) => `<button type="button" class="ch-opt ${mine?.option === o.id ? "on" : ""}" data-opt="${esc(o.id)}" aria-pressed="${mine?.option === o.id}" ${closed ? "disabled" : ""}><span class="ch-fill" style="width:${show ? Math.round((o.n / total) * 100) : 0}%"></span><span class="ch-ol">${mine?.option === o.id ? "✓ " : ""}${esc(o.label)}</span>${show ? `<b aria-label="${o.n} chose this">${o.n}</b>` : ""}</button>`).join("")}</div>
@@ -170,6 +186,7 @@ export function initChats(k) {
       <p class="ch-ro">${ic("chat", "1.2em")}<span>${isClosed(c) ? `This chat closed on ${closesAt(c).toLocaleDateString("en-IN", { day: "numeric", month: "short" })} (${CHAT_LIFE_DAYS} days after the event). You can still read it.` : `Only ${esc(c.host.name)} posts here. Updates arrive the moment they are sent.${closesAt(c) ? ` It closes on ${closesAt(c).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}.` : ""}`}</span></p>
       <div class="ch-msgs" id="ch-msgs" role="log" aria-live="polite" aria-label="Group chat messages"></div>
       <div id="ch-compose"></div></div>`;
+    readCovers([c]); paintCovers();
     const box = app.querySelector("#ch-msgs");
     const paint = () => {
       const cur = chatById(id); if (!cur) return;
@@ -179,7 +196,7 @@ export function initChats(k) {
       const isDate = (m) => m.role === "system" && /^(The host (set the date|changed the date or time)|The date (or time changed|is now set)):/.test(m.text); // the server's wording, then the older one
       const lastDate = [...cur.messages].reverse().find(isDate);
       const shown = cur.messages.filter((m) => !(isDate(m) && m !== lastDate) && !(m.role === "system" && m.text.startsWith("This is the group chat for this event.")));
-      if (!shown.length) html = `<p class="ch-empty">No updates yet. ${esc(cur.host.name)} will post here, and you'll see it the moment they do.</p>`;
+      if (!shown.length) html = boredSlice("No updates yet", `${cur.host.name} will post here, and you'll see it the moment they do.`, "bs-sm bs-fill");
       const pin = cur.pinned && cur.messages.find((x) => x.id === cur.pinned && !x.retracted);
       if (pin) html = `<aside class="ch-pin" aria-label="Pinned update"><span class="ch-pinic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3z"/><path d="M12 14v6"/></svg></span><div class="ch-pinbody"><span class="ch-pinlab">Pinned by ${esc(cur.host.name)}</span><p>${esc(pin.text)}</p></div></aside>` + html;
       shown.forEach((m) => {
@@ -189,7 +206,7 @@ export function initChats(k) {
         if (m.role === "system") { html += `<p class="ch-sys">${esc(m.text)}</p>`; prev = null; return; }
         if (m.role === "question") { html += qCard(cur, m); prev = null; return; }
         const cont = prev && prev.from === m.from && m.at - prev.at < 5 * 60 * 1000 && prev.role === "update" && !m.fromDoubts && !prev.fromDoubts, nm = who(cur, m.from);
-        html += `<article class="ch-upd ${cont ? "cont" : ""}" aria-label="${asker(cur)} update from ${esc(nm)}, ${ago(m.at)}"><span class="ch-av">${cont ? "" : bread({ name: nm })}</span><div class="ch-bub">${cont ? "" : `<header class="ch-h"><b>${esc(nm)}</b><span class="ch-role">${asker(cur).toUpperCase()}</span><time title="${esc(full(m.at))}" datetime="${iso(m.at)}">${ago(m.at)}${m.edited ? " · edited" : ""}</time></header>`}${m.fromDoubts ? `<p class="ch-re">${ic("chat", "1em")} Answering questions from the group</p>` : ""}${m.fromDoubts ? answerParts(m.text).map((x) => `<div class="qa">${x.q ? `<p class="qa-q">${esc(x.q)}</p>` : ""}${x.a ? `<p class="ch-body">${esc(x.a)}</p>` : ""}</div>`).join("") : `<p class="ch-body">${esc(m.text)}</p>`}</div></article>`;
+        html += `<article class="ch-upd ${cont ? "cont" : ""}" aria-label="${asker(cur)} update from ${esc(nm)}, ${ago(m.at)}"><span class="ch-av">${cont ? "" : bread({ name: nm, photo: face(cur, m) })}</span><div class="ch-bub">${cont ? "" : `<header class="ch-h"><b>${esc(nm)}</b><span class="ch-role">${asker(cur).toUpperCase()}</span><time title="${esc(full(m.at))}" datetime="${iso(m.at)}">${ago(m.at)}${m.edited ? " · edited" : ""}</time></header>`}${m.fromDoubts ? `<p class="ch-re">${ic("chat", "1em")} Answering questions from the group</p>` : ""}${m.fromDoubts ? answerParts(m.text).map((x) => `<div class="qa">${x.q ? `<p class="qa-q">${esc(x.q)}</p>` : ""}${x.a ? `<p class="ch-body">${esc(x.a)}</p>` : ""}</div>`).join("") : `<p class="ch-body">${esc(m.text)}</p>`}</div></article>`;
         prev = m;
       });
       box.innerHTML = html;

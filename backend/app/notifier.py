@@ -227,5 +227,11 @@ def friend_posted(db: Connection, post_id: UUID) -> int:
 
 
 def run_jobs(db: Connection) -> dict:
-    return {"event_alerts": announce_new_events(db), "reminders": send_reminders(db), "saved": send_saved_news(db)}
+    """Each job is saved as soon as it finishes: its row locks are let go before the next one starts, and a job that fails
+    doesn't undo the ones before it."""
+    done = {}
+    for name, job in (("event_alerts", announce_new_events), ("reminders", send_reminders), ("saved", send_saved_news)):
+        done[name] = job(db)
+        db.commit()
+    return done
 

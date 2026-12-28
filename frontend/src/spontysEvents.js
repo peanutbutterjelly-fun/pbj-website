@@ -3,19 +3,23 @@
 //   Hosted:   a host writes the event up: details, how it went, and photos. Everyone can open it on an event page and browse it.
 // The write-ups are kept in this browser (localStorage) for now. When signed in, their photos are uploaded to photo storage at a good
 // medium size; without sign-in they stay in the browser too, so they have to be made small.
+import { boredSlice } from "./boredSlice.js";
 import { EVENTS } from "./eventsData.js";
+import { openPhotos } from "./spontysPost.js";
+import { loadPastEvent } from "./pastEvent.js";
 import { PAST, PEOPLE, BADGES, personBy, isPast, hostOfEvent } from "./people.js";
 import { hasTicket, hasTicketFor, chatIdForEvent } from "./chats.js";
 import { rsvpState, takeTicket, giveBackTicket, ticketCard } from "./chatSync.js";
 import { rememberJoin } from "./joinFlow.js";
 import { commentsSection } from "./comments.js";
+import { rich } from "./richText.js";
 import { today } from "./assistant.js";
 import { enhanceDates } from "./datepick.js";
 import { openCoverAdjust, spotStyle, cleanSpot } from "./coverAdjust.js";
 import { currentSession, apiCall } from "./auth.js";
 import { shrinkImage, uploadImage, imageMessage, removeImages } from "./images.js";
 import { loadMyEvents, eventsOnline } from "./eventsStore.js";
-import { PREFIX, read, write as save, evId, safeImg, safeUrl } from "./spontysStore.js";
+import { PREFIX, read, write as save, evId, safeImg, safeUrl, findByKey, keyOf } from "./spontysStore.js";
 
 const ATT = PREFIX + "attended", REC = PREFIX + "recaps";
 const MOODS = [["love", "🤩", "Loved it"], ["like", "🙂", "Liked it"], ["meh", "😐", "It was okay"]];
@@ -109,40 +113,47 @@ export function initEvents(k) {
     requestAnimationFrame(() => { back.classList.add("show"); back.querySelector("form").focus({ preventScroll: true }); });
   }
 
-  const viewPhoto = (src) => {
-    const back = document.createElement("div"); back.className = "sp-lb";
-    back.innerHTML = `<button type="button" class="sp-lb-x" aria-label="Close">×</button><img src="${esc(safeImg(src))}" alt="Event photo" />`;
-    const done = () => { document.removeEventListener("keydown", onKey); back.classList.remove("show"); setTimeout(() => back.remove(), 250); };
-    const onKey = (ev) => { if (ev.key === "Escape") done(); };
-    document.addEventListener("keydown", onKey); back.addEventListener("click", done);
-    document.body.append(back); requestAnimationFrame(() => back.classList.add("show"));
-  };
+  /* What a host wrote about a finished PBJ event, read once from the server (null while loading, or when there is none) */
+  const hostRecaps = new Map();
+  function hostRecap(e, id) {
+    if (hostRecaps.has(e.eventId)) return hostRecaps.get(e.eventId);
+    const base = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+    if (!base) return null;
+    hostRecaps.set(e.eventId, null);
+    fetch(`${base}/api/events/${encodeURIComponent(e.eventId)}/recap`).then((r) => (r.ok ? r.json() : null)).then((r) => {
+      if (!r) return;
+      hostRecaps.set(e.eventId, { summary: r.body || "", photos: (r.photos || []).filter((u) => safeImg(u)) });
+      if (location.hash.split("?")[0] === "#/e/" + id) renderEvent(id);
+    }).catch(() => hostRecaps.delete(e.eventId));
+    return null;
+  }
 
   /* ---------- Event page: details, the host's recap, who went ---------- */
   function renderEvent(id) {
     const e = find(id);
+    if (!e && id.startsWith("db-")) loadPastEvent(id).then((ok) => { if (ok && location.hash.split("?")[0] === "#/e/" + id) renderEvent(id); });
     if (!e) { document.title = "Not found — PeanutButterJelly.fun"; app.innerHTML = `<a class="back" href="#/">← Back</a><section class="sp-card msg-empty"><h2>We couldn't find that event</h2><p class="sp-sub">It may have been removed.</p><a class="btn" href="#/">Back to the thread</a></section>`; return; }
     document.title = `${e.title} — PeanutButterJelly.fun`;
     const past = isPast(e) || e.mine, mine = attended().find((a) => a.ref === id), host = e.mine ? null : personBy(e.host);
     const me = profile(), who = PEOPLE.filter((p) => p.attended.includes(id) || p.attended.includes(e.title));
-    const recap = e.mine ? e : e.recap ? { summary: e.recap, best: e.best, photos: [] } : null;
+    const recap = e.mine ? e : e.recap ? { summary: e.recap, best: e.best, photos: [] } : e.real && past ? hostRecap(e, id) : null;
     const went = (e.going || e.came || who.length) + (mine ? 1 : 0);
     const inApp = !firstPage(); // only step back when the last page was inside the app, never off the site
     const back = e.mine ? "← Back to profile" : inApp ? "← Back" : "← Back to the thread";
     app.innerHTML = `<a class="back" href="${e.mine ? "#/profile" : "#/"}" data-back>${back}</a>
-      <section class="ep-hero" style="${cover(e) ? (e.spot ? "" : `background-image:url('${esc(cover(e))}')`) : `background:${PAPER[e.paper] || "var(--bread)"};color:${ink(e)}`}">${cover(e) && e.spot ? `<img class="ep-cover" src="${esc(cover(e))}" alt="" style="${spotStyle(e.spot)}" />` : ""}<span class="ep-emoji">${cover(e) ? "" : emoji(e)}</span>${past || e.type === "guestlist" ? `<span class="ep-st">${e.type === "guestlist" ? `<i class="ep-sp">Sponty plan</i>` : ""}${past ? "Past event" : ""}</span>` : ""}</section>
+      <section class="ep-hero" style="${cover(e) ? (e.spot ? "" : `background-image:url('${esc(cover(e))}')`) : `background:${PAPER[e.paper] || "var(--bread)"};color:${ink(e)}`}">${cover(e) && e.spot ? `<img class="ep-cover" src="${esc(cover(e))}" alt="" style="${spotStyle(e.spot)}" />` : ""}<span class="ep-emoji">${cover(e) ? "" : emoji(e)}</span>${e.type === "guestlist" ? `<span class="ep-st ep-sp">Sponty plan</span>` : ""}${past ? `<span class="ep-st${e.type === "guestlist" ? " ep-st-r" : ""}">Past event</span>` : ""}</section>
       <div class="ep-side"><header class="ep-head"><h1 class="cut">${esc(e.title)}</h1><p class="ep-meta">${when(e)}${e.time ? " · " + esc(e.time) + (e.endTime ? " – " + esc(e.endTime) : "") : ""} · ${esc(e.area || "Mumbai")} · ${esc(e.price || "Free")}</p>
         <div class="ep-tiles"><div><span>When</span><b>${when(e)}</b></div>${e.time ? `<div><span>Time</span><b>${esc(e.time)}${e.endTime ? " – " + esc(e.endTime) : ""}</b></div>` : ""}<div><span>Where</span><b>${esc(e.area || "Mumbai")}</b></div><div><span>Price</span><b>${esc(e.price || "Free")}</b></div></div>
-        <div class="ep-host">${e.mine || (host && me.handle && host.handle.toLowerCase() === ("@" + me.handle).toLowerCase().replace("@@", "@")) ? `<a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(me.name || "You")}</b><small>Hosted by you</small></span>` : host ? `<a class="ep-hav" href="#/u/${esc(host.handle.slice(1))}">${bread({ name: host.name })}</a><span><span class="ep-nm"><a class="th-name" href="#/u/${esc(host.handle.slice(1))}">${esc(host.name)}</a>${fBtn(host.handle)}</span><span class="ep-idrow"><small>${esc(host.handle)}</small>${bdg(host.badge)}</span></span>` : e.hostName ? `<div class="ep-hav">${bread({ name: e.hostName })}</div><span><b>${esc(e.hostName)}</b><small>Host</small></span>` : ""}</div></header>
-      <div class="ep-acts${past ? "" : " ep-go"}">${past ? "" : `${e.real ? `<span class="ep-rsvp" id="ep-rsvp" data-eid="${esc(e.eventId)}"><a class="btn" href="${esc(e.link)}">See the event and tickets</a></span>` : EVENTS.some((x) => x.title === e.title) ? (hasTicket(e.title) ? `<a class="btn" href="#/chat/${esc(chatIdForEvent(e.title))}">✓ You have a ticket · open chat</a>` : `<button type="button" class="btn" data-ticket="${esc(e.title)}">${/free/i.test(e.price || "") ? "Reserve a spot" : "Get ticket"}</button>`) : ""}<button type="button" class="fd-rx big" data-rx-open="${esc(e.title)}" aria-haspopup="menu" aria-label="Love, like or be curious about this">${ic("heart", "1.5em")}</button>`}${e.mine ? `<a class="btn create-btn" href="#/recap/${esc(e.id)}"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>Edit your event</a><button type="button" class="btn create-btn ep-del" data-del aria-label="Delete recap" title="Delete recap"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>` : ""}</div></div>
+        <div class="ep-host">${e.mine || (host && me.handle && host.handle.toLowerCase() === ("@" + me.handle).toLowerCase().replace("@@", "@")) ? `<a class="ep-hav" href="#/profile">${bread(me)}</a><span><b>${esc(me.name || "You")}</b><small>Hosted by you</small></span>` : host ? `<a class="ep-hav" href="#/u/${esc(host.handle.slice(1))}">${bread({ name: host.name, photo: host.photo })}</a><span><span class="ep-nm"><a class="th-name" href="#/u/${esc(host.handle.slice(1))}">${esc(host.name)}</a>${fBtn(host.handle)}</span><span class="ep-idrow"><small>${esc(host.handle)}</small>${bdg(host.badge)}</span></span>` : e.hostName ? `<div class="ep-hav">${bread({ name: e.hostName })}</div><span><b>${esc(e.hostName)}</b><small>Host</small></span>` : ""}</div></header>
+      <div class="ep-acts${past ? "" : " ep-go"}">${past ? "" : `${e.real ? `<span class="ep-rsvp" id="ep-rsvp" data-eid="${esc(e.eventId)}"><a class="btn" href="${esc(e.link)}">See the event and tickets</a></span>` : EVENTS.some((x) => x.title === e.title) ? (hasTicket(e.title) ? `<a class="btn" href="#/chat/${esc(chatIdForEvent(e.title))}">✓ You have a ticket · open chat</a>` : `<button type="button" class="btn" data-ticket="${esc(e.title)}">${/free/i.test(e.price || "") ? "Reserve a spot" : "Get ticket"}</button>`) : ""}<button type="button" class="fd-rx big" data-rx-open="${esc(keyOf(e))}" aria-haspopup="menu" aria-label="Love, like or be curious about this">${ic("heart", "1.5em")}</button>`}${e.mine ? `<a class="btn create-btn" href="#/recap/${esc(e.id)}"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/></svg>Edit your event</a><button type="button" class="btn create-btn ep-del" data-del aria-label="Delete recap" title="Delete recap"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>` : ""}</div></div>
       ${past && !e.mine && !mine ? `<section class="sp-card ep-ask"><b>Were you there?</b><button type="button" class="btn create-btn" data-went="${esc(id)}">I went</button></section>` : ""}
       ${mine ? `<section class="sp-card ep-mine"><b>${MOODS.find((m) => m[0] === mine.mood)?.[1] || ""} ${MOODS.find((m) => m[0] === mine.mood)?.[2] || ""}</b>${mine.note ? `<p>${esc(mine.note)}</p>` : ""}<button type="button" class="fd-link" data-went="${esc(id)}">${mine.note ? "Edit" : "Add a note"}</button></section>` : ""}
-      ${e.blurb || e.details ? `<h2 class="ep-h" data-ic="info">About</h2><p class="ep-text ep-full">${esc(e.details || e.blurb)}</p>` : ""}
+      ${e.blurb || e.details ? `<h2 class="ep-h" data-ic="info">About</h2>${e.html && e.details ? `<div class="ep-text ep-about">${rich(e.html)}</div>` : `<p class="ep-text ep-full">${esc(e.details || e.blurb)}</p>`}` : ""}
       ${e.place ? `<h2 class="ep-h" data-ic="pin">Where</h2><div class="ep-place"><span><b>${esc(e.place.name)}</b>${e.place.address ? `<small>${esc(e.place.address)}</small>` : ""}</span><a class="btn small ghost" href="${esc(e.place.directions)}" target="_blank" rel="noopener noreferrer">Get directions</a></div>` : ""}
-      ${past ? `<h2 class="ep-h" data-ic="star">How it went</h2>${recap ? `<p class="ep-text">${esc(recap.summary)}</p>${recap.best ? `<p class="ep-best">⭐ Best moment: ${esc(recap.best)}</p>` : ""}${recap.link ? `<div class="ep-link"><a href="${esc(recap.link)}" target="_blank" rel="noopener noreferrer">See the original event ↗</a></div>` : ""}${recap.photos?.length ? `<div class="ep-gal">${recap.photos.map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo"><img src="${esc(safeImg(p))}" alt="" loading="lazy" /></button>`).join("")}</div>` : e.mine ? "" : `<p class="sp-sub">No photos from the host yet.</p>`}` : `<p class="sp-sub">The host hasn't written this one up yet.</p>`}` : ""}
+      ${past ? `<h2 class="ep-h" data-ic="star">How it went</h2>${recap ? `<p class="ep-text${e.real && !e.mine ? " ep-full" : ""}">${esc(recap.summary)}</p>${recap.best ? `<p class="ep-best">⭐ Best moment: ${esc(recap.best)}</p>` : ""}${recap.link ? `<div class="ep-link"><a href="${esc(recap.link)}" target="_blank" rel="noopener noreferrer">See the original event ↗</a></div>` : ""}${recap.photos?.length ? `<div class="ep-gal${recap.photos.length > 3 ? " has-more" : ""}">${recap.photos.slice(0, 3).map((p, i) => `<button type="button" data-ph="${i}" aria-label="Open photo"><img src="${esc(safeImg(p))}" alt="" loading="lazy" /></button>`).join("")}${recap.photos.length > 3 ? `<button type="button" class="ep-more" data-ph="3" aria-label="See all ${recap.photos.length} photos"><span>+${recap.photos.length - 3}</span></button>` : ""}</div>` : e.mine ? "" : `<p class="sp-sub">No photos from the host yet.</p>`}` : `<p class="sp-sub">The host hasn't written this one up yet.</p>`}` : ""}
       ${e.mine && !went ? "" : `<h2 class="ep-h" data-ic="people">${past ? "Turnout" : "Who's interested"}</h2>
-      <p class="ep-text" id="ep-turnout">${went ? (past ? `${went} ${went === 1 ? "person" : "people"} came` : `${went} interested`) : (past ? "No one has said they went yet." : "Nobody yet. Be the first!")}</p>`}
-      ${who.length ? `<div class="ep-who">${who.map((p) => `<a href="#/u/${esc(p.handle.slice(1))}" title="${esc(p.name)}">${bread({ name: p.name })}</a>`).join("")}</div>` : ""}
+      <p class="ep-text" id="ep-turnout">${e.real && !past ? "…" : went ? (past ? `${went} ${went === 1 ? "person" : "people"} came` : `${went} interested`) : (past ? "No one has said they went yet." : "Nobody yet. Be the first!")}</p>`}
+      ${who.length ? `<div class="ep-who">${who.map((p) => `<a href="#/u/${esc(p.handle.slice(1))}" title="${esc(p.name)}">${bread({ name: p.name, photo: p.photo })}</a>`).join("")}</div>` : ""}
       ${e.real ? `<section class="cm" id="cm-slot"></section>` : ""}`;
     app.querySelectorAll("[data-went]").forEach((b) => b.addEventListener("click", () => openWent(id, () => renderEvent(id))));
     if (e.real) { // comments on a host's real event; ?c=<comment id> (a bell note) scrolls to that comment once loaded, ?c=1 just to the comments
@@ -164,7 +175,10 @@ export function initEvents(k) {
     if (slot && !past) {
       const link = `<a class="fd-rx big ep-page" href="${esc(e.link)}" aria-label="Full event page" title="Full event page"><svg viewBox="0 0 24 24" width="1.5em" height="1.5em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6H6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6M11 13 20 4M15 4h5v5"/></svg></a>`;
       const paintRsvp = (st) => {
-        if (!slot.isConnected || !st || st.me?.is_host) return;
+        if (!st && turnout?.textContent === "…") turnout.textContent = "Couldn't count who's going just now.";
+        if (!slot.isConnected || !st) return;
+        if (turnout?.isConnected) turnout.textContent = st.going ? `${st.going} ${st.going === 1 ? "person" : "people"} going` : "Nobody yet. Be the first!";
+        if (st.me?.is_host) return;
         const acts = slot.closest(".ep-acts");
         if (acts.nextElementSibling?.matches(".tk-card")) acts.nextElementSibling.remove();
         if (st.me?.ticket === "going") acts.insertAdjacentHTML("afterend", ticketCard(st.me.code));
@@ -202,7 +216,7 @@ export function initEvents(k) {
     }
     app.querySelector("[data-ticket]")?.addEventListener("click", (ev2) => ch.openTicket(ev2.currentTarget.dataset.ticket, () => renderEvent(id)));
     app.querySelector("[data-back]")?.addEventListener("click", (ev) => { if (inApp && !e.mine) { ev.preventDefault(); history.back(); } });
-    app.querySelectorAll("[data-ph]").forEach((b) => b.addEventListener("click", () => viewPhoto(recap.photos[+b.dataset.ph])));
+    app.querySelectorAll("[data-ph]").forEach((b) => b.addEventListener("click", () => openPhotos(recap.photos.map(safeImg), +b.dataset.ph, `${e.title} photos`)));
     const del = app.querySelector("[data-del]");
     del?.addEventListener("click", async () => {
       if (del.dataset.sure) {
@@ -381,7 +395,7 @@ export function initEvents(k) {
   /* ---------- "Did you go?" ask: events saved as Going whose day has passed ---------- */
   const askList = () => {
     const have = new Set(attended().map((a) => a.ref));
-    const saved = places().filter((x) => x.list === "going" && x.src).map((x) => EVENTS.find((e) => e.title === x.src)), ticketed = EVENTS.filter((e) => e.real && hasTicketFor(e)); // saved as Going, or joined / bought a ticket
+    const saved = places().filter((x) => x.list === "going" && x.src).map((x) => findByKey(x.src)), ticketed = EVENTS.filter((e) => e.real && hasTicketFor(e)); // saved as Going, or joined / bought a ticket
     return [...new Set([...saved, ...ticketed])].filter((e) => e && isPast(e) && !have.has(evId(e)) && !(e.mine || e.host === "me"))
       .sort((a, b) => String(b.endDate || b.date).localeCompare(String(a.endDate || a.date))); // most recent first
   };
@@ -389,7 +403,7 @@ export function initEvents(k) {
   function askCard() {
     const ask = askList(); if (!ask.length) return "";
     const e = ask[0], more = ask.length - 1;
-    return `<div class="sp-card hw-ask fd-didgo"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(e.title)}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div>${more ? `<a class="sp-sub" href="#/profile/attended">+${more} more in your Attended tab</a>` : ""}</div>`;
+    return `<div class="sp-card hw-ask fd-didgo"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(keyOf(e))}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div>${more ? `<a class="sp-sub" href="#/profile/attended">+${more} more in your Attended tab</a>` : ""}</div>`;
   }
 
   /* ---------- The Attended and Hosted tabs on your own profile ---------- */
@@ -399,20 +413,24 @@ export function initEvents(k) {
       const ask = askList();
       const rows = done.map((a) => ({ a, e: find(a.ref) })).filter((x) => x.e);
       return `<div class="pe-list">${how("attended", !rows.length)}
-        ${ask.map((e) => `<div class="sp-card hw-ask"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(e.title)}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div></div>`).join("")}
-        ${rows.length ? `<div class="fd-results">${rows.map(({ a, e }) => row(e, MOODS.find((m) => m[0] === a.mood)?.slice(1).join(" ") || "", "", a.note ? `<q class="pe-note">${esc(a.note.slice(0, 40))}${a.note.length > 40 ? "…" : ""}</q>` : "", "pe-mood")).join("")}</div>` : ask.length ? "" : `<p class="sp-sub hw-none">Nothing here yet. Open any past event and tap I went.</p>`}</div>`;
+        ${ask.map((e) => `<div class="sp-card hw-ask"><b>Did you go to ${esc(e.title)}?</b><span>${when(e)} · ${esc(e.area)}</span><div class="wd-btns"><button type="button" class="btn small ghost" data-nogo="${esc(keyOf(e))}">No</button><button type="button" class="btn small" data-went="${esc(evId(e))}">Yes, I went</button></div></div>`).join("")}
+        ${rows.length ? `<div class="fd-results">${rows.map(({ a, e }) => row(e, MOODS.find((m) => m[0] === a.mood)?.slice(1).join(" ") || "", "", a.note ? `<q class="pe-note">${esc(a.note.slice(0, 40))}${a.note.length > 40 ? "…" : ""}</q>` : "", "pe-mood")).join("")}</div>` : ask.length ? "" : `<div class="empty"><h2>Nothing attended yet</h2><p>Open any past event and tap I went.</p></div>`}</div>`;
     }
-    const rows = recaps();
-    return `<div class="pe-list">${how("hosted", !rows.length, rows.length ? "" : ADD_BTN)}${rows.length ? ADD_BTN : ""}
-      ${rows.length ? `<div class="fd-results">${rows.map((r) => row({ ...r, price: money(r.price), paper: "sun" }, "Yours", r.came ? ` · ${r.came} came` : "")).join("")}</div>` : `<p class="sp-sub hw-none">Nothing hosted yet. Your write-ups will show up here.</p>`}</div>`;
+    const live = hosting(), rows = writeUps(live), any = live.length + rows.length;
+    return `<div class="pe-list">${how("hosted", !any, any ? "" : ADD_BTN)}${any ? ADD_BTN : ""}
+      ${any ? `<div class="fd-results">${live.map((e) => row(e, "Yours", isPast(e) ? "" : " · coming up")).join("")}${rows.map((r) => row({ ...r, price: money(r.price), paper: "sun" }, "Yours", r.came ? ` · ${r.came} came` : "")).join("")}</div>` : `<div class="empty"><h2>Nothing hosted yet</h2><p>Your events, Spontys and write-ups will show up here.</p></div>`}</div>`;
   }
   function bindOwn(root, again) {
     root.querySelectorAll("[data-import]").forEach((b) => b.addEventListener("click", openImport));
     root.querySelectorAll("[data-went]").forEach((b) => b.addEventListener("click", () => openWent(b.dataset.went, again)));
     root.querySelectorAll("[data-nogo]").forEach((b) => b.addEventListener("click", () => { if (writePlaces(places().filter((x) => !(x.list === "going" && x.src === b.dataset.nogo)))) { toast("Okay, removed from Going"); again(); } }));
   }
+  /** The events and Spontys listed on PBJ under your name, newest first. */
+  const hosting = () => { const h = String(profile().handle || "").toLowerCase(); return h ? EVENTS.filter((e) => e.real && String(e.host || "").toLowerCase() === "@" + h).sort((a, b) => b.date.localeCompare(a.date)) : []; };
+  /** Write-ups for anything not already in that list, so one event is never counted twice. */
+  const writeUps = (live) => recaps().filter((r) => !live.some((e) => r.src === e.id || r.src === e.eventId || (r.title === e.title && r.date === e.date)));
   /** Counts for the tabs on your own profile. */
-  const counts = () => ({ attended: attended().length, hosted: recaps().length });
+  const counts = () => { const live = hosting(); return { attended: attended().length, hosted: live.length + writeUps(live).length }; };
 
   /** Once per person and browser: write-ups made before they were shared with the server (from a real event) are sent now, so their photos reach the Gallery. */
   async function catchUp() {

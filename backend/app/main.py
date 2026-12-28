@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 from psycopg import errors
 
@@ -55,6 +56,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        max_age=7200,  # the browser asks "may I?" before signed-in calls; let it remember the answer for 2 hours, not 10 minutes
     )
     app.include_router(api_router)
 
@@ -64,6 +66,8 @@ def create_app() -> FastAPI:
         # The database refused a value (too long, wrong shape, empty where it can't be): that's the sender's mistake, not a crash
         return JSONResponse({"detail": "One of the values isn't allowed"}, status_code=422)
 
+    # feeds, chats and lists are repetitive text that shrinks several times over (matters on mobile data); tiny replies aren't worth it
+    app.add_middleware(GZipMiddleware, minimum_size=1000, compresslevel=6)  # 9 costs much more processor for barely smaller
     return app
 
 

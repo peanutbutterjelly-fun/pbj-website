@@ -1,4 +1,4 @@
-// "[ Sign in ]" in the top bar opens a small card: type your email, we send a link, tapping it brings you back signed in.
+// "[ Sign up ]" in the top bar opens a small card: type your email, we send a link, tapping it brings you back signed in.
 // Once signed in, the card says hello and links to your dashboard (or to "Finish your profile" until the welcome steps are done).
 import { googleButtonHtml, wireGoogle, authReady, client, hasSavedSession, cameFromLink, sendLink, signOut, takeNext, fetchMe } from "./auth.js";
 import { createCutLetter } from "./cutword.js";
@@ -65,6 +65,9 @@ export function setupAccount() {
     signedIn.hidden = !inNow;
     labelOut.hidden = inNow;
     labelIn.hidden = !inNow;
+    // signed in, "For you" moves up so "Sign out" is the last button
+    const fy = $(".acct-fy");
+    if (inNow) signedIn.insertBefore(fy, out); else msg.after(fy);
     const head = $(".tb-head"); head.textContent = "Signed in"; head.hidden = !inNow; // signed out, the "Your email" lettering is the heading
     if (inNow) { say(""); showProfile(session); }
   }
@@ -90,6 +93,10 @@ export function setupAccount() {
       const next = takeNext();
       const { data } = await sb.auth.getSession();
       if (!error && data.session && next && next !== location.pathname) { location.replace(next); return; }
+      if (!error && data.session) { // someone brand new goes on to the welcome steps
+        const me = await fetchMe(data.session).catch(() => null);
+        if (me && !me.onboarded_at && !me.welcome_done_at && !me.host_kind) { location.replace("/account#/welcome"); return; }
+      }
       if (error) say(error.includes("expired") ? "That link has expired. Ask for a new one." : error, "bad");
       btn.click();
     }).catch(() => {

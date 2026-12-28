@@ -21,6 +21,10 @@ def test_badge_and_heat(api):
     got = c.get(f"/api/event-signals?ids={quiet},{busy},nothing-here").json()
     assert {k: (v["badge"], v["heat"]) for k, v in got.items()} == {quiet: ("exclusive", 0), busy: ("exclusive", 7)}  # 2 joins x 3 + 1 love; the old join doesn't count
     assert got[busy]["host"]["handle"] and got[busy]["host"]["name"] and got[busy]["host"]["joined"]  # the host's public name, so their profile can open
+    with psycopg.connect(pg, autocommit=True) as conn:  # a private host still shows a bio, but never their city
+        conn.execute("update public.profiles set public_profile = false, about = 'Chai and vinyl', city = 'Mumbai' where id = %s", (host,))
+    private = c.get(f"/api/event-signals?ids={busy}").json()[busy]["host"]
+    assert private["about"] == "Chai and vinyl" and "city" not in private
 
 
 def test_drafts_and_hidden_say_nothing(api):

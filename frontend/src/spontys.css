@@ -23,6 +23,8 @@
 .sp-counts { display: flex; gap: 2.6em; margin-top: 1.6em; }
 .sp-counts b { display: block; font-family: var(--display); font-size: calc(var(--h) * 0.6); letter-spacing: -1.44px; line-height: 1; margin-bottom: 0.4em; }
 .sp-counts span { opacity: 0.6; }
+/* your own profile has four counts: on narrow phones they sit closer, and wrap before they would be cut off */
+@media (max-width: 767px) { .sp-counts:not(.pe-counts) { flex-wrap: wrap; justify-content: center; gap: 1em 1.3em; } }
 .sp-bio { margin: 1.6em 0 0; text-transform: uppercase; max-width: 56ch; line-height: 1.4; }
 .sp-meta { margin: 0.8em 0 0; opacity: 0.6; }
 .sp-nudge { margin-top: 1.8em; }
@@ -79,16 +81,13 @@
 .bd-opt .bd-lock { grid-column: 2; grid-row: 1; justify-self: end; display: flex; align-items: center; gap: 0.45em; font-size: 0.85em; opacity: 0.8; text-transform: uppercase; white-space: nowrap; } /* a small note beside the badge, so a locked card is no taller than the others */
 .bd-lock svg { flex: none; width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 
-/* ---------- "Hosting with PBJ" inside Edit profile: one line of words, compact role buttons, lots of air ---------- */
-.sp-host { display: grid; gap: 0.9em; margin-top: 2.4em; padding-top: 2.6em; border-top: 1px solid var(--line); }
-.sp-host[hidden] { display: none; }
+/* ---------- Welcome steps (hosting questions): compact role buttons, one question per screen ---------- */
 .hs-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.7em 1.2em; }
 .hs-head h2 { margin: 0; font-family: var(--display); font-weight: 700; font-size: 2em; line-height: 1.05; letter-spacing: -0.8px; text-transform: uppercase; }
 .hs-private { display: inline-flex; align-items: center; gap: 0.45em; padding: 0.5em 0.9em; border: 1px solid var(--line); border-radius: 999px; font-size: 0.85em; text-transform: uppercase; opacity: 0.8; }
 .hs-private svg { width: 1.2em; height: 1.2em; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .hs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .hs-why { margin: 0; text-transform: uppercase; opacity: 0.65; }
-#sp-host-body { display: grid; gap: 2.4em; margin-top: 1.7em; }
 .hs-group { display: grid; gap: 0.9em; }
 .hs-kinds { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8em; }
 .hs-kinds legend { padding: 0; margin-bottom: 1.1em; text-transform: uppercase; font-weight: 700; }
@@ -145,9 +144,6 @@
 .hs-asked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.6em 1.2em; padding: 1em 1.2em; border-radius: 14px; background: color-mix(in srgb, var(--bread) 30%, var(--card)); text-transform: uppercase; }
 .hs-asked p { margin: 0; line-height: 1.45; }
 .hs-asked .fd-link { padding: 0.5em 0; margin: 0; opacity: 1; text-decoration: underline; text-underline-offset: 4px; }
-.hs-go { margin: 0; text-align: center; text-transform: uppercase; }
-.hs-go[hidden] { display: none; }
-.hs-go a { display: inline-block; padding: 0.8em 0.4em; text-decoration: underline; text-underline-offset: 4px; opacity: 0.75; }
 @media (max-width: 767px) {
   .hs-kinds { grid-template-columns: 1fr 1fr; }
   .hs-kind b { font-size: 1em; }
@@ -618,6 +614,7 @@ a.sp-zoom { cursor: pointer; }
 .fd-pbjnote .fd-av .sp-avatar { width: 3.4em; height: 3.6em; }
 .fd-pbjnote p { margin: 0; text-transform: uppercase; line-height: 1.4; }
 .fd-pbjnote .btn { justify-self: end; white-space: nowrap; }
+.fd-pbjnote .fd-link { grid-column: 1 / -1; justify-self: start; }
 .fd-empty { text-align: center; margin: 3em 0; }
 @media (max-width: 767px) { .fd-pbjnote { grid-template-columns: 3.4em 1fr; } .fd-pbjnote .btn { grid-column: 1 / -1; justify-self: start; } }
 .fd-act { display: inline-flex; align-items: center; gap: 0.5em; opacity: 0.65; }
@@ -633,6 +630,7 @@ a.sp-zoom { cursor: pointer; }
 .pp-x:hover { background: var(--bread); }
 .pp-list { overflow-y: auto; padding: 5em 0 1em; display: grid; align-content: start; gap: 0.3em; }
 .pp-tag { margin: 2em 0 0; text-align: center; opacity: 0.6; text-transform: uppercase; line-height: 1.4; }
+.pp-invite { margin: 1.6em 0 0; text-align: center; }
 .pp-row { display: grid; grid-template-columns: 3.6em 1fr auto; gap: 1.2em; align-items: center; padding: 0.7em 0.3em; border-radius: 18px; }
 .pp-row:hover { background: color-mix(in srgb, var(--bread) 40%, transparent); }
 .pp-av .sp-avatar { width: 3.4em; height: 3.6em; }
@@ -667,6 +665,9 @@ a.sp-zoom { cursor: pointer; }
 .as-answer p { margin: 0; line-height: 1.4; }
 .as-tag { opacity: 0.6; }
 .as-btns { display: flex; gap: 0.7em; flex-wrap: wrap; }
+/* under the bored bread, the question and its buttons sit in the middle like the drawing */
+.as-answer:has(.bs) { text-align: center; }
+.as-answer:has(.bs) .as-btns { justify-content: center; }
 .as-out { text-decoration: none; color: inherit; grid-template-columns: 5em 1fr; }
 @media (prefers-reduced-motion: reduce) { .as-steps li, .as-answer { animation: none; } .as-steps li::before { animation: none; } }
 @media (max-width: 767px) { .as-btns .btn { flex: 1; } .as-steps, .as-answer p { font-size: 1em; } }
@@ -735,6 +736,7 @@ a.sp-zoom { cursor: pointer; }
 .fs-ev:hover, .fs-ev.flash { box-shadow: 0 4px 14px rgba(70, 55, 33, 0.12); border-color: color-mix(in srgb, var(--ink) 35%, transparent); }
 .fs-art { position: relative; border: 1px solid var(--ink); border-radius: 14px; display: grid; place-items: center; min-height: 7em; overflow: hidden; }
 .fs-art span { font-size: 3.2em; line-height: 1; }
+.fs-art.ph { background: var(--bread) center / cover no-repeat; }
 .fs-art b { position: absolute; top: 0.4em; left: 0.4em; min-width: 1.9em; height: 1.9em; border-radius: 999px; background: var(--ink); color: var(--cream); display: grid; place-items: center; }
 .fs-info { display: grid; gap: 0.55em; align-content: start; min-width: 0; padding-top: 0.3em; }
 .fs-info h3 { margin: 0; font-family: var(--mono); font-weight: 700; font-size: 1.25em; letter-spacing: 0; line-height: 1.15; text-transform: uppercase; }
@@ -800,7 +802,7 @@ a.sp-zoom { cursor: pointer; }
 .th-who small { opacity: 0.55; }
 .th-av { display: block; text-decoration: none; }
 /* Long content stays short on phones: a slim event card, and a few lines of text with "More" (clampText.js) */
-.ev-slim { display: none; }
+.ev-slim, .ev-lbls { display: none; }
 .tx-more { justify-self: start; border: 0; background: none; padding: 0.4em 0; min-height: 44px; font: inherit; font-weight: 700; color: var(--ink); text-transform: uppercase; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 @media (max-width: 767px) {
   .th-post .fd-text, .sp-head .sp-bio, .fd-ev-t b, .th-plan-t b { overflow-wrap: anywhere; }
@@ -810,6 +812,9 @@ a.sp-zoom { cursor: pointer; }
   .fd-ev:has(.ev-slim) { grid-template-columns: auto minmax(0, 1fr); gap: 1.2em; }
   .fd-ev:has(.ev-slim) :is(em, .pe-tag, .ev-wide) { display: none; }
   .fd-ev:has(.ev-slim) .ev-slim { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  /* phones: the labels get their own row under the details, "Past event" at the right */
+  .fd-ev .ev-lbls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em; font-size: 0.9em; }
+  .fd-ev .pe-lbl { margin-left: auto; border: 1px solid var(--line); border-radius: 999px; padding: 0.3em 0.8em; text-transform: uppercase; }
   /* in a post, only the name sits beside the picture: the words and the card use the full width */
   .th-post { row-gap: 0.8em; align-content: start; }
   .th-post .fd-body { display: contents; }
@@ -889,6 +894,8 @@ a.sp-zoom { cursor: pointer; }
 .hw-ask { display: grid; gap: 0.6em; margin-bottom: 1em; padding: 1.4em; }
 .hw-ask span { opacity: 0.6; }
 .wd-btns { display: flex; gap: 0.7em; justify-content: flex-end; flex-wrap: wrap; }
+/* "Did you go?" on wider screens: the question on the left, its buttons beside it, not on a line of their own */
+@media (min-width: 768px) { .hw-ask { grid-template-columns: minmax(0, 1fr) auto; column-gap: 1em; align-items: center; } .hw-ask > :not(.wd-btns) { grid-column: 1; } .hw-ask > .wd-btns { grid-column: 2; grid-row: 1 / span 2; } }
 .wd-back { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 1em; background: rgba(70, 55, 33, 0.45); opacity: 0; transition: opacity 0.2s; }
 .wd-back.show { opacity: 1; }
 .wd-card { width: min(30em, 100%); background: var(--page); border-radius: 28px; padding: 1.8em; display: grid; gap: 1.2em; }
@@ -964,6 +971,12 @@ a.sp-zoom { cursor: pointer; }
 .ep-h { font-size: calc(var(--h) * 0.4); margin: 1.6em 0 0.6em; text-align: left; }
 .ep-text { margin: 0; line-height: 1.5; text-transform: uppercase; }
 .ep-full { white-space: pre-line; overflow-wrap: anywhere; }
+.ep-about { overflow-wrap: anywhere; }
+.ep-about :is(p, ul, ol, h1, h2, h3, h4, blockquote) { margin-block: 0 0.6em; }
+.ep-about :is(img, iframe) { max-width: 100%; }
+.ep-about img { height: auto; }
+.ep-about iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border: 0; }
+.ep-about pre { white-space: pre-wrap; }
 .ep-place { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1em; text-transform: uppercase; }
 .ep-place span { display: grid; gap: 0.4em; min-width: 0; overflow-wrap: anywhere; }
 .ep-place small { opacity: 0.6; line-height: 1.4; }
@@ -983,6 +996,14 @@ h2.ep-h[data-ic="star"]::before { background-image: url("data:image/svg+xml;utf8
 .ep-gal { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6em; margin-top: 1em; }
 .ep-gal button { border: 0; padding: 0; border-radius: 16px; overflow: hidden; aspect-ratio: 1; cursor: pointer; background: var(--card); }
 .ep-gal img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ep-gal.has-more { grid-template-columns: repeat(3, 1fr) auto; }
+/* "more photos": a little stack of cards with the number on top */
+.ep-gal button.ep-more { align-self: center; position: relative; width: 3.4em; height: 3.8em; aspect-ratio: auto; margin-left: 0.3em; border-radius: 0; overflow: visible; background: none; font: inherit; }
+.ep-more::before, .ep-more span { position: absolute; width: 2.7em; height: 3.1em; border-radius: 9px; }
+.ep-more::before { content: ""; right: 0; top: 0.1em; background: #F0A830; transform: rotate(10deg); }
+.ep-more span { left: 0; bottom: 0; display: grid; place-items: center; background: #463721; color: #F8F8F0; transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1); }
+.ep-more:hover span, .ep-more:focus-visible span { transform: rotate(-7deg) scale(1.06); }
+@media (prefers-reduced-motion: reduce) { .ep-more span { transition: none; } .ep-more:hover span, .ep-more:focus-visible span { transform: none; } }
 .ep-who { display: flex; gap: 0.6em; flex-wrap: wrap; margin-top: 1em; }
 .rf-intro { margin: 0 0 1.2em; }
 .sp-form label[hidden] { display: none; }
@@ -2148,7 +2169,7 @@ button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
 
 /* Notifications: the heading is centred on the whole screen; the plain back arrow (like the settings pages) sits over the left edge */
 .fd-top.msg:has(.nt-back) h1 { grid-column: 1 / -1; grid-row: 1; }
-.fd-top.msg .nt-back { grid-column: 1; grid-row: 1; z-index: 1; border: 0; background: none; width: 2.6em; height: 2.6em; margin-left: -0.6em; }
+.fd-top.msg .nt-back { justify-self: start; grid-column: 1; grid-row: 1; z-index: 1; border: 0; background: none; width: 2.6em; height: 2.6em; margin-left: -0.6em; }
 /* "You" (Messages): the same, with the find-people button over the right edge */
 .fd-top.msg:has(> [data-people]) h1 { grid-column: 1 / -1; grid-row: 1; }
 .fd-top.msg > [data-people] { grid-column: 3; grid-row: 1; justify-self: end; z-index: 1; }
@@ -2201,6 +2222,11 @@ button.btn.bd-save:has(+ .bd-remove) { margin-bottom: 0.6em; }
 .cm-av { border-radius: 0; height: 2.8em; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
 .cm-reply .cm-av { height: 2.25em; }
 @media (max-width: 767px) { .cm-av { height: 2.35em; } }
+
+/* The bread outline, as on profiles (the slice cut-out trims its outer half) */
+.cm-av { position: relative; }
+.cm-av::after { content: ""; position: absolute; inset: 0; background: var(--ink); pointer-events: none; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cpath d='M50 0C28 0 10 6 4 16C-1 24-1 32 3 37C5.5 40 6.5 42 5.5 44C3.5 47 3.5 55 3.6 70L3.6 91C3.6 97 6 99.6 12 99.6L88 99.6C94 99.6 96.4 97 96.4 91L96.4 70C96.5 55 96.5 47 94.5 44C93.5 42 94.5 40 97 37C101 32 101 24 96 16C90 6 72 0 50 0Z' fill='none' stroke='black' stroke-width='1.5' stroke-linejoin='round' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+.cm-av img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 /* "Riya invited you to PBJ." at the top of the sign-in card */
 .si-inv { margin: 0 0 0.6em; padding: 0.8em 1em; border-radius: 16px; background: var(--bread); color: var(--brown); line-height: 1.4; }
 
@@ -2312,8 +2338,129 @@ a.fd-ev, a.fd-ev * { text-decoration: none; }
 
 /* A Sponty plan says so in the pill on its cover */
 .ep-st { display: inline-flex; align-items: center; gap: 0.7em; }
-.ep-st:has(.ep-sp) { background: var(--bread); color: var(--brown); }
-.ep-st .ep-sp { font-style: normal; }
+.ep-st.ep-sp { background: var(--bread); color: var(--brown); }
+.ep-st.ep-st-r { left: auto; right: 1em; }
 
 /* "Riya invited you to PBJ." at the top of the sign-in card */
 .si-inv { margin: 0 0 0.6em; padding: 0.8em 1em; border-radius: 16px; background: var(--bread); color: var(--brown); line-height: 1.4; }
+
+/* ---------- Welcome: one question at a time, on a clean page ---------- */
+.ob { display: flex; flex-direction: column; gap: 1.4em; max-width: 40em; min-height: 34em; margin: 0 auto; padding: 0.5em 0 1.5em; }
+.ob-top { display: flex; align-items: center; justify-content: space-between; gap: 1em; }
+.ob-count { text-transform: uppercase; opacity: 0.6; }
+.ob-back { display: inline-flex; align-items: center; gap: 0.5em; background: none; border: 0; padding: 0.4em 0; color: inherit; font: inherit; text-transform: uppercase; opacity: 0.7; cursor: pointer; }
+.ob-back:hover { opacity: 1; }
+.ob-back svg { width: 1.3em; height: 1.3em; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ob-bar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.45em; }
+.ob-bar i { height: 3px; border-radius: 999px; background: var(--line); transition: background-color .25s; }
+.ob-bar i.on { background: var(--bread); }
+.ob-main { display: grid; gap: 1.5em; align-content: start; flex: 1; margin-top: 1em; }
+.ob-q { margin: 0; font-family: var(--display); font-weight: 700; font-size: 2.2em; line-height: 1.05; letter-spacing: -0.8px; text-transform: uppercase; outline: none; }
+.ob-qrow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.3em 0.9em; }
+.ob-at { display: flex; align-items: center; gap: 0.9em; }
+.ob-at small { text-transform: uppercase; opacity: 0.6; border: 1px solid var(--line); border-radius: 999px; padding: 0.15em 0.7em; }
+.ob-at small:empty { display: none; }
+.ob-later { background: none; border: 0; padding: 0.4em 0; color: inherit; font: inherit; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; opacity: 0.65; cursor: pointer; }
+.ob-later[hidden] { display: none; }
+.ob-hint { margin: 0; text-transform: uppercase; opacity: 0.65; }
+.sp-form.ob .hs-small { margin: 0; font-size: 1em; text-transform: uppercase; opacity: 0.65; } /* same as the other grey lines */
+.ob-step { display: grid; gap: 1em; align-content: start; }
+.ob-step[hidden] { display: none; }
+/* the small grey line under a question sits centred at the bottom of the screen */
+.ob .ob-main, .ob .ob-step:not([hidden]) { display: flex; flex-direction: column; flex: 1; }
+.ob .ob-step > .ob-hint { margin-top: auto; text-align: center; }
+.ob-row { display: flex; align-items: stretch; gap: 0.7em; }
+.ob-row .ob-in, .ob-row .ob-grow { flex: 1; min-width: 0; }
+.ob-grow { display: block; }
+.ob .ob-in { width: 100%; min-height: 3.4em; border: 1px solid var(--line); border-radius: 14px; padding: 0 1.1em; background: var(--card); color: inherit; font: inherit; text-transform: uppercase; }
+.ob .ob-in:focus, .ob .ob-in:focus-visible { outline: none; box-shadow: none; border-color: var(--pop); }
+.ob .hs-box.with-icon .ob-in { padding-left: 3.3em; }
+.ob-ok { flex: none; min-width: 7em; border: 0; border-radius: 8px; background: var(--bread); color: var(--brown); font: inherit; font-weight: 700; text-transform: uppercase; cursor: pointer; box-shadow: 3px 3px 0 var(--brown); transition: transform .08s, box-shadow .08s, background-color .15s; }
+.ob .hs-code .dd.pill .dd-btn { min-height: 3.4em; border-radius: 14px; }
+.ob .ob-row .hs-code { flex: 0 0 auto; }
+.ob .hs-code .dd.pill .dd-btn { min-width: 0; gap: 0.5em; padding: 0 0.9em; } /* the code box is only as wide as its code; the number gets the rest */
+.ob .hs-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8em; }
+.sp-form.ob .hs-kind { min-height: 5.2em; padding: 0.8em 1em; border-radius: 16px; }
+.ob .hs-kind svg { box-sizing: content-box; width: 1.5em; height: 1.5em; padding: 0.55em; border: 1px solid var(--line); border-radius: 12px; background: color-mix(in srgb, var(--ink) 4%, var(--card)); }
+.ob .hs-about { margin: 0; text-align: center; }
+.ob .hs-kinds .hs-kind:last-of-type { grid-column: 1 / -1; } /* "Attend events" is last and sits on its own line, under the six host roles */
+.ob-foot { display: grid; gap: 1em; justify-items: center; margin-top: auto; padding-top: 1em; }
+.ob-cta { display: block; width: auto; min-width: 14em; text-align: center; padding: 1.15em 2.4em; border: 0; border-radius: 8px; background: var(--bread); color: var(--brown); font: inherit; font-weight: 700; text-transform: uppercase; text-decoration: none; cursor: pointer; box-shadow: 3px 3px 0 var(--brown); transition: transform .08s, box-shadow .08s, background-color .15s; }
+.ob .ob-ok, .ob .ob-cta { font-weight: 400; }
+.ob .ob-row .ob-ok { align-self: center; min-width: 0; padding: 1.15em 1.5em; white-space: nowrap; } /* same height as the other buttons, not stretched to the box beside it */
+.ob .ob-row .hs-code .dd.pill .dd-btn { height: 100%; min-height: 0; padding-top: 0; padding-bottom: 0; } /* fills the row, so it matches the number box */
+.ob .ob-row .ob-in { box-sizing: border-box; height: 3.5em; min-height: 0; padding-top: 0; padding-bottom: 0; } /* the boxes set the row's height */
+.ob .ob-row .ob-ok { box-sizing: border-box; align-self: flex-start; height: calc(3.5em - 3px); padding-top: 0; padding-bottom: 0; } /* 3px short, so the button's shadow ends level with the bottom of the box */
+.ob-ok:hover, .ob-cta:hover { background: #ffd95c; }
+.ob-ok:active, .ob-cta:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--brown); }
+.ob-ok:focus-visible, .ob-cta:focus-visible { outline: 2px solid var(--strawberry); outline-offset: 3px; }
+.ob-cta[hidden] { display: none; }
+@media (prefers-reduced-motion: reduce) { .ob-bar i, .ob-ok, .ob-cta { transition: none; } .ob-ok:active, .ob-cta:active { transform: none; } }
+.ob-skip { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.ob-done { display: grid; gap: 1.1em; justify-items: center; text-align: center; margin: auto 0; padding: 4em 0 1em; width: 100%; }
+.ob-done .ob-foot { margin-top: 1.5em; }
+.ob-tile { display: grid; place-items: center; width: 4.4em; height: 4.4em; border-radius: 16px; border: 1px solid var(--line); background: color-mix(in srgb, var(--bread) 45%, var(--card)); }
+.ob-tile svg { width: 2em; height: 2em; fill: none; stroke: var(--brown); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+/* the welcome has the screen to itself */
+body:has(.ob-bar, .ob-done) .sp-dock { display: none; } /* nothing floats over the card while the welcome is on screen */
+.ob .ob-cta { box-sizing: border-box; width: 100%; min-width: 0; }
+.ob .ob-cta.ob-end, .ob .ob-done .ob-cta { width: auto; min-width: 12em; } /* closing buttons are small */
+.ob .ob-cta.ob-end { white-space: nowrap; flex: none; }
+.ob-done { flex: 1; display: flex; flex-direction: column; align-items: center; margin: 0; padding: 0; }
+.ob-done .ob-tile { margin-top: auto; }
+.ob-done .ob-foot { display: flex; justify-content: center; align-self: stretch; margin-top: 1.5em; margin-bottom: auto; }
+.ob-foot:has([data-later]:not([hidden])) { display: flex; flex-direction: row-reverse; justify-content: space-between; align-items: center; } /* "later" bottom left, Finish bottom right */
+/* computers: one card per question, with the button held at the bottom of it */
+@media (min-width: 701px) {
+  .ob { box-sizing: border-box; max-width: 44em; min-height: max(36em, calc(100vh - 14em)); margin: 1em auto; padding: 2.4em 3em; border: 1px solid var(--line); border-radius: 24px; background: var(--card); }
+  /* the card sits in the middle of the space under the header */
+  body:has(.ob-bar, .ob-done) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  body:has(.ob-bar, .ob-done) main.sp { box-sizing: border-box; flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; padding-top: 1.5em; padding-bottom: 1.5em; }
+  body:has(.ob-bar, .ob-done) main.sp .ob { width: 100%; margin-top: 0; margin-bottom: 0; }
+}
+/* phones: one card per question, in the middle of the screen */
+@media (max-width: 700px) {
+  body:has(.ob-bar, .ob-done) { display: flex; flex-direction: column; min-height: 100vh; min-height: 100dvh; }
+  body:has(.ob-bar, .ob-done) main.sp { box-sizing: border-box; flex: 1; width: 100%; display: flex; flex-direction: column; justify-content: center; padding-top: 1.2em; padding-bottom: calc(1.2em + env(safe-area-inset-bottom, 0px)); }
+  body:has(.ob-bar, .ob-done) main.sp .ob { box-sizing: border-box; width: 100%; margin: 0; min-height: min(38em, calc(100dvh - 9em)); padding: 1.4em 1.2em; gap: 1.2em; border: 1px solid var(--line); border-radius: 22px; background: var(--card); }
+  .ob .ob-main { margin-top: 0.6em; gap: 1.4em; }
+  .ob .ob-step:not([hidden]) { gap: 1.2em; }
+  .ob-foot { gap: 1.2em; }
+  /* inside the narrower card: keep long words and the later link on one line */
+  .ob .hs-kinds { gap: 0.6em; }
+  .sp-form.ob .hs-kind { gap: 0.5em; padding: 0.6em 0.5em; font-size: 0.94em; }
+  .ob .hs-kind svg { width: 1.3em; height: 1.3em; padding: 0.4em; }
+  .ob .ob-later { font-size: 0.9em; white-space: nowrap; }
+  .ob .ob-cta.ob-end { min-width: 0; padding-left: 1.6em; padding-right: 1.6em; }
+  /* readable phone sizes; what is typed is the same size as the rest (spontys.js stops iPhones zooming in on it) */
+  .sp-form.ob .ob-in, .sp-form.ob .hs-code .dd-btn { font-size: 13px; }
+  .sp-form.ob .ob-count, .sp-form.ob .ob-at small, .sp-form.ob .ob-back, .sp-form.ob .ob-hint, .sp-form.ob .hs-small { font-size: 12px; }
+  .sp-form.ob .hs-call b, .sp-form.ob .hs-about, .sp-form.ob .ob-later, .sp-form.ob .ob-ok, .sp-form.ob .ob-cta { font-size: 13px; }
+  .sp-form.ob .hs-kind b { font-size: 12px; }
+  .sp-form.ob .hs-callbox legend, .sp-form.ob .hs-callbox label span, .sp-form.ob .sp-err { font-size: 12px; }
+  .sp-form.ob .hs-callbox legend i { font-size: 11px; opacity: 0.75; }
+  .sp-form.ob .ob-count, .sp-form.ob .ob-at small, .sp-form.ob .ob-hint, .sp-form.ob .hs-small, .sp-form.ob .ob-later { opacity: 0.75; } /* grey, but easy to read outdoors */
+  .sp-form.ob .ob-row:not(:has(.hs-code)) .ob-ok { padding-left: 0.9em; padding-right: 0.9em; } /* narrow, to leave the box room */
+  .sp-form.ob .hs-box.with-icon .ob-in { padding-left: 40px; padding-right: 0.4em; } /* so the whole link hint fits beside the button */
+  .sp-form.ob .hs-call b, .sp-form.ob .hs-callbox legend, .sp-form.ob .hs-callbox legend i, .sp-form.ob .hs-callbox label span, .sp-form.ob .hs-small, .sp-form.ob .ob-later { font-size: 12px; } /* the whole call question is one size; grey or dark tells the lines apart */
+  .sp-form.ob .ob-row .ob-in, .sp-form.ob .ob-row .hs-code .dd.pill .dd-btn { height: 45px; min-height: 0; } /* the button's height; set in px, so it holds whatever the text size */
+  .sp-form.ob .ob-row .ob-ok { height: 42px; }
+  .sp-form.ob .ob-row:has(.hs-code) .ob-ok { height: 45px; } /* on its own line: same as Continue */
+}
+@media (max-width: 700px) { .ob-cta { width: 100%; min-width: 0; padding: 1.15em 1em; } .ob-ok { min-width: 5.6em; } .ob-q { font-size: 1.7em; } .ob .hs-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); } .ob-row:has(.hs-code) { flex-wrap: wrap; } .ob-row:has(.hs-code) .ob-in { flex-basis: 40%; } .ob .ob-row:has(.hs-code) .ob-ok { flex: 1 0 100%; padding: 1.15em 1em; margin-top: 0.5em; } /* only the number step has two boxes, so its button sits underneath */ }
+
+/* Phones: an event card's lines get room to breathe. The badge and the words after it wrap as two neat blocks. */
+@media (max-width: 767px) {
+  .fd-ev .fd-ev-t { gap: 0.8em; padding: 0.3em 0; }
+  .fd-ev .fd-ev-t em { display: flex; flex-wrap: wrap; align-items: center; gap: 0.7em 0.8em; line-height: 1.4; }
+  .fd-ev .fd-ev-t small { line-height: 1.6; }
+  .pe-h + .fd-results .ev-up { display: none; } /* the "Coming up" heading above already says it */
+  .fd-ev .ev-sep { display: none; }
+  .fd-ev .ev-when { display: block; }
+}
+button.gl-pic { padding: 0; font: inherit; }
+.gl-pic img, .gl-own img { cursor: zoom-in; }
+/* a person's picture on a notification wears the bread shape, like every profile picture */
+.nt-face { display: grid; place-items: center; width: 5em; height: 5.3em; }
+.nt-face .sp-avatar { width: 5em; height: 5.3em; margin: 0; }
+@media (max-width: 767px) { .nt-face, .nt-face .sp-avatar { width: 4.2em; height: 4.5em; } }

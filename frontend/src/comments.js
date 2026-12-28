@@ -1,5 +1,6 @@
 // Comments on a real event (the server: backend/app/api/routes/comments.py). Anyone can read them; writing needs a sign-in.
 // commentsSection(slot, eventId, account) fills a box on the event page; commentCounts(ids) feeds the little bubble on cards.
+import { boredSlice } from "./boredSlice.js";
 import { apiReady, currentSession, apiCall } from "./auth.js";
 import { esc, safeImg } from "./spontysStore.js";
 
@@ -29,7 +30,7 @@ export async function commentCounts(ids) {
   return (await call(`/api/comment-counts?ids=${real.join(",")}`).catch(() => null)) || {};
 }
 
-const avatar = (b) => (safeImg(b.avatar_url) ? `<img class="cm-av" src="${esc(safeImg(b.avatar_url))}" alt="" loading="lazy">` : `<span class="cm-av">${esc((b.full_name || b.handle || "?").slice(0, 1).toUpperCase())}</span>`);
+const avatar = (b) => `<span class="cm-av">${safeImg(b.avatar_url) ? `<img src="${esc(safeImg(b.avatar_url))}" alt="" loading="lazy">` : esc((b.full_name || b.handle || "?").slice(0, 1).toUpperCase())}</span>`;
 
 /** The comments box on an event page: the list, a box to write in, and delete for your own (or anything, if it is your event).
  *  focus: a comment's id (from a bell note): the server sends that one along even when it's past the newest 100, and once
@@ -74,7 +75,7 @@ export function commentsSection(slot, eventId, account, { popup = false, onCount
     slot.innerHTML = `${popup ? "" : `<h2 class="ep-h" data-ic="chat" id="comments">Comments${data?.count ? ` · ${data.count}` : ""}</h2>`}
       ${signed ? form(0, "Ask a question or say hi")
         : `<p class="sp-sub">Sign in to join in.</p><button type="button" class="btn small" data-signin-cm>Sign in</button>`}
-      ${data === null ? `<p class="sp-sub">Loading…</p>` : list ? `<ul class="cm-list">${list}</ul>` : `<p class="sp-sub cm-none">No comments yet. Be the first!</p>`}`;
+      ${data === null ? `<p class="sp-sub">Loading…</p>` : list ? `<ul class="cm-list">${list}</ul>` : boredSlice("No comments yet", "Be the first!", "bs-sm")}`;
     slot.querySelector("[data-signin-cm]")?.addEventListener("click", () => account.openSheet());
     slot.querySelectorAll("form.cm-form").forEach((f) => {
       const parent = f.dataset.parent ? +f.dataset.parent : null, box = f.querySelector("textarea"), btn = f.querySelector("button[type=submit]"), count = f.querySelector(".cm-count");

@@ -7,6 +7,21 @@ export const PREFIX = "pbj-sponty-";
 export const read = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 /** Saves a value. Returns false when the browser refused (storage full or blocked), so the screen can say so. */
 export const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); window.dispatchEvent(new CustomEvent("pbj-sponty-write", { detail: k })); return true; } catch { return false; } }; // the announcement lets activitySync.js send changes to the account
+/** What a saved pick remembers an event by: its id for a real event (two events can share a name), the name otherwise. */
+export const keyOf = (e) => (e.real ? e.id : e.title);
+/** The event a saved key points at. A name saved before ids were used counts only while exactly one event has it. */
+export const findByKey = (key) => {
+  if (!key) return undefined;
+  const hit = EVENTS.find((e) => e.id === key); if (hit) return hit;
+  const named = EVENTS.filter((e) => e.title === key);
+  return named.length === 1 ? named[0] : undefined;
+};
+/** Turns names saved earlier into ids. Run whenever real events join the lineup. */
+export function keySavedPicks() {
+  let changed = false;
+  const next = read(PREFIX + "places", []).map((p) => { const e = findByKey(p.src); if (!e || keyOf(e) === p.src) return p; changed = true; return { ...p, src: keyOf(e) }; });
+  if (changed) write(PREFIX + "places", next);
+}
 /** Removes every Spontys key from this browser. `keep` lists keys to leave alone. */
 export const clearAll = (keep = []) => {
   try { Object.keys(localStorage).filter((k) => k.startsWith(PREFIX) && !keep.includes(k)).forEach((k) => localStorage.removeItem(k)); } catch {}

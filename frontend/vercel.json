@@ -20,6 +20,17 @@
   ],
   "rewrites": [
     {
+      "source": "/e/:slug",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(facebookexternalhit|Facebot|WhatsApp|Twitterbot|LinkedInBot|Slackbot|Slack-ImgProxy|TelegramBot|Discordbot|SkypeUriPreview|Pinterest|redditbot|Snapchat|Googlebot-Image).*"
+        }
+      ],
+      "destination": "/api/event-preview?slug=:slug"
+    },
+    {
       "source": "/e/:path*",
       "destination": "/event.html"
     },

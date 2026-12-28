@@ -1,24 +1,24 @@
 import { lastDayOf } from "./eventsStore.js";
+import { safeImg } from "./spontysStore.js";
 // Run an event's or a plan's group chat from inside the host dashboard.
 //   Events:  Updates, Question, Doubts, Guests (with door check-in).
 //   Plans:   Requests, Updates, Question, Doubts, Going.
 // Same rules as the member chat (see chats.js): only the host posts, members answer a quick question or send a private doubt.
 // Email and text counts show who an update WILL reach. Nothing is sent by email or text yet.
-import { PEOPLE } from "./people.js";
 import { apiReady } from "./auth.js";
 import { mountAfter } from "./afterEvent.js";
 import { postServerUpdate, askServerQuestion, closeServerQuestion, dismissServerDoubt, loadGuests, decideGuest, setAutoApprove } from "./chatSync.js";
-import { answerParts, chatById, ensureHostChat, addSampleGuests, postUpdate, askQuestion, closeQuestion, openQuestion, tally, plannerNotes, pendingDoubts, dismissDoubt, receiveDoubt, reach, onChats, CHAT_LIFE_DAYS, attendees, checkIn, checkInByCode, postSystem, clearSuggestion, canEdit, pinUpdate, editUpdate, retractUpdate, EDIT_WINDOW_MIN, planRequests, planAuto, setPlanAuto, spotsLeft, receiveRequest, decideRequest, removeFromPlan, closesAt, isClosed } from "./chats.js";
+import { answerParts, chatById, ensureHostChat, postUpdate, askQuestion, closeQuestion, openQuestion, tally, plannerNotes, pendingDoubts, dismissDoubt, reach, onChats, CHAT_LIFE_DAYS, attendees, checkIn, checkInByCode, postSystem, clearSuggestion, canEdit, pinUpdate, editUpdate, retractUpdate, EDIT_WINDOW_MIN, planRequests, planAuto, setPlanAuto, spotsLeft, decideRequest, removeFromPlan, closesAt, isClosed } from "./chats.js";
 
-const SAMPLE_DOUBTS = ["Is there parking nearby?", "I might be 10 minutes late, is that okay?", "Can I bring a friend who hasn't booked?"];
 const ago = (t) => { const s = Math.max(0, (Date.now() - t) / 1000); return s < 60 ? "now" : s < 3600 ? Math.floor(s / 60) + "m ago" : s < 86400 ? Math.floor(s / 3600) + "h ago" : Math.floor(s / 86400) + "d ago"; };
 const fmt = (d) => d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
 const isPlan = (ev) => ev.type === "guestlist";
 // Sponty plans live only in the app: everyone has a verified profile, and no email or phone is ever shared
 const appPeople = (c, plan) => attendees(c).filter((a) => !plan || a.via === "In the app");
 const initialsOf = (n) => { const w = String(n).split(/\s+/).filter((x) => /[a-z0-9]/i.test(x)); return (n.includes("@") || /^\+?\d/.test(n) ? "G" : w.slice(0, 2).map((x) => x[0]).join("")).toUpperCase(); };
+const face = (esc, p) => (safeImg(p.photo) ? `<img src="${esc(safeImg(p.photo))}" alt="" loading="lazy" />` : esc(initialsOf(p.name)));
 // One person per card, the same everywhere: avatar, name, small details, and an action on the right
-const personRow = (esc, a, label, extra = "") => `<li class="hc-req one"><span class="hc-av" aria-hidden="true">${esc(initialsOf(a.name))}</span><div class="hc-who"><b>${esc(a.name)}</b><span>${esc(a.via)}</span>${a.via !== "Guest login" && a.contact && a.contact !== a.name ? `<span>${esc(a.contact)}</span>` : ""}<small class="hc-codes">${a.checkedIn ? `<em class="hc-in hc-in-who">✓ Checked in</em>` : ""}${a.code ? `<code>${esc(a.code)}</code>` : ""}</small></div><span class="hc-acts">${a.checkedIn ? `<em class="hc-in hc-in-act">✓ Checked in</em>` : ""}<button type="button" class="btn small ${a.checkedIn ? "ghost" : ""}" data-ci="${esc(a.key)}" data-on="${a.checkedIn ? 0 : 1}">${label}</button></span></li>`.replace(label ? "" : /<button type="button" class="btn small [^>]*data-ci=[^>]*><\/button>/, "");
+const personRow = (esc, a, label, extra = "") => `<li class="hc-req one"><span class="hc-av" aria-hidden="true">${face(esc, a)}</span><div class="hc-who"><b>${esc(a.name)}</b><span>${esc(a.via)}</span>${a.via !== "Guest login" && a.contact && a.contact !== a.name ? `<span>${esc(a.contact)}</span>` : ""}<small class="hc-codes">${a.checkedIn ? `<em class="hc-in hc-in-who">✓ Checked in</em>` : ""}${a.code ? `<code>${esc(a.code)}</code>` : ""}</small></div><span class="hc-acts">${a.checkedIn ? `<em class="hc-in hc-in-act">✓ Checked in</em>` : ""}<button type="button" class="btn small ${a.checkedIn ? "ghost" : ""}" data-ci="${esc(a.key)}" data-on="${a.checkedIn ? 0 : 1}">${label}</button></span></li>`.replace(label ? "" : /<button type="button" class="btn small [^>]*data-ci=[^>]*><\/button>/, "");
 // Spots to fill: free tickets that are switched on and "Live", the same count the server uses (free_spots in events.py)
 // A finished event's guest list is only a record. The door stays open until 6am after the last day, as on the server.
 const lastDay = (ev) => lastDayOf(ev);
@@ -33,6 +33,13 @@ const templates = (ev) => [
   ["Exact spot", `Here's the exact spot: `],
   ["Thank you", `Thank you for coming! It was lovely having you. We'd love to hear how it went.`],
 ];
+
+// Once the event is over, "see you there" updates are out of date: a thank-you is offered instead, until one is posted or turned down
+const thanksNo = (ev) => `pbj-thanks-no:${ev.id}`;
+function thanksIdea(ev, c) {
+  if (localStorage.getItem(thanksNo(ev))) return "";
+  return c.messages.some((m) => m.role === "update" && !m.retracted && dayOf(Date.now() - m.at) > lastDay(ev)) ? "" : templates(ev).at(-1)[1];
+}
 
 // Tapping anywhere outside an open update menu closes it
 if (typeof document !== "undefined") document.addEventListener("click", (e) => { if (!e.target.closest(".hc-mw")) document.querySelectorAll(".hc-menu:not([hidden])").forEach((m) => { m.hidden = true; m.previousElementSibling?.setAttribute("aria-expanded", "false"); }); });
@@ -57,7 +64,7 @@ export function syncEventChat(prev, next, dayLine) {
 
 export function renderHostChat(k, ev, startTab) {
   const { app, esc, toast, ic, dayLine, badge, ask } = k;
-  const plan = isPlan(ev), cap = capacityOf(ev);
+  const plan = isPlan(ev), cap = capacityOf(ev), done = isOver(ev) && ev.status !== "cancelled"; // one rule for all finished-event wording
   const tabs = plan ? [["requests", "Requests"], ["updates", "Updates"], ["question", "Question"], ["doubts", "Doubts"], ["guests", "Going"]] : [["updates", "Updates"], ["question", "Question"], ["doubts", "Doubts"], ["guests", "Guests"]];
   if (isOver(ev) && ev.status !== "cancelled") tabs.unshift(["after", "Summary"]); // finished events only: how it went, and what to do next
   if (lastEvent !== ev.id) { tab = isOver(ev) && ev.status !== "cancelled" ? "after" : plan ? "requests" : "updates"; query = ""; filter = "all"; editing = ""; qText = ""; qNote = false; opts = ["", ""]; lastEvent = ev.id; }
@@ -93,7 +100,7 @@ export function renderHostChat(k, ev, startTab) {
   const reachStrip = (c) => { const r = reach(c);
     if (plan) return `<div class="hc-stats one">${stats([[r.inApp, "In the app", "Instant"]]).replace(/^<div class="hc-stats">|<\/div>$/g, "")}</div><p class="hc-note hc-plan-note">Sponty plans work only in the app. Nobody's email or phone is shared.</p>`;
     return stats([[r.inApp, "In the app", "Instant"], [r.email, "By email", "Not sent yet", 1], [r.sms, "By text", "Not sent yet", 1]]); };
-  const noOne = `<div class="empty hc-empty"><h2>${plan ? "Nobody has joined yet" : "Nobody has a ticket yet"}</h2><p>${plan ? "People you accept show up here." : "Ticket holders show up here."}</p></div>${apiReady() ? "" : `<p class="hc-demo"><button type="button" class="btn small ghost" data-sample>Demo: add sample ${plan ? "people" : "guests"}</button></p>`}`;
+  const noOne = `<div class="empty hc-empty"><h2>${plan ? `Nobody ${done ? "joined" : "has joined yet"}` : `Nobody ${done ? "had a ticket" : "has a ticket yet"}`}</h2><p>${done ? "This one finished with an empty list." : plan ? "People you accept show up here." : "Ticket holders show up here."}</p></div>`;
 
   const results = (c, q, action = "") => { const t = tally(q), total = t.reduce((n, o) => n + o.n, 0) || 1, notes = plannerNotes(c, q.id);
     return `<div class="hc-opts">${t.map((o) => `<div class="hc-opt"><span class="hc-fill" style="width:${Math.round((o.n / total) * 100)}%"></span><span>${esc(o.label)}</span><b>${o.n}</b></div>`).join("")}</div>
@@ -109,17 +116,17 @@ export function renderHostChat(k, ev, startTab) {
 
   const views = {
     updates(c) {
-      const log = c.messages.slice().reverse(), sug = c.suggest, mine = log.filter((m) => m.role !== "system"), auto = log.filter((m) => m.role === "system");
+      const log = c.messages.slice().reverse(), sug = done ? thanksIdea(ev, c) : c.suggest, mine = log.filter((m) => m.role !== "system"), auto = log.filter((m) => m.role === "system");
       return `${banner()}
-        ${sug && !closed ? `<section class="card hc-card hc-sug"><h2>Suggested update</h2><p class="hc-sub">Something changed. Want to tell members?</p><p class="hc-sug-text">${esc(sug)}</p><div class="hc-row hc-sug-act"><button type="button" class="btn small" data-sug-use${lock}>Use this text</button><button type="button" class="hc-link" data-sug-no>No thanks</button></div></section>` : ""}
+        ${sug && !closed ? `<section class="card hc-card hc-sug"><h2>Suggested update</h2><p class="hc-sub">${done ? "The event is over. Want to say thank you?" : "Something changed. Want to tell members?"}</p><p class="hc-sug-text">${esc(sug)}</p><div class="hc-row hc-sug-act"><button type="button" class="btn small" data-sug-use${lock}>Use this text</button><button type="button" class="hc-link" data-sug-no>No thanks</button></div></section>` : ""}
         <div class="${closed ? "" : "hc-two"}">
         ${closed ? "" : `<section class="card hc-card"><h2>Send an update</h2><p class="hc-sub">Everyone in the chat gets it the moment you send it.</p>
         <h3 class="hc-lab">Quick start</h3>
-        <div class="hc-tpl" role="group" aria-label="Quick templates">${templates(ev).map(([n], i) => `<button type="button" class="hc-chip" data-tpl="${i}"${lock}>${esc(n)}</button>`).join("")}</div>
+        <div class="hc-tpl" role="group" aria-label="Quick templates">${templates(ev).map(([n], i) => done && n !== "Thank you" ? "" : `<button type="button" class="hc-chip" data-tpl="${i}"${lock}>${esc(n)}</button>`).join("")}</div>
         <form id="hc-upd"><fieldset${lock}><h3 class="hc-lab">Your message</h3><textarea name="t" maxlength="600" placeholder="What does everyone need to know?" aria-label="Your update"></textarea>
         <h3 class="hc-lab">Who gets it</h3>${reachStrip(c)}
         <div class="hc-row"><small><span id="hc-un">0</span>/600</small><button type="submit" class="btn small">Send update</button></div></fieldset></form></section>`}
-        <section class="card hc-card"><h2>Your updates</h2><p class="hc-sub">What you've sent. ${apiReady() ? "" : "Pin, edit or withdraw any of it."}</p>${mine.length ? `<ul class="hc-log">${(logAll ? mine : mine.slice(0, 4)).map((m) => logRow(c, m)).join("")}</ul>${mine.length > 4 ? `<button type="button" class="hc-link hc-toggle" data-logmore>${logAll ? "Show fewer" : `Show ${mine.length - 4} earlier`}</button>` : ""}` : `<p class="hc-none">Nothing sent yet. Your first update starts the conversation.</p>`}
+        <section class="card hc-card"><h2>Your updates</h2><p class="hc-sub">What you've sent. ${apiReady() ? "" : "Pin, edit or withdraw any of it."}</p>${mine.length ? `<ul class="hc-log">${(logAll ? mine : mine.slice(0, 4)).map((m) => logRow(c, m)).join("")}</ul>${mine.length > 4 ? `<button type="button" class="hc-link hc-toggle" data-logmore>${logAll ? "Show fewer" : `Show ${mine.length - 4} earlier`}</button>` : ""}` : `<p class="hc-none">${done ? "No updates were sent." : "Nothing sent yet. Your first update starts the conversation."}</p>`}
         ${auto.length ? `<button type="button" class="hc-link hc-toggle" data-auto aria-expanded="${showAuto}">${showAuto ? "Hide" : "Show"} automatic activity (${auto.length})</button>${showAuto ? `<p class="hc-sub hc-sub-s">Posted by PBJ, not by you. These can't be edited.</p><ul class="hc-auto">${auto.map((m) => `<li><span>${esc(m.text)}</span><small>${ago(m.at)}</small></li>`).join("")}</ul>` : ""}` : ""}</section>
         </div>`;
     },
@@ -142,12 +149,11 @@ export function renderHostChat(k, ev, startTab) {
       const pend = pendingDoubts(c), who = (h) => c.members.find((m) => m.handle === h)?.name || h;
       if (closed) { const all = (c.doubts || []).slice().reverse();
         return `${banner()}<section class="card hc-card"><h2>Doubts</h2>${all.length ? `<ul class="hc-dl">${all.map((d) => `<li><div class="hc-dq"><b>${esc(who(d.from))}</b> <i>${ago(d.at)}</i><em>${esc(d.text)}</em></div></li>`).join("")}</ul>` : `<p class="hc-none">No doubts were sent.</p>`}</section>`; }
-      return `${banner()}<section class="card hc-card"><h2>Last-minute doubts</h2><p class="hc-sub">Private questions from people going. Only you see them.</p>
+      return `${banner()}<section class="card hc-card"><h2>Last-minute doubts</h2><p class="hc-sub">Private questions from people ${done ? "who were going" : "going"}. Only you see them.</p>
         ${pend.length ? `<p class="hc-note">Press Answer to reply to a doubt. Everyone gets the same update.</p>
           <ul class="hc-dl">${pend.map((d) => `<li data-doubt="${esc(d.id)}"><div class="hc-dq"><b>${esc(who(d.from))}</b> <i>${ago(d.at)}</i><em>${esc(d.text)}</em></div><span class="hc-acts"><button type="button" class="hc-link" data-dismiss="${esc(d.id)}"${lock}>Set aside</button><button type="button" class="btn small" data-reply="${esc(d.id)}" aria-pressed="false"${lock}>Answer</button></span></li>`).join("")}</ul>
           <form id="hc-ans"><fieldset${lock}><textarea name="a" maxlength="600" placeholder="Your update for everyone" aria-label="Your update for everyone"></textarea><p class="hc-err" id="hc-aerr" role="alert" hidden></p><div class="hc-row"><small><span id="hc-an">0</span>/600</small><button type="submit" class="btn small">Post update to everyone</button></div></fieldset></form>`
-          : `<p class="hc-none">No doubts yet.</p>`}
-        ${!apiReady() && c.members.some((m) => m.handle !== "me") ? `<p class="hc-demo"><button type="button" class="hc-link" data-doubts>Demo: add sample doubts</button></p>` : ""}</section>`;
+          : `<p class="hc-none">${done ? "No doubts waiting." : "No doubts yet."}</p>`}</section>`;
     },
     guests(c) {
       const all = appPeople(c, plan);
@@ -158,9 +164,8 @@ export function renderHostChat(k, ev, startTab) {
           <div id="hc-glist">${guestRows(c)}</div>` : noOne}</section>`;
     },
     requests(c) {
-      const list = planRequests(ev.id), pend = list.filter((q) => q.status === "pending"), acc = list.filter((q) => q.status === "accepted"), wait = list.filter((q) => q.status === "waiting"), dec = list.filter((q) => q.status === "declined").length, left = spotsLeft(ev.id, cap), auto = planAuto(ev.id);
-      const initials = (n) => esc(initialsOf(n));
-      const who = (q, sub, acts) => `<li class="hc-req"><span class="hc-av" aria-hidden="true">${initials(q.name)}</span><div class="hc-who"><b>${esc(q.name)}</b><span>${esc(q.handle)}</span>${sub ? `<small>${sub}</small>` : ""}</div>${isOver(ev) ? "" : acts}</li>`;
+      const list = planRequests(ev.id), pend = list.filter((q) => q.status === "pending"), acc = list.filter((q) => q.status === "accepted"), wait = list.filter((q) => q.status === "waiting"), dec = list.filter((q) => q.status === "declined"), left = spotsLeft(ev.id, cap), auto = planAuto(ev.id);
+      const who = (q, sub, acts) => `<li class="hc-req"><span class="hc-av" aria-hidden="true">${face(esc, q)}</span><div class="hc-who"><b>${esc(q.name)}</b><span>${esc(q.handle)}</span>${q.about ? `<p class="hc-about">${esc(q.about)}</p>` : ""}${sub ? `<small>${sub}</small>` : ""}</div>${isOver(ev) ? "" : acts}</li>`;
       return `<section class="card hc-card"><div class="hc-head"><div><h2>Requests to join</h2><p class="hc-sub">${isOver(ev) ? "The event has ended, so this list is read only." : `You decide who joins.${apiReady() ? "" : " Everyone here has passed the identity check (marked by hand for now)."}`}</p></div>
         ${isOver(ev) ? "" : `<label class="hc-sw"><input type="checkbox" id="hc-auto" ${auto ? "checked" : ""}${lock} /><span class="hc-sw-ui" aria-hidden="true"></span><span><b>Auto-approve</b><small>${auto ? "On: people join as they ask, while spots last." : "Off: you approve each person."}</small></span></label>`}</div>
         ${cap ? `<div class="hc-meter"><div class="hc-meter-top"><b>${acc.length} of ${cap} spots filled</b><span>${isOver(ev) ? "" : `${left} left`}</span></div><div class="hc-prog" role="img" aria-label="${acc.length} of ${cap} spots filled"><span style="width:${Math.min(100, Math.round((acc.length / cap) * 100))}%"></span></div></div>` : isOver(ev) ? "" : `<p class="hc-banner"><b>Important:</b> Set the number of spots in the Tickets step first. Accept is off until then.</p>`}
@@ -169,9 +174,9 @@ export function renderHostChat(k, ev, startTab) {
             ${pend.length ? `<ul class="hc-reqs">${pend.map((q) => who(q, `${apiReady() ? "Asked" : "ID verified · asked"} ${ago(q.at)}${q.note ? " · “" + esc(q.note) + "”" : ""}`, `<span class="hc-acts"><button type="button" class="btn small ghost" data-dec="${esc(q.id)}"${lock}>Decline</button><button type="button" class="btn small" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Accept</button></span>`)).join("")}</ul>${left ? "" : `<p class="hc-note hc-full">The plan is full. Remove someone to make room.</p>`}` : `<p class="hc-none">${isOver(ev) ? "Nobody was left waiting." : "No one is waiting. New requests show up here."}</p>`}
             ${wait.length ? `<h3 class="hc-lab hc-wl">Waiting list (${wait.length})</h3>${isOver(ev) ? "" : `<p class="hc-note">The plan is full. When a spot opens, ${auto ? "the first person joins automatically" : "the first person moves up to your decision list"}.</p>`}<ol class="hc-reqs">${wait.map((q, i) => who(q, `#${i + 1} in line · asked ${ago(q.at)}`, `<span class="hc-acts"><button type="button" class="btn small ghost" data-dec="${esc(q.id)}"${lock}>Decline</button><button type="button" class="btn small" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Accept</button></span>`)).join("")}</ol>` : ""}</div>
           <div><h3 class="hc-lab">Accepted (${acc.length})</h3>
-            ${acc.length ? `<ul class="hc-reqs">${acc.map((q) => who(q, "", `<button type="button" class="hc-link" data-rem="${esc(q.id)}"${lock}>Remove</button>`)).join("")}</ul>` : `<p class="hc-none">No one yet.</p>`}</div>
-        </div>
-        <p class="hc-demo">${dec ? `${dec} declined` : ""}${closed || isOver(ev) || apiReady() ? "" : `${dec ? " · " : ""}<button type="button" class="hc-link" data-samplereq>Demo: add sample requests</button>`}</p></section>`;
+            ${acc.length ? `<ul class="hc-reqs">${acc.map((q) => who(q, "", `<button type="button" class="hc-link" data-rem="${esc(q.id)}"${lock}>Remove</button>`)).join("")}</ul>` : `<p class="hc-none">${done ? "Nobody was accepted." : "No one yet."}</p>`}
+            ${dec.length ? `<h3 class="hc-lab hc-wl">Declined (${dec.length})</h3><ul class="hc-reqs">${dec.map((q) => who(q, "", `<span class="hc-acts"><button type="button" class="btn small ghost" data-acc="${esc(q.id)}" ${left && !closed ? "" : "disabled"}>Let them in</button></span>`)).join("")}</ul>` : ""}</div>
+        </div></section>`;
     },
   };
   const tidy = (t) => esc(t).replace(/\n{2,}/g, "\n").trim();
@@ -191,15 +196,13 @@ export function renderHostChat(k, ev, startTab) {
     await loadGuests(ev.id); toast(done); paint(true); return true;
   };
   const wire = (c) => {
-    body.querySelector("[data-sample]")?.addEventListener("click", () => { addSampleGuests(id, plan); toast("Sample people added"); });
-    body.querySelector("[data-doubts]")?.addEventListener("click", () => { const m = c.members.filter((x) => x.handle !== "me"); SAMPLE_DOUBTS.slice(0, Math.min(3, m.length)).forEach((t, i) => receiveDoubt(id, m[i].handle, t)); });
     // Updates
     const upd = body.querySelector("#hc-upd");
     if (upd) {
       const sync = () => { body.querySelector("#hc-un").textContent = upd.t.value.length; };
       upd.t.addEventListener("input", sync);
       body.querySelectorAll("[data-tpl]").forEach((b) => b.addEventListener("click", () => { upd.t.value = templates(ev)[+b.dataset.tpl][1]; sync(); upd.t.focus(); }));
-      body.querySelector("[data-sug-use]")?.addEventListener("click", () => { const t = c.suggest; upd.t.value = t; sync(); body.querySelector(".hc-sug")?.remove(); clearSuggestion(id); upd.t.focus(); });
+      body.querySelector("[data-sug-use]")?.addEventListener("click", () => { upd.t.value = body.querySelector(".hc-sug-text").textContent; sync(); body.querySelector(".hc-sug")?.remove(); clearSuggestion(id); upd.t.focus(); });
       upd.addEventListener("submit", async (e) => {
         e.preventDefault(); if (!upd.t.value.trim()) { upd.t.focus(); return; }
         const t = upd.t.value; upd.t.value = "";
@@ -216,7 +219,7 @@ export function renderHostChat(k, ev, startTab) {
     body.querySelectorAll(".hc-menu").forEach((m) => m.addEventListener("click", () => { m.hidden = true; m.previousElementSibling?.setAttribute("aria-expanded", "false"); }));
     body.querySelector("[data-logmore]")?.addEventListener("click", () => { logAll = !logAll; paint(true); });
     body.querySelector("[data-auto]")?.addEventListener("click", () => { showAuto = !showAuto; paint(true); });
-    body.querySelector("[data-sug-no]")?.addEventListener("click", () => clearSuggestion(id));
+    body.querySelector("[data-sug-no]")?.addEventListener("click", () => { if (done) localStorage.setItem(thanksNo(ev), "1"); clearSuggestion(id); paint(true); });
     body.querySelectorAll("[data-pin]").forEach((b) => b.addEventListener("click", () => { pinUpdate(id, b.dataset.pin); toast(chatById(id).pinned ? "Pinned to the top of the chat" : "Unpinned"); }));
     body.querySelectorAll("[data-edit-start]").forEach((b) => b.addEventListener("click", () => { editing = b.dataset.editStart; paint(true); }));
     body.querySelector("[data-ecancel]")?.addEventListener("click", () => { editing = ""; paint(true); });
@@ -284,7 +287,6 @@ export function renderHostChat(k, ev, startTab) {
     body.querySelectorAll("[data-acc]").forEach((b) => b.addEventListener("click", () => { if (viaServer) return answer(b, "accept", "Accepted. They're in the chat"); if (!decideRequest(ev.id, b.dataset.acc, true, cap)) toast("The plan is full"); else toast("Accepted. They're in the chat"); }));
     body.querySelectorAll("[data-dec]").forEach((b) => b.addEventListener("click", () => { if (viaServer) return answer(b, "decline", "Declined"); decideRequest(ev.id, b.dataset.dec, false, cap); toast("Declined"); }));
     body.querySelectorAll("[data-rem]").forEach((b) => b.addEventListener("click", async () => { if (await ask({ title: "Remove this person?", message: "They leave the plan's chat and the spot opens up.", ok: "Remove" })) { if (viaServer) return answer(b, "remove", "Removed"); removeFromPlan(ev.id, b.dataset.rem, cap); toast("Removed"); } }));
-    body.querySelector("[data-samplereq]")?.addEventListener("click", () => { const have = new Set(planRequests(ev.id).map((q) => q.handle)); PEOPLE.filter((p) => !have.has(p.handle)).slice(0, 4).forEach((p) => receiveRequest(ev.id, { handle: p.handle, name: p.name }, cap)); });
     }
   };
   const paint = (force = false) => {

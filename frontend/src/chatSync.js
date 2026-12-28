@@ -4,9 +4,10 @@
 //   - taking a ticket, giving it back and reading a chat go to the server
 //   - a host's update (from the dashboard) is posted to the event's real chat
 // Without an account or a connection nothing here fails loudly: the screens keep what they have.
+import { PROFILE_FIRST, PROFILE_FULL, finishProfile } from "./profileFirst.js";
 import { apiReady, currentSession, apiCall, savedUserId } from "./auth.js";
 import { qrSvg } from "./qr.js";
-import { safeImg } from "./spontysStore.js";
+import { safeImg, keySavedPicks } from "./spontysStore.js";
 import { EVENTS } from "./eventsData.js";
 import { fetchEventsByIds, isoToday } from "./eventsStore.js";
 import { asLineupEvent } from "./realEvents.js";
@@ -34,7 +35,7 @@ export function toLocalTalk(c) {
   const doubts = (c.doubts || []).map((d) => ({ id: "sd" + d.id, from: d.mine ? "me" : at(d.handle), text: d.text, at: ms(d.created_at), status: d.status }));
   const text = new Map((c.questions || []).map((q) => [q.id, q.text]));
   const messages = (c.messages || []).map((m) => ({
-    id: "s" + m.id, serverId: m.id, at: ms(m.created_at), from: m.sender_handle ? at(m.sender_handle) : host,
+    id: "s" + m.id, serverId: m.id, at: ms(m.created_at), from: m.sender_handle ? at(m.sender_handle) : host, photo: m.sender_avatar || "",
     ...(m.question_id ? { role: "question", qid: "sq" + m.question_id, text: text.get(m.question_id) || m.body }
       : { role: m.kind === "system" ? "system" : "update", text: m.body, ...(m.from_doubts ? { fromDoubts: true } : {}) }),
   }));
@@ -43,7 +44,7 @@ export function toLocalTalk(c) {
 
 /** One chat from the server (GET /api/chats/<id>), plus its event's dates and city (from /api/me/tickets), in the shape chats.js keeps. */
 export function toLocalChat(c, ticket = {}) {
-  const hostHandle = at(c.host_handle), host = { handle: hostHandle, name: c.host_name || "The host" };
+  const hostHandle = at(c.host_handle), host = { handle: hostHandle, name: c.host_name || "The host", photo: c.host_avatar || "" };
   const end = ticket.ends_on || ticket.starts_on || "";
   return {
     id: "s:" + c.id, server: true, serverId: c.id, eventId: c.event_id, kind: "event",
@@ -155,9 +156,10 @@ async function addPastTicketed(tickets) {
     const missing = tickets.filter((t) => t.status === "going" && (t.ends_on || t.starts_on || "9") < today && !known.has(t.event_id) && !askedPast.has(t.event_id)).map((t) => t.event_id).slice(0, 50);
     if (!missing.length) return 0;
     missing.forEach((id) => askedPast.add(id));
-    const have = new Set(EVENTS.map((e) => e.title));
-    const add = (await fetchEventsByIds(missing)).filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.title));
+    const have = new Set(EVENTS.map((e) => e.id));
+    const add = (await fetchEventsByIds(missing)).filter((e) => /^\d{4}-\d{2}-\d{2}$/.test(e.dateFrom || "")).map(asLineupEvent).filter((e) => !have.has(e.id));
     EVENTS.push(...add);
+    keySavedPicks();
     return add.length;
   } catch { return 0; /* the reminder just waits for next time */ }
 }
@@ -257,6 +259,7 @@ export async function takeTicket(eventId) {
     return { ok: true, status: r.status, chatId: r.chat_id ? "s:" + r.chat_id : null };
   } catch (err) {
     const d = typeof err.detail === "string" ? err.detail : "";
+    if (d === PROFILE_FIRST || d === PROFILE_FULL) { const me = await apiCall(s, "/api/me").catch(() => null); if (me) finishProfile(me, d === PROFILE_FULL); } // unreadable: stay here and show the message
     return { ok: false, message: d || "We couldn't get your ticket just now. Try again in a bit." };
   }
 }
