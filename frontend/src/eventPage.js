@@ -455,6 +455,9 @@ function show(e, others = []) {
         try {
           const s = await currentSession();
           await payForSpot(s, e.id, async () => {
+            // paid: the "time is up" timer must not redraw the page while the spot is being confirmed
+            clearTimeout(rsvpBox.timer);
+            buy.hidden = true; if (hint) hint.hidden = true;
             // the payment company tells our server; wait for it to confirm the spot
             rsvpBox.innerHTML = `<div class="ep-statusline"><p>Payment received. Confirming your spot…</p></div>`;
             for (let i = 0; i < 15; i++) {

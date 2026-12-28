@@ -193,7 +193,7 @@ export function initEvents(k) {
         else if (t === "approved") slot.innerHTML = `<a class="btn" href="${esc(e.link)}">Pay to confirm</a>${drop("Give up your spot")}${note("You're accepted. Pay before your deadline")}`;
         else if (t === "waitlist") slot.innerHTML = `<span class="ep-status">${clock}On the list · #${st.me.waitlist_position || "?"}</span>${link}${drop("Leave the list")}${note("We'll tell you if a spot opens")}`;
         else if (st.open && !st.waitlist && st.spots_left === 0) slot.innerHTML = `<button type="button" class="btn" disabled>Spots sold out</button>${link}`; // a full Sponty plan still has its waiting list
-        else if (st.open) slot.innerHTML = `<button type="button" class="btn" data-take>${st.waitlist ? (st.spots_left === 0 ? "Join the waiting list" : "I'm in") : st.approval ? "Request to join" : "Reserve a spot"}</button>${st.spots_left != null && !(st.waitlist && st.spots_left === 0) ? `<span class="ep-left">${st.spots_left} spot${st.spots_left === 1 ? "" : "s"} left</span>` : ""}${link}`;
+        else if (st.open) slot.innerHTML = `<button type="button" class="btn" data-take>${st.waitlist && st.spots_left === 0 ? "Join the waiting list" : st.approval ? "Request to join" : st.waitlist ? "I'm in" : "Reserve a spot"}</button>${st.spots_left != null && !(st.waitlist && st.spots_left === 0) ? `<span class="ep-left">${st.spots_left} spot${st.spots_left === 1 ? "" : "s"} left</span>` : ""}${link}`;
         else return;
         slot.querySelector("[data-take]")?.addEventListener("click", async (b) => {
           // joining needs an account with a name: remember this plan, walk them through sign-in and the

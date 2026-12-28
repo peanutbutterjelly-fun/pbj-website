@@ -256,7 +256,7 @@ async function guestCount(id) {
     const g = await apiCall(s, `/api/events/${encodeURIComponent(id)}/guests`);
     return { going: g.going || 0, waiting: g.waiting || 0, asked: (g.guests || []).filter((x) => x.status === "requested" || x.status === "approved").length,
       paid: (g.guests || []).filter((x) => x.paid && x.status === "going").length };
-  } catch { return null; }
+  } catch (err) { return err.status === 404 ? { going: 0, waiting: 0, asked: 0, paid: 0 } : null; } // 404: the server never had it
 }
 const iconSvg = {
   edit: '<path d="M12 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7"/><path d="M18.4 2.6a2 2 0 0 1 3 3L12 15l-4 1 1-4z"/>',
@@ -417,6 +417,8 @@ function renderList() {
       openMenu = null;
       const g = e.submitted ? await guestCount(e.id) : null, n = g ? g.going + g.waiting + g.asked : 0;
       const upcoming = !ended(e) && statusOf(e) !== "cancelled";
+      // without the guest list we can't tell whether anyone has paid, so nothing is deleted
+      if (e.submitted && apiReady() && !g) { await ask({ title: "Couldn't check the guest list", message: "Check your connection and try deleting again.", ok: "OK" }); paint(); return; }
       // money has changed hands: cancelling refunds it, deleting would only lose track (the server refuses too)
       if (upcoming && g?.paid) { await ask({ title: "Cancel it instead", message: `${g.paid} ${g.paid === 1 ? "person has" : "people have"} paid. Set the status to Cancelled so they're refunded. Then you can delete it.`, ok: "OK" }); paint(); return; }
       const message = !n ? "This can't be undone."
@@ -1813,10 +1815,13 @@ function openTicketModal(type, existing, onSave) {
   $("#bulk-toggle").addEventListener("click", () => openBulkModal(draft, bulk, { lockTo: t.id, lockName: () => t.name }, (r) => { bulk = { ...r, appliesTo: t.id }; paintBulk(); }));
   $("#bulk-rm").addEventListener("click", () => { bulk = null; paintBulk(); });
   paintBulk();
+  // a guest's pick is remembered by the ticket's name, so no two tickets may share one
+  const nameTaken = () => (draft.tickets || []).some((x) => x.id !== t.id && x.name.trim().toLowerCase() === t.name.trim().toLowerCase());
   // What is still missing, in plain words (the same checks as valid())
   const needs = () => {
     const l = [];
     if (!t.name.trim()) l.push("a name");
+    else if (nameTaken()) l.push("a name no other ticket has");
     if (!(+t.qty >= 1)) l.push("a quantity");
     if (!t.paid) return l;
     if (t.order === "group" && !(+t.groupSize >= 2)) l.push("the people per group");
@@ -1826,7 +1831,7 @@ function openTicketModal(type, existing, onSave) {
     return l;
   };
   const valid = () => {
-    if (!t.name.trim() || !(+t.qty >= 1)) return false;
+    if (!t.name.trim() || nameTaken() || !(+t.qty >= 1)) return false;
     if (!t.paid) return true;
     if (!(+t.price > 0)) return false;
     if (!dcOk()) return false;
@@ -3032,7 +3037,7 @@ function runAgain(old) {
   const started = events.find((x) => x.againOf === old.id && statusOf(x) === "draft" && !x.submitted);
   if (started) { draft = started; location.hash = `#/create/${Math.min(started.step ?? 1, STEPS.length - 1)}`; toast("Opened the copy you already started."); return; }
   c.id = newId(); c.status = "draft"; c.submitted = false; c.step = 1; c.againOf = old.id;
-  for (const key of ["dateFrom", "dateTo", "saleEndAt", "saleStartAt", "postponed", "moved", "slug", "liveAt"]) delete c[key];
+  for (const key of ["dateFrom", "dateTo", "saleEndAt", "saleStartAt", "postponed", "moved", "slug", "liveAt", "hadApproval"]) delete c[key];
   if (c.saleEnd) delete c.saleEnd.date;
   if (c.saleStart) delete c.saleStart.date;
   if (c.repeat) c.repeat = { ...c.repeat, on: false, slots: [] };
