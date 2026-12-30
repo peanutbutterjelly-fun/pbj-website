@@ -6,8 +6,9 @@ it, and Razorpay gives it back by itself."""
 
 import json
 import logging
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 
 from app import payments
@@ -16,6 +17,12 @@ from app.auth import LoggedIn
 
 log = logging.getLogger(__name__)
 router = APIRouter(tags=["payments"])
+
+
+def on_offer(ev: dict | None) -> bool:
+    """Money may be taken for this event: listed, still to come, and not taken off the site by staff."""
+    return (ev is not None and ev["status"] in ("published", "coming", "soldout") and ev["upcoming"] and not ev["postponed"]
+            and not ev["hidden"])
 
 
 @router.post("/events/{event_id}/pay")
@@ -27,7 +34,7 @@ def start_payment(event_id: EventId, user: LoggedIn, db: Db) -> dict:
     expire_holds(db, event_id)
     t = db.execute("select id, ticket_name, extract(epoch from pay_by - now())::int as seconds from public.tickets where event_id = %s and user_id = %s and status = 'approved'",
                    (event_id, user.id)).fetchone()
-    if ev is None or t is None or ev["status"] not in ("published", "coming", "soldout") or ev["postponed"]:
+    if t is None or not on_offer(ev):
         raise HTTPException(409, "There's nothing to pay for right now")
     pick = next((x for x in on_sale(ev["tickets"]) if x.get("paid") and x.get("name") == t["ticket_name"]), None)
     amount = payments.amount_paise(pick) if pick else 0
@@ -59,9 +66,8 @@ def capture_if_held(db, entity: dict) -> None:
     if p["status"] != "created":
         return
     held = db.execute("select status from public.tickets where id = %s and to_pay", (seen["ticket_id"],)).fetchone()
-    on_offer = ev is not None and ev["status"] in ("published", "coming", "soldout") and ev["upcoming"] and not ev["postponed"]
     # the host may have cut the number of spots since saying yes
-    room = on_offer and held_count(db, ev["id"], True) <= (spots(ev["tickets"], True) or 0)
+    room = on_offer(ev) and held_count(db, ev["id"], True) <= (spots(ev["tickets"], True) or 0)
     if not (held and held["status"] == "approved" and room and entity.get("amount") == p["amount_paise"] and entity.get("currency") == "INR"):
         # a deleted event or account has nobody to tell, and failing here would make Razorpay call again and again
         if ev is not None and db.execute("select 1 from public.profiles where id = %s", (seen["user_id"],)).fetchone():
@@ -100,12 +106,28 @@ def record(db, event: str, entity: dict) -> None:
                (entity.get("id"), entity.get("fee"), "refund_due" if owed else "paid", "no spot" if owed else None, "pbj" if owed else None, p["id"]))
 
 
-@router.post("/payments/razorpay/webhook")
-async def razorpay_webhook(request: Request, db: Db) -> dict:
-    """Razorpay tells us about money. Anyone can call this address, so nothing is believed without their signature."""
-    body = await request.body()
-    if not payments.signed_by_razorpay(body, request.headers.get("x-razorpay-signature", "")):
+WEBHOOK_MAX = 256 * 1024  # their messages are a few KB
+
+
+async def signed_body(request: Request) -> bytes:
+    """The message, once we know it's Razorpay's. Runs before a database connection is taken: there are only a few, and
+    strangers sending slow or huge messages could otherwise use them all up."""
+    signature = request.headers.get("x-razorpay-signature", "")
+    if not payments.enabled() or not signature:
         raise HTTPException(400, "Bad signature")
+    body = bytearray()
+    async for part in request.stream():
+        body += part
+        if len(body) > WEBHOOK_MAX:
+            raise HTTPException(413, "Too big")
+    if not payments.signed_by_razorpay(bytes(body), signature):
+        raise HTTPException(400, "Bad signature")
+    return bytes(body)
+
+
+@router.post("/payments/razorpay/webhook")
+async def razorpay_webhook(body: Annotated[bytes, Depends(signed_body)], db: Db) -> dict:  # signed_body first: see above
+    """Razorpay tells us about money. Anyone can call this address, so nothing is believed without their signature."""
     data = json.loads(body)
     event = data.get("event", "")
     part = data.get("payload", {}).get("refund" if event.startswith("refund.") else "payment", {}).get("entity", {})
@@ -113,4 +135,5 @@ async def razorpay_webhook(request: Request, db: Db) -> dict:
         await run_in_threadpool(capture_if_held, db, part)
     else:
         await run_in_threadpool(record, db, event, part)
+    await run_in_threadpool(db.commit)  # saved before we say OK: if it can't be, Razorpay calls again
     return {"ok": True}

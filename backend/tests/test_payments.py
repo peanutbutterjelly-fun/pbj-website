@@ -55,9 +55,11 @@ def accepted(c, pg, n):
     return host, a, eid
 
 
-def test_off_until_the_keys_are_set(api):
+def test_off_until_the_keys_are_set(api, monkeypatch):
     c, pg = api
-    _, a, eid = accepted(c, pg, 10)
+    with monkeypatch.context() as m:
+        m.setattr(payments, "enabled", lambda: True)
+        _, a, eid = accepted(c, pg, 10)
     assert c.post(f"/api/events/{eid}/pay", headers=token(a)).status_code == 503
     assert hook(c, "payment.captured", {}).status_code == 400
 
@@ -113,7 +115,7 @@ def test_a_late_payment_is_not_taken(api, razorpay):
     assert c.post(f"/api/events/{eid}/pay", headers=token(a)).status_code == 409
 
 
-def test_running_out_of_time_tells_the_guest_once(api):
+def test_running_out_of_time_tells_the_guest_once(api, razorpay):
     c, pg = api
     _, a, eid = accepted(c, pg, 14)
     sql(pg, "update public.tickets set pay_by = now() - interval '1 minute' where event_id = %s", eid)
@@ -125,7 +127,7 @@ def test_running_out_of_time_tells_the_guest_once(api):
     assert c.get(f"/api/events/{eid}/rsvp", headers=token(a)).json()["me"]["lapsed"] is True
 
 
-def test_giving_the_spot_up_is_not_running_out_of_time(api):
+def test_giving_the_spot_up_is_not_running_out_of_time(api, razorpay):
     c, pg = api
     _, a, eid = accepted(c, pg, 15)
     c.delete(f"/api/events/{eid}/ticket", headers=token(a))
@@ -191,3 +193,49 @@ def test_money_going_back_does_not_buy_a_later_spot(api, razorpay):
     ask(c, eid, a, "General")
     assert decide(c, host, eid, "pay19a", "accept").json()["status"] == "approved"  # they pay again
     assert one(pg, "select status from public.payments where payment_id = %s", "pay_19")["status"] == "refund_due"
+
+
+def test_strangers_never_get_a_database_connection(api, razorpay):
+    """There are only a few connections: an unsigned or huge message must be turned away before one is taken."""
+    from app.db import get_db
+
+    c, _ = api
+    taken = []
+    real = c.app.dependency_overrides.get(get_db, get_db)
+
+    def counting():
+        taken.append(1)
+        yield from real()
+
+    c.app.dependency_overrides[get_db] = counting
+    try:
+        url = "/api/payments/razorpay/webhook"
+        assert c.post(url, content=b"{}").status_code == 400
+        assert hook(c, "payment.captured", {}, secret="wrong").status_code == 400
+        assert c.post(url, content=b"x" * 300_000, headers={"x-razorpay-signature": "a"}).status_code == 413
+        assert taken == []
+        assert hook(c, "payment.captured", {}).status_code == 200 and taken == [1]
+    finally:
+        c.app.dependency_overrides[get_db] = real
+
+
+def test_no_money_for_an_event_staff_took_down(api, razorpay):
+    c, pg = api
+    _, a, eid = accepted(c, pg, 20)
+    order = c.post(f"/api/events/{eid}/pay", headers=token(a)).json()
+    sql(pg, "update public.events set hidden_at = now(), hidden_reason = 'scam' where id = %s", eid)
+    assert c.post(f"/api/events/{eid}/pay", headers=token(a)).status_code == 409
+    money = {"id": "pay_20", "order_id": order["order_id"], "amount": order["amount"], "currency": "INR"}
+    hook(c, "payment.authorized", money)
+    assert not any("capture" in path for path, *_ in razorpay)
+    hook(c, "payment.captured", money)  # taken anyway: it goes back
+    assert one(pg, "select status from public.payments where event_id = %s", eid)["status"] == "refund_due"
+
+
+def test_an_old_payment_does_not_buy_a_dearer_ticket(api, razorpay):
+    c, pg = api
+    _, a, eid = paid_up(c, pg, 21)
+    sql(pg, """update public.events set data = jsonb_set(data, '{tickets}', data->'tickets' || '[{"name": "VIP", "paid": true, "price": "9999", "qty": "5"}]'::jsonb) where id = %s""", eid)
+    c.delete(f"/api/events/{eid}/ticket", headers=token(a))
+    assert ask(c, eid, a, "VIP").status_code == 409
+    assert ask(c, eid, a, "General").json()["status"] == "requested"

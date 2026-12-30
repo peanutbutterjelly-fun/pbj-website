@@ -13,7 +13,7 @@ The events themselves are made, edited, published and cancelled by the host in t
   - data.approveGuests: the host of any other event approves each guest too. A free ticket is theirs once accepted. A paid
     one becomes "approved": the spot is held for 24 hours for them to pay (payments will turn it into "going").
   - data.tickets: the free tickets ("paid" not set, enabled, status Live) and their quantities are the spots.
-    PBJ doesn't take payments yet, so paid tickets can only be asked for where the host approves guests.
+    Paid tickets can only be asked for where the host approves guests, and only once payments are switched on.
 Getting a ticket (or being accepted) joins the event's group chat, which opens with its host when the first guest gets in.
 People are told what happens to their ask (and planners about new asks) through public.notifications (see mine.py).
 At the door the host ticks guests in by name or by the 8-character code on their ticket.
@@ -28,6 +28,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path
 from psycopg import Connection
 from pydantic import BaseModel, Field
 
+from app import payments
 from app.auth import CurrentUser, LoggedIn, OptionalUser
 from app.db import get_db
 from app.notifier import friend_planning
@@ -118,6 +119,7 @@ def expire_holds(db: Connection, event_id: str | None = None) -> int:
                     || ' is up, so the spot was released. You can ask again.', 300),
                   'lapsed:' || g.id || ':' || coalesce(extract(epoch from g.pay_by)::bigint, 0)
            from gone g join public.events e on e.id = g.event_id
+           where e.status in ('published', 'coming', 'soldout') and e.hidden_at is null  -- "ask again" makes no sense otherwise
            on conflict do nothing""", (event_id, event_id, PAY_HOURS)).rowcount
 
 
@@ -143,7 +145,7 @@ def confirm_payment(db: Connection, event_id: str, ticket_id: UUID) -> str:
         raise HTTPException(404, "No paid request to confirm")
     if t["paid_at"] is not None:
         return "refund" if t["refund_due_at"] else "going"
-    if t["status"] != "approved" or ev["status"] not in LISTED or not ev["upcoming"] or ev["postponed"]:
+    if t["status"] != "approved" or ev["status"] not in LISTED or ev["hidden"] or not ev["upcoming"] or ev["postponed"]:
         db.execute("""update public.tickets set paid_at = now(), refund_due_at = now(),
                       status = case when status = 'approved' then 'cancelled' else status end where id = %s""", (ticket_id,))
         notify(db, t["user_id"], "removed", event_id, f"Your payment for {ev['title']} arrived after your spot had gone. You'll be refunded in full.")
@@ -348,7 +350,7 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
     if ev["host_id"] == user.id:
         raise HTTPException(409, "You're the host of this one")
     expire_holds(db, event_id)
-    have = db.execute("select status from public.tickets where event_id = %s and user_id = %s", (event_id, user.id)).fetchone()
+    have = db.execute("select status, ticket_name, paid_at is not null and refund_due_at is null as paid from public.tickets where event_id = %s and user_id = %s", (event_id, user.id)).fetchone()
     if have is not None and have["status"] in ("going", "approved", "requested", "waitlist"):
         return {"status": have["status"], "chat_id": my_chat(db, event_id, user.id)}
     if have is not None and have["status"] == "declined":
@@ -369,6 +371,11 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
             raise HTTPException(409, "That ticket isn't on sale" if wanted else "This event has no tickets yet")
         pick = min(choices, key=lambda t: bool(t.get("paid")))
         to_pay, ticket_name = bool(pick.get("paid")), str(pick.get("name") or "")[:200]
+        if to_pay and not payments.enabled():  # they'd be accepted with no way to pay, then lose the spot
+            raise HTTPException(409, "Paid tickets open soon")
+        # someone who paid and gave the spot up can come back on the same ticket, not on a dearer one for the old price
+        if to_pay and have is not None and have["paid"] and have["ticket_name"] != ticket_name:
+            raise HTTPException(409, "You've already paid for a different ticket here. Pick that one again.")
     cap = spots(ev["tickets"], to_pay)
     if cap is None:
         raise HTTPException(409, "This event has no free tickets to RSVP for")
