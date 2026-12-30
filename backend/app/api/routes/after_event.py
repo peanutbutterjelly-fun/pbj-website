@@ -10,7 +10,7 @@ from psycopg import Connection
 from pydantic import BaseModel, Field, field_validator
 
 from app.api.routes.chats import not_over
-from app.api.routes.events import CODE, Db, EventId, TODAY, own_event
+from app.api.routes.events import CODE, Db, EventId, TODAY, expire_holds, own_event
 from app.auth import LoggedIn
 
 router = APIRouter(prefix="/events", tags=["after the event"])
@@ -18,7 +18,7 @@ router = APIRouter(prefix="/events", tags=["after the event"])
 THANKS_DAYS = 30
 
 COUNTS = """
-select count(*) filter (where status in ('going', 'requested', 'waitlist', 'declined')) as asked,
+select count(*) filter (where status in ('going', 'approved', 'requested', 'waitlist', 'declined')) as asked,
        count(*) filter (where status = 'going') as going,
        count(*) filter (where status = 'going' and checked_in_at is not null) as came,
        count(*) filter (where status in ('requested', 'waitlist')) as unanswered
@@ -75,11 +75,12 @@ def how_it_went(event_id: EventId, user: LoggedIn, db: Db) -> dict:
 def guest_list(event_id: EventId, user: LoggedIn, db: Db) -> dict:
     """Everyone who had a spot or asked for one, for the host's own records."""
     own_event(db, event_id, user)
+    expire_holds(db, event_id)  # an accepted guest who ran out of time no longer has one
     rows = db.execute(
         f"""select coalesce(nullif(btrim(p.full_name), ''), p.handle, 'Someone') as name, p.handle, t.status, 1 as spots,
                    t.checked_in_at, {CODE} as code, t.created_at
             from public.tickets t join public.profiles p on p.id = t.user_id
-            where t.event_id = %s and t.status in ('going', 'requested', 'waitlist', 'declined')
+            where t.event_id = %s and t.status in ('going', 'approved', 'requested', 'waitlist', 'declined')
             order by t.created_at, t.id""", (event_id,)).fetchall()
     return {"people": rows}
 

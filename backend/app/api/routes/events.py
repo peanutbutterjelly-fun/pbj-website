@@ -10,20 +10,25 @@ The events themselves are made, edited, published and cancelled by the host in t
     let in automatically. The planner can switch on auto_approve ("first come, first served"): then asks are let in at
     once while spots last. A full plan takes asks onto a waiting list, in the order people asked. "exclusive" and "open"
     give the ticket at once (and say "full" when there are no spots).
+  - data.approveGuests: the host of any other event approves each guest too. A free ticket is theirs once accepted. A paid
+    one becomes "approved": the spot is held for 24 hours for them to pay (payments will turn it into "going").
   - data.tickets: the free tickets ("paid" not set, enabled, status Live) and their quantities are the spots.
-    PBJ doesn't sell paid tickets yet, so an event with only paid tickets takes no RSVPs here.
+    Paid tickets can only be asked for where the host approves guests, and only once payments are switched on.
 Getting a ticket (or being accepted) joins the event's group chat, which opens with its host when the first guest gets in.
 People are told what happens to their ask (and planners about new asks) through public.notifications (see mine.py).
 At the door the host ticks guests in by name or by the 8-character code on their ticket.
 """
 
+from datetime import date, datetime, time, timedelta
 from typing import Annotated
 from uuid import UUID
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 from psycopg import Connection
 from pydantic import BaseModel, Field
 
+from app import payments
 from app.auth import CurrentUser, LoggedIn, OptionalUser
 from app.db import get_db
 from app.notifier import friend_planning
@@ -35,8 +40,10 @@ EventId = Annotated[str, Path(pattern=r"^[a-z0-9-]{3,40}$")]
 OPEN = ("published",)  # guests can ask
 LISTED = ("published", "coming", "soldout")  # on the Events page; the host can still let waiting people in
 TODAY = "(now() at time zone 'Asia/Kolkata')::date"
+PAY_HOURS = 24  # how long an accepted guest has to pay
+MUMBAI = ZoneInfo("Asia/Kolkata")
 
-FACTS = f"""select id, host_id, status, auto_approve, data->>'type' as type, data->'tickets' as tickets, left(coalesce(nullif(btrim(data->>'title'), ''), 'Event chat'), 120) as title,
+FACTS = f"""select id, host_id, status, auto_approve, data->>'type' as type, data->'tickets' as tickets, starts_on, coalesce(data->>'approveGuests', '') = 'true' as approve_guests, left(coalesce(nullif(btrim(data->>'title'), ''), 'Event chat'), 120) as title,
                    coalesce(coalesce(ends_on, starts_on) >= {TODAY}, false) or coalesce(data->>'postponed', '') = 'true' as upcoming,
                    coalesce(data->>'postponed', '') = 'true' as postponed,
                    coalesce(coalesce(ends_on, starts_on) >= (now() at time zone 'Asia/Kolkata' - interval '6 hours')::date, true) as door_open, hidden_at is not null as hidden
@@ -49,6 +56,7 @@ CODE = "upper(left(replace(t.id::text, '-', ''), 8))"
 
 class TicketIn(BaseModel):
     note: str | None = Field(default=None, max_length=140)  # why they'd like to join (the host reads it)
+    ticket: str | None = Field(default=None, max_length=200)  # which ticket, where the host approves guests
 
 
 class AutoApproveIn(BaseModel):
@@ -72,15 +80,81 @@ def _qty(value) -> int:
     return max(n, 0)
 
 
-def free_spots(tickets) -> int | None:
-    """How many free tickets the host listed (None when there are none: then there's nothing to RSVP for)."""
-    free = [t for t in (tickets if isinstance(tickets, list) else []) if isinstance(t, dict) and not t.get("paid")
+def on_sale(tickets) -> list[dict]:
+    return [t for t in (tickets if isinstance(tickets, list) else []) if isinstance(t, dict)
             and t.get("enabled") is not False and (t.get("status") or "Live") == "Live"]
-    return sum(_qty(t.get("qty")) for t in free) if free else None
 
 
-def going_count(db: Connection, event_id: str) -> int:
-    return db.execute("select count(*) as n from public.tickets where event_id = %s and status = 'going'", (event_id,)).fetchone()["n"]
+def spots(tickets, paid: bool = False) -> int | None:
+    """How many free (or paid) tickets the host listed; None when there are none of that kind."""
+    found = [t for t in on_sale(tickets) if bool(t.get("paid")) == paid]
+    return sum(_qty(t.get("qty")) for t in found) if found else None
+
+
+def needs_approval(ev: dict) -> bool:
+    """The host of an ordinary (not Sponty) event switched on "Approve guests"."""
+    return ev["approve_guests"] and ev["type"] != "guestlist"
+
+
+def total_spots(ev: dict, with_paid: bool) -> int | None:
+    free, paid = spots(ev["tickets"]), spots(ev["tickets"], True) if with_paid else None
+    return free if paid is None else paid + (free or 0)
+
+
+def held_count(db: Connection, event_id: str, paid: bool = False) -> int:
+    """Spots taken: going, plus accepted guests who still have time to pay. Free and paid tickets are counted apart."""
+    return db.execute("select count(*) as n from public.tickets where event_id = %s and status in ('going', 'approved') and to_pay = %s",
+                      (event_id, paid)).fetchone()["n"]
+
+
+def expire_holds(db: Connection, event_id: str | None = None) -> int:
+    """Accepted but not paid in time: the spot goes back (they can ask again) and they're told. No event: all of them."""
+    return db.execute(
+        """with gone as (
+             update public.tickets set status = 'cancelled' where (%s::text is null or event_id = %s) and status = 'approved'
+               and coalesce(pay_by, decided_at + make_interval(hours => %s)) < now()
+             returning id, user_id, event_id, pay_by)
+           insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
+           select g.user_id, g.event_id, 'removed', left('Your time to pay for ' || public.host_words(e.data->>'title')
+                    || ' is up, so the spot was released.' || case when e.status = 'published' then ' You can ask again.' else '' end, 300),
+                  'lapsed:' || g.id || ':' || coalesce(extract(epoch from g.pay_by)::bigint, 0)
+           from gone g join public.events e on e.id = g.event_id
+           where e.status in ('published', 'coming', 'soldout') and e.hidden_at is null  -- "ask again" makes no sense otherwise
+           on conflict do nothing""", (event_id, event_id, PAY_HOURS)).rowcount
+
+
+def pay_deadline(starts_on: date | None) -> datetime:
+    """24 hours from now, but not running into the event day. Never less than 2 hours, so someone accepted late the night
+    before (or on the day) still has time to pay."""
+    now = datetime.now(MUMBAI)
+    by = now + timedelta(hours=PAY_HOURS)
+    if starts_on:
+        by = min(by, max(datetime.combine(starts_on, time(), MUMBAI), now + timedelta(hours=2)))
+    return by
+
+
+def confirm_payment(db: Connection, event_id: str, ticket_id: UUID) -> str:
+    """A guest's payment arrived: their held spot is confirmed and they join the chat. For the payment company's webhook to
+    call once it has checked the message is genuine and the amount is right. There is no web address for it on purpose.
+    Safe to repeat. Money that arrives after the spot has gone is marked to be refunded. Returns "going" or "refund"."""
+    ev = facts(db, event_id, lock=True)
+    expire_holds(db, event_id)
+    t = db.execute("select user_id, status, paid_at, refund_due_at from public.tickets where id = %s and event_id = %s and to_pay for update",
+                   (ticket_id, event_id)).fetchone()
+    if ev is None or t is None:
+        raise HTTPException(404, "No paid request to confirm")
+    if t["paid_at"] is not None:
+        return "refund" if t["refund_due_at"] else "going"
+    if t["status"] != "approved" or ev["status"] not in LISTED or ev["hidden"] or not ev["upcoming"] or ev["postponed"]:
+        db.execute("""update public.tickets set paid_at = now(), refund_due_at = now(),
+                      status = case when status = 'approved' then 'cancelled' else status end where id = %s""", (ticket_id,))
+        notify(db, t["user_id"], "removed", event_id, f"Your payment for {ev['title']} arrived after your spot had gone. You'll be refunded in full.")
+        return "refund"
+    db.execute("update public.tickets set status = 'going', paid_at = now() where id = %s", (ticket_id,))
+    join_chat(db, ev, t["user_id"])
+    friend_planning(db, t["user_id"], event_id)
+    notify(db, t["user_id"], "accepted", event_id, f"Payment received. You're in for {ev['title']}.")
+    return "going"
 
 
 def open_chat(db: Connection, ev: dict) -> UUID:
@@ -136,10 +210,10 @@ def fill_spots(db: Connection, ev: dict) -> None:
     decides, one per free spot. Everyone moved is told. Call with the event row locked."""
     if ev["type"] != "guestlist" or ev["status"] not in LISTED or not ev["upcoming"]:
         return
-    cap = free_spots(ev["tickets"])
+    cap = spots(ev["tickets"])
     if cap is None:
         return
-    left = cap - going_count(db, ev["id"])
+    left = cap - held_count(db, ev["id"])
     title = ev["title"]
     if ev["auto_approve"]:
         waiting = db.execute("""select id, user_id, status from public.tickets where event_id = %s and status in ('requested', 'waitlist')
@@ -190,12 +264,14 @@ def rsvp_state(event_id: EventId, db: Db, user: OptionalUser) -> dict:
     ev = facts(db, event_id)
     if ev is None or (ev["status"] == "draft" or ev["hidden"]) and (user is None or user.id != ev["host_id"]):
         raise HTTPException(404, "Event not found")
-    cap = free_spots(ev["tickets"])
-    sponty = ev["type"] == "guestlist"
+    expire_holds(db, event_id)
+    sponty, approve = ev["type"] == "guestlist", needs_approval(ev)
+    cap = total_spots(ev, approve)
     # one pass over the event's tickets for all three numbers (the event page is the busiest public page);
     # checked_in is a number only, never names (the page shows it as the real turnout)
     counts = db.execute(
         """select count(*) filter (where status = 'going') as going,
+                  count(*) filter (where status = 'approved') as paying,
                   count(*) filter (where status = 'waitlist') as waiting,
                   count(*) filter (where status = 'going' and checked_in_at is not null) as checked_in
            from public.tickets where event_id = %s""", (event_id,)).fetchone()
@@ -205,31 +281,39 @@ def rsvp_state(event_id: EventId, db: Db, user: OptionalUser) -> dict:
         "select count(*) as n from public.attendances where event_id = %s", (event_id,)).fetchone()["n"]
     me = None
     if user is not None:
-        t = db.execute(f"select t.status, t.created_at, t.date_reply, {CODE} as code from public.tickets t where t.event_id = %s and t.user_id = %s", (event_id, user.id)).fetchone()
+        t = db.execute(f"select t.status, t.created_at, t.date_reply, t.decided_at, t.pay_by, t.ticket_name, t.to_pay, {CODE} as code from public.tickets t where t.event_id = %s and t.user_id = %s", (event_id, user.id)).fetchone()
         me = {"is_host": user.id == ev["host_id"], "ticket": t["status"] if t else None, "chat_id": my_chat(db, event_id, user.id),
               # the door code comes along so the website needn't fetch every ticket just to show it.
               # A Sponty plan's guests never see codes (its door is name-only), and a cancelled event has no door.
               "code": t["code"] if t and t["status"] == "going" and not sponty and ev["status"] != "cancelled" else None,
               # the date moved since they booked, and they haven't said whether they can still come
-              "ask_date": bool(t) and t["status"] in ("going", "requested", "waitlist") and t["date_reply"] == "asked" and not ev["postponed"]}
+              "ask_date": bool(t) and t["status"] in ("going", "approved", "requested", "waitlist") and t["date_reply"] == "asked" and not ev["postponed"]}
+        if t:
+            me["to_pay"] = t["to_pay"]
+        if t and t["status"] == "cancelled" and t["pay_by"]:  # did they run out of time (rather than give the spot up)?
+            me["lapsed"] = db.execute(
+                """select 1 from public.notifications n join public.tickets k on n.dedupe_key = 'lapsed:' || k.id || ':' || extract(epoch from k.pay_by)::bigint
+                   where k.event_id = %s and k.user_id = %s and n.user_id = k.user_id""", (event_id, user.id)).fetchone() is not None
+        if t and t["status"] == "approved":
+            me["ticket_name"], me["pay_by"] = t["ticket_name"], t["pay_by"] or t["decided_at"] + timedelta(hours=PAY_HOURS)
         if user.id == ev["host_id"]:
             me["date_replies"] = db.execute(
                 "select count(*) filter (where date_reply = 'yes') as yes, count(*) filter (where date_reply = 'asked') as waiting "
-                "from public.tickets where event_id = %s and status in ('going', 'requested', 'waitlist')", (event_id,)).fetchone()
+                "from public.tickets where event_id = %s and status in ('going', 'approved', 'requested', 'waitlist')", (event_id,)).fetchone()
         if t and t["status"] == "waitlist":  # 1 = next in line
             me["waitlist_position"] = db.execute(
                 "select count(*) as n from public.tickets where event_id = %s and status = 'waitlist' and created_at <= %s",
                 (event_id, t["created_at"])).fetchone()["n"]
     return {
         "open": ev["status"] in OPEN and ev["upcoming"] and not ev["postponed"] and cap is not None,
-        "approval": sponty and not ev["auto_approve"],  # the planner approves each person
+        "approval": approve or (sponty and not ev["auto_approve"]),  # the host approves each person
         "auto_approve": sponty and ev["auto_approve"],  # first come, first served
         "waitlist": sponty,  # a full plan still takes asks, onto its waiting list
         "going": going,
         "checked_in": checked_in,
         "said_went": said_went,
         "waiting": waiting,
-        "spots_left": None if cap is None else max(cap - going, 0),
+        "spots_left": None if cap is None else max(cap - going - counts["paying"], 0),
         "me": me,
     }
 
@@ -257,7 +341,7 @@ def exact_venue(event_id: EventId, user: LoggedIn, db: Db) -> dict:
 
 @router.put("/{event_id}/ticket")
 def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None = None) -> dict:
-    """Ask for a ticket. For a Sponty plan this records a request the planner accepts or declines (or, with auto-approve on,
+    """Ask for a ticket. Where the host approves guests this records a request. For a Sponty plan this records a request the planner accepts or declines (or, with auto-approve on,
     lets them in at once), and puts them on the waiting list when the plan is full. Other events give the ticket at once
     while spots last. Safe to repeat."""
     ev = facts(db, event_id, lock=True)
@@ -265,8 +349,9 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
         raise HTTPException(404, "Event not found")
     if ev["host_id"] == user.id:
         raise HTTPException(409, "You're the host of this one")
-    have = db.execute("select status from public.tickets where event_id = %s and user_id = %s", (event_id, user.id)).fetchone()
-    if have is not None and have["status"] in ("going", "requested", "waitlist"):
+    expire_holds(db, event_id)
+    have = db.execute("select status, ticket_name, paid_at is not null and refund_due_at is null as paid from public.tickets where event_id = %s and user_id = %s", (event_id, user.id)).fetchone()
+    if have is not None and have["status"] in ("going", "approved", "requested", "waitlist"):
         return {"status": have["status"], "chat_id": my_chat(db, event_id, user.id)}
     if have is not None and have["status"] == "declined":
         raise HTTPException(403, "The host didn't accept this request")
@@ -277,26 +362,41 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
         raise HTTPException(409, "This event has already happened")
     if ev["postponed"]:
         raise HTTPException(409, "This event is postponed")
-    cap = free_spots(ev["tickets"])
+    approve, to_pay, ticket_name = needs_approval(ev), False, None
+    if approve:
+        wanted = body.ticket if body else None
+        # the ticket they picked; with none named, a free one first
+        choices = [t for t in on_sale(ev["tickets"]) if wanted is None or t.get("name") == wanted]
+        if not choices:
+            raise HTTPException(409, "That ticket isn't on sale" if wanted else "This event has no tickets yet")
+        pick = min(choices, key=lambda t: bool(t.get("paid")))
+        to_pay, ticket_name = bool(pick.get("paid")), str(pick.get("name") or "")[:200]
+        if to_pay and not payments.enabled():  # they'd be accepted with no way to pay, then lose the spot
+            raise HTTPException(409, "Paid tickets open soon")
+        # someone who paid and gave the spot up can come back on the same ticket, not on a dearer one for the old price
+        if to_pay and have is not None and have["paid"] and have["ticket_name"] != ticket_name:
+            raise HTTPException(409, "You've already paid for a different ticket here. Pick that one again.")
+    cap = spots(ev["tickets"], to_pay)
     if cap is None:
         raise HTTPException(409, "This event has no free tickets to RSVP for")
-    full = going_count(db, event_id) >= cap
+    full = held_count(db, event_id, to_pay) >= cap
     if ev["type"] == "guestlist":
         status = "waitlist" if full else "going" if ev["auto_approve"] else "requested"
     elif full:
         raise HTTPException(409, "This event is full")
     else:
-        status = "going"
+        status = "requested" if approve else "going"
     note = (body.note or "").strip() or None if body else None
     db.execute(  # asking again after leaving goes to the back of the line
-        """insert into public.tickets (event_id, user_id, status, note) values (%s, %s, %s, %s)
+        """insert into public.tickets (event_id, user_id, status, note, to_pay, ticket_name) values (%s, %s, %s, %s, %s, %s)
            on conflict (event_id, user_id) do update set status = excluded.status, note = excluded.note, decided_at = null,
-             checked_in_at = null, date_reply = null, created_at = now()""",
-        (event_id, user.id, status, note),
+             to_pay = excluded.to_pay, ticket_name = excluded.ticket_name,
+             checked_in_at = null, date_reply = null, pay_by = null, created_at = now()""",
+        (event_id, user.id, status, note, to_pay, ticket_name),
     )
     if status == "going":
         friend_planning(db, user.id, event_id)  # only if they already chose to show their name (kept from an earlier ticket)
-    if ev["type"] == "guestlist" and status in ("requested", "going"):
+    if status == "requested" or (ev["type"] == "guestlist" and status == "going"):
         who = name_of(db, user.id)
         if status == "requested":
             notify(db, ev["host_id"], "requested", event_id, f"{who} asked to join {ev['title']}.", actor=user.id)
@@ -309,7 +409,7 @@ def get_ticket(event_id: EventId, user: LoggedIn, db: Db, body: TicketIn | None 
 def still_coming(event_id: EventId, user: LoggedIn, db: Db) -> dict:
     """The date moved and this person can still make it. (If they can't, they give their spot back instead.)"""
     kept = db.execute(
-        "update public.tickets set date_reply = 'yes' where event_id = %s and user_id = %s and status in ('requested', 'waitlist', 'going') returning status",
+        "update public.tickets set date_reply = 'yes' where event_id = %s and user_id = %s and status in ('requested', 'waitlist', 'approved', 'going') returning status",
         (event_id, user.id)).fetchone()
     if kept is None:
         raise HTTPException(404, "You don't have a spot for this one")
@@ -324,7 +424,7 @@ def give_back_ticket(event_id: EventId, user: LoggedIn, db: Db) -> dict:
     if ev is not None:
         still_to_come(ev)  # a finished event's guest list is a record: guests can't quietly drop off it either
     left = db.execute(
-        "update public.tickets set status = 'cancelled' where event_id = %s and user_id = %s and status in ('requested', 'waitlist', 'going') returning status",
+        "update public.tickets set status = 'cancelled' where event_id = %s and user_id = %s and status in ('requested', 'waitlist', 'approved', 'going') returning status",
         (event_id, user.id)).fetchone()
     leave_chat(db, event_id, user.id)
     if ev is not None and left is not None:
@@ -346,18 +446,20 @@ def list_guests(event_id: EventId, user: LoggedIn, db: Db) -> dict:
     how many spots are left. Requests come first, then the waiting list in order. Each guest is identified by their
     ticket id (never their account id)."""
     ev = own_event(db, event_id, user)
+    expire_holds(db, event_id)
     rows = db.execute(
         f"""select t.id as ticket_id, t.status, t.note, t.created_at, t.decided_at, t.checked_in_at, {CODE} as code,
-                  p.full_name, p.handle, p.avatar_url, p.badge, p.about
+                  t.to_pay, t.ticket_name, t.paid_at is not null as paid, p.full_name, p.handle, p.avatar_url, p.badge, p.about
            from public.tickets t join public.profiles p on p.id = t.user_id
-           where t.event_id = %s and t.status in ('requested', 'waitlist', 'going', 'declined')
-           order by array_position(array['requested', 'waitlist', 'going', 'declined'], t.status), t.created_at, t.id""",
+           where t.event_id = %s and t.status in ('requested', 'waitlist', 'approved', 'going', 'declined')
+           order by array_position(array['requested', 'waitlist', 'approved', 'going', 'declined'], t.status), t.created_at, t.id""",
         (event_id,),
     ).fetchall()
     going = sum(1 for r in rows if r["status"] == "going")
-    cap = free_spots(ev["tickets"])
+    paying = sum(1 for r in rows if r["status"] == "approved")
+    cap = total_spots(ev, needs_approval(ev) or any(r["to_pay"] for r in rows))
     chat = db.execute("select id from public.chats where event_id = %s", (event_id,)).fetchone()
-    return {"capacity": cap, "going": going, "spots_left": None if cap is None else max(cap - going, 0),
+    return {"capacity": cap, "going": going, "spots_left": None if cap is None else max(cap - going - paying, 0),
             "waiting": sum(1 for r in rows if r["status"] == "waitlist"),
             "checked_in": sum(1 for r in rows if r["checked_in_at"] is not None),
             "auto_approve": ev["auto_approve"], "chat_id": chat["id"] if chat else None, "guests": rows}
@@ -384,7 +486,7 @@ def still_to_come(ev: dict) -> None:
 
 
 def ticket_of(db: Connection, event_id: str, ticket_id: UUID) -> dict:
-    row = db.execute("select id, user_id, status from public.tickets where id = %s and event_id = %s for update", (ticket_id, event_id)).fetchone()
+    row = db.execute("select id, user_id, status, to_pay, paid_at from public.tickets where id = %s and event_id = %s for update", (ticket_id, event_id)).fetchone()
     if row is None:
         raise HTTPException(404, "No request from that person")
     return row
@@ -399,14 +501,29 @@ def accept_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> 
         raise HTTPException(409, "This event isn't listed" if ev["status"] == "draft" else "This event was cancelled")
     if not ev["upcoming"]:
         raise HTTPException(409, "This event has already happened")
+    expire_holds(db, event_id)
     t = ticket_of(db, event_id, ticket_id)
     if t["status"] not in ("requested", "waitlist", "declined"):
         raise HTTPException(404, "No request from that person")
-    cap = free_spots(ev["tickets"])
-    if cap is None or going_count(db, event_id) >= cap:
+    cap = spots(ev["tickets"], t["to_pay"])
+    if cap is None or held_count(db, event_id, t["to_pay"]) >= cap:
         raise HTTPException(409, "All the spots are taken")
-    db.execute("update public.tickets set status = 'going', decided_at = now() where id = %s", (ticket_id,))
+    paid = t["paid_at"]
+    # money still held for this spot: paid, or owed back only because the host had removed them (and not yet sent)
+    held = db.execute("""select bool_or(status = 'paid' or (status = 'refund_due' and refund_reason = 'host')) as held
+                         from (select status, refund_reason from public.payments  -- locked, so a refund can't be sent meanwhile
+                               where ticket_id = %s and status <> 'created' for update) p""", (ticket_id,)).fetchone()["held"]
+    if paid and held is False:
+        paid = None  # their money is going back, so they pay again
+        db.execute("update public.tickets set paid_at = null where id = %s", (ticket_id,))
+    if t["to_pay"] and paid is None:  # held for them; they join the chat once they've paid
+        by = pay_deadline(ev["starts_on"])
+        db.execute("update public.tickets set status = 'approved', decided_at = now(), pay_by = %s, refund_due_at = null where id = %s", (by, ticket_id))
+        notify(db, t["user_id"], "accepted", event_id, f"You're accepted for {ev['title']}. Pay by {by.day} {by:%b, %I:%M %p} to keep your spot.")
+        return {"status": "approved", "chat_id": None}
+    db.execute("update public.tickets set status = 'going', decided_at = now(), refund_due_at = null where id = %s", (ticket_id,))
     notify(db, t["user_id"], "accepted", event_id, f"You're in for {ev['title']}.")
+    friend_planning(db, t["user_id"], event_id)
     return {"status": "going", "chat_id": join_chat(db, ev, t["user_id"])}
 
 
@@ -416,10 +533,10 @@ def decline_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) ->
     ev = own_event(db, event_id, user, lock=True)
     still_to_come(ev)
     t = ticket_of(db, event_id, ticket_id)
-    if t["status"] not in ("requested", "waitlist"):
+    if t["status"] not in ("requested", "waitlist", "approved"):
         raise HTTPException(404, "No request from that person")
     db.execute("update public.tickets set status = 'declined', decided_at = now() where id = %s", (ticket_id,))
-    notify(db, t["user_id"], "declined", event_id, f"The planner couldn't fit you into {ev['title']} this time.")
+    notify(db, t["user_id"], "declined", event_id, f"The {'planner' if ev['type'] == 'guestlist' else 'host'} couldn't fit you into {ev['title']} this time.")
     return {"status": "declined"}
 
 
@@ -432,9 +549,12 @@ def remove_guest(event_id: EventId, ticket_id: UUID, user: LoggedIn, db: Db) -> 
     t = ticket_of(db, event_id, ticket_id)
     if t["status"] != "going":
         raise HTTPException(404, "That person isn't going")
-    db.execute("update public.tickets set status = 'declined', decided_at = now(), checked_in_at = null where id = %s", (ticket_id,))
+    # someone who paid gets all of it back when it's the host who takes the spot away
+    db.execute("""update public.tickets set status = 'declined', decided_at = now(), checked_in_at = null,
+                  refund_due_at = case when paid_at is not null then now() end where id = %s""", (ticket_id,))
     leave_chat(db, event_id, t["user_id"])
-    notify(db, t["user_id"], "removed", event_id, f"The host took back your spot for {ev['title']}.")
+    back = " You'll be refunded in full." if t["paid_at"] else ""
+    notify(db, t["user_id"], "removed", event_id, f"The host took back your spot for {ev['title']}.{back}")
     fill_spots(db, ev)
     return {"status": "declined"}
 

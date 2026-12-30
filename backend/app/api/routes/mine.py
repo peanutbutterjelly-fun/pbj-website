@@ -25,7 +25,9 @@ def my_tickets(user: LoggedIn, db: Db) -> list[dict]:
            from public.tickets t join public.events e on e.id = t.event_id
            left join public.chats c on c.event_id = e.id
              and exists (select 1 from public.chat_members m where m.chat_id = c.id and m.user_id = t.user_id)
-           where t.user_id = %s and t.status in ('going', 'requested', 'waitlist') order by e.starts_on nulls last""",
+           where t.user_id = %s and (t.status in ('going', 'requested', 'waitlist')
+                 or (t.status = 'approved' and coalesce(t.pay_by, t.decided_at + interval '24 hours') > now()))  -- accepted, still time to pay
+           order by e.starts_on nulls last""",
         (user.id,),
     ).fetchall()
 

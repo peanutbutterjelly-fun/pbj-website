@@ -18,6 +18,8 @@ from uuid import UUID
 
 from psycopg import Connection
 
+from app import payments
+
 TODAY = "(now() at time zone 'Asia/Kolkata')::date"
 MORNING_HOUR = 8  # "today" reminders go out from 8 am Mumbai time
 LIVE = "e.status in ('published', 'coming', 'soldout') and e.hidden_at is null"
@@ -105,10 +107,10 @@ def send_saved_news(db: Connection) -> int:
     News that was already true when this shipped (saved_news_old) is never told: events that existed then are looked at
     once, on the first run, and whatever their news was is written down as old.
     """
-    from app.api.routes.events import free_spots  # here, so the two modules can import each other
+    from app.api.routes.events import spots  # here, so the two modules can import each other
 
     for ev in db.execute(f"{SAVED_NEWS_EVENT} where exists (select 1 from public.saved_news_old o where o.event_id = e.id and o.kind = '*')").fetchall():
-        news = saved_news(ev, free_spots(ev["tickets"]))
+        news = saved_news(ev, spots(ev["tickets"]))
         if news:
             db.execute("insert into public.saved_news_old (event_id, kind) values (%s, %s) on conflict do nothing", (ev["id"], news[0]))
         db.execute("delete from public.saved_news_old where event_id = %s and kind = '*'", (ev["id"],))
@@ -123,7 +125,7 @@ def send_saved_news(db: Connection) -> int:
     ).fetchall()
     sent = 0
     for ev in events:
-        news = saved_news(ev, free_spots(ev["tickets"]))
+        news = saved_news(ev, spots(ev["tickets"]))
         if not news:
             continue
         kind, words = news
@@ -136,7 +138,7 @@ def send_saved_news(db: Connection) -> int:
                 where e.id = %s and p.notify_reminders and p.id is distinct from e.host_id
                   and not exists (select 1 from public.saved_news_old o where o.event_id = e.id and o.kind = %s)
                   and not exists (select 1 from public.tickets t where t.event_id = e.id and t.user_id = p.id
-                                  and t.status in ('going', 'requested', 'waitlist'))
+                                  and t.status in ('going', 'approved', 'requested', 'waitlist'))
                 on conflict do nothing""",
             (kind, words, "saved_cancelled" if kind == "cancelled" else kind, ev["id"], kind),
         ).rowcount
@@ -226,11 +228,30 @@ def friend_posted(db: Connection, post_id: UUID) -> int:
     ).rowcount
 
 
+def remind_to_pay(db: Connection) -> int:
+    """One nudge to an accepted guest whose payment deadline is within 6 hours (only once payments work)."""
+    if not payments.enabled():
+        return 0
+    return db.execute(
+        """insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
+           select t.user_id, e.id, 'accepted', left('Still want your spot? Pay soon for ' || public.host_words(e.data->>'title'), 300),
+                  'pay:' || t.id || ':' || extract(epoch from t.pay_by)::bigint
+           from public.tickets t join public.events e on e.id = t.event_id
+           where t.status = 'approved' and t.pay_by between now() and now() + interval '6 hours'
+             and e.status in ('published', 'coming', 'soldout') and e.hidden_at is null
+             and coalesce(e.ends_on, e.starts_on) >= (now() at time zone 'Asia/Kolkata')::date
+             and coalesce(e.data->>'postponed', '') <> 'true'
+           on conflict do nothing""").rowcount
+
+
 def run_jobs(db: Connection) -> dict:
     """Each job is saved as soon as it finishes: its row locks are let go before the next one starts, and a job that fails
     doesn't undo the ones before it."""
+    from app.api.routes.events import expire_holds  # here, so the two modules can import each other
+
     done = {}
-    for name, job in (("event_alerts", announce_new_events), ("reminders", send_reminders), ("saved", send_saved_news)):
+    for name, job in (("event_alerts", announce_new_events), ("reminders", send_reminders), ("saved", send_saved_news),
+                      ("lapsed", expire_holds), ("refunds", payments.send_refunds), ("pay_reminders", remind_to_pay)):
         done[name] = job(db)
         db.commit()
     return done
