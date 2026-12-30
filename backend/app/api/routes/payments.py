@@ -117,9 +117,9 @@ async def signed_body(request: Request) -> bytes:
         raise HTTPException(400, "Bad signature")
     body = bytearray()
     async for part in request.stream():
-        body += part
-        if len(body) > WEBHOOK_MAX:
+        if len(body) + len(part) > WEBHOOK_MAX:
             raise HTTPException(413, "Too big")
+        body += part
     if not payments.signed_by_razorpay(bytes(body), signature):
         raise HTTPException(400, "Bad signature")
     return bytes(body)

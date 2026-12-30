@@ -116,7 +116,7 @@ def expire_holds(db: Connection, event_id: str | None = None) -> int:
              returning id, user_id, event_id, pay_by)
            insert into public.notifications (user_id, event_id, kind, body, dedupe_key)
            select g.user_id, g.event_id, 'removed', left('Your time to pay for ' || public.host_words(e.data->>'title')
-                    || ' is up, so the spot was released. You can ask again.', 300),
+                    || ' is up, so the spot was released.' || case when e.status = 'published' then ' You can ask again.' else '' end, 300),
                   'lapsed:' || g.id || ':' || coalesce(extract(epoch from g.pay_by)::bigint, 0)
            from gone g join public.events e on e.id = g.event_id
            where e.status in ('published', 'coming', 'soldout') and e.hidden_at is null  -- "ask again" makes no sense otherwise
@@ -287,7 +287,7 @@ def rsvp_state(event_id: EventId, db: Db, user: OptionalUser) -> dict:
               # A Sponty plan's guests never see codes (its door is name-only), and a cancelled event has no door.
               "code": t["code"] if t and t["status"] == "going" and not sponty and ev["status"] != "cancelled" else None,
               # the date moved since they booked, and they haven't said whether they can still come
-              "ask_date": bool(t) and t["status"] in ("going", "requested", "waitlist") and t["date_reply"] == "asked" and not ev["postponed"]}
+              "ask_date": bool(t) and t["status"] in ("going", "approved", "requested", "waitlist") and t["date_reply"] == "asked" and not ev["postponed"]}
         if t:
             me["to_pay"] = t["to_pay"]
         if t and t["status"] == "cancelled" and t["pay_by"]:  # did they run out of time (rather than give the spot up)?

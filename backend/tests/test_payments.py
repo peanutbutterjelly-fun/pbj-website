@@ -226,7 +226,7 @@ def test_no_money_for_an_event_staff_took_down(api, razorpay):
     sql(pg, "update public.events set hidden_at = now(), hidden_reason = 'scam' where id = %s", eid)
     assert c.post(f"/api/events/{eid}/pay", headers=token(a)).status_code == 409
     money = {"id": "pay_20", "order_id": order["order_id"], "amount": order["amount"], "currency": "INR"}
-    hook(c, "payment.authorized", money)
+    assert hook(c, "payment.authorized", money).status_code == 200
     assert not any("capture" in path for path, *_ in razorpay)
     hook(c, "payment.captured", money)  # taken anyway: it goes back
     assert one(pg, "select status from public.payments where event_id = %s", eid)["status"] == "refund_due"

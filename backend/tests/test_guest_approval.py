@@ -102,16 +102,18 @@ def test_an_accepted_guest_hears_about_a_new_date_and_a_cancellation(api):
     c, pg = api
     host, a = (person(pg, n) for n in ("apphost6", "app6a"))
     eid = approving(pg, host, PAID)
-    ask(c, eid, a, "General"), decide(c, host, eid, "app6a", "accept")
+    assert ask(c, eid, a, "General").json()["status"] == "requested"
+    assert decide(c, host, eid, "app6a", "accept").json()["status"] == "approved"
     sql(pg, "update public.events set starts_on = starts_on + 7, ends_on = ends_on + 7 where id = %s", eid)
     with psycopg.connect(pg) as conn:
         assert conn.execute("select date_reply from public.tickets where event_id = %s", (eid,)).fetchone()[0] == "asked"
+    assert c.get(f"/api/events/{eid}/rsvp", headers=token(a)).json()["me"]["ask_date"] is True
     sql(pg, "update public.events set status = 'cancelled' where id = %s", eid)
     sql(pg, "update public.tickets set pay_by = now() - interval '1 minute' where event_id = %s", eid)
     c.get(f"/api/events/{eid}/rsvp")  # the hold lapses, but "you can ask again" would be wrong now
     with psycopg.connect(pg) as conn:
         kinds = [r[0] for r in conn.execute("select kind from public.notifications where event_id = %s and user_id = %s", (eid, a))]
-    assert "cancelled" in kinds and "removed" not in kinds
+    assert "changed" in kinds and "cancelled" in kinds and "removed" not in kinds
 
 
 def test_payment_confirms_the_spot_and_a_removed_guest_is_refunded(api):
